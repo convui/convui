@@ -81,6 +81,7 @@ Wire `ActionResult.status`: `ok` | `error` | `cancelled` | `pending_confirmation
 - Executing handlers are not forcibly reversed on `clear` (no promise of undoing external effects); only pending bindings are invalidated.
 - Stream commits re-check generation / session epoch / active session after `validation.failed` callbacks so `clear` / `reset` / `stop` cannot be followed by a stale message restore (F02.2).
 - Host confirmation UI must bind to `invocationId` plus message / origin block / intent — never `actionId` alone when multiple messages share an action (playground F02.2).
+- Playground: second-click confirms require exact message + origin block + actionId + payload (including absent payload). Dedicated confirmation controls require an explicit `confirmationBlockId` binding; ambiguous same-action confirmation blocks in one message refuse UI confirm (no inferred consent).
 - No distributed idempotency — backends remain authoritative for privileged ops.
 
 ## Confirmation flow

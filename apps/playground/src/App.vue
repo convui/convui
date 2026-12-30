@@ -23,7 +23,9 @@ import { messageToStreamEvents } from './demo/fullDemoEvents'
 import { ScenarioTransport, type PlaygroundScenario } from './demo/ScenarioTransport'
 import {
   createPendingConfirmation,
-  matchesPendingConfirmation,
+  matchesConfirmationControl,
+  matchesOriginConfirmation,
+  resolveConfirmationBlockBinding,
   type PendingConfirmation,
 } from './pendingConfirmation'
 
@@ -189,10 +191,10 @@ async function handleAction(
   if (actionBusy.value) return
   actionBusy.value = true
   try {
-    // Second click on the same origin block confirms via bound invocationId.
+    // Second click: exact message + origin block + actionId + payload (incl. absence).
     if (
       item.id === 'delete_demo' &&
-      matchesPendingConfirmation(pendingDelete.value, {
+      matchesOriginConfirmation(pendingDelete.value, {
         actionId: item.id,
         messageId: message.id,
         originBlockId: block.id,
@@ -213,14 +215,22 @@ async function handleAction(
     })
 
     if (result.status === 'pending_confirmation' && result.invocationId) {
+      const binding = resolveConfirmationBlockBinding(message, item.id)
       pendingDelete.value = createPendingConfirmation({
         invocationId: result.invocationId,
         actionId: item.id,
         messageId: message.id,
         blockId: block.id,
         payload: item.payload,
+        ...(binding.status === 'bound' ? { confirmationBlockId: binding.confirmationBlockId } : {}),
       })
-      pushLog(`${item.id} → pending_confirmation (${result.invocationId})`)
+      if (binding.status === 'ambiguous') {
+        pushLog(
+          `${item.id} → pending_confirmation (${result.invocationId}); confirmation UI ambiguous — use second click`,
+        )
+      } else {
+        pushLog(`${item.id} → pending_confirmation (${result.invocationId})`)
+      }
       showToast('confirmation required')
       return
     }
@@ -235,16 +245,16 @@ async function handleConfirm(block: Block, message: Message, conversation: Conve
   if (block.type !== 'confirmation') return
   if (actionBusy.value) return
   const pending = pendingDelete.value
-  // Bind to message + actionId (+ optional payload). Do not match actionId alone.
+  // Explicit confirmation-block binding only — never infer from actionId/payload echo.
   if (
-    !matchesPendingConfirmation(pending, {
+    !matchesConfirmationControl(pending, {
       actionId: block.data.actionId,
       messageId: message.id,
-      payload: pending?.payload,
+      confirmationBlockId: block.id,
     })
   ) {
     pushLog(
-      `confirm ${block.data.actionId} @ ${message.id} → error: no matching pending invocation`,
+      `confirm ${block.data.actionId} @ ${message.id}/${block.id} → error: no explicit pending binding`,
     )
     showToast('no matching confirmation')
     return
@@ -265,10 +275,10 @@ function handleCancel(block: Block, message: Message, conversation: Conversation
   if (block.type !== 'confirmation') return
   const pending = pendingDelete.value
   if (
-    matchesPendingConfirmation(pending, {
+    matchesConfirmationControl(pending, {
       actionId: block.data.actionId,
       messageId: message.id,
-      payload: pending?.payload,
+      confirmationBlockId: block.id,
     })
   ) {
     const result = conversation.cancelAction(pending!.invocationId)
@@ -279,8 +289,10 @@ function handleCancel(block: Block, message: Message, conversation: Conversation
     showToast('action cancelled')
     return
   }
-  // Foreign confirmation control — do not clear another message's pending binding.
-  pushLog(`cancel ${block.data.actionId} @ ${message.id} → ignored (no matching pending)`)
+  // Foreign / unbound confirmation control — do not clear another pending binding.
+  pushLog(
+    `cancel ${block.data.actionId} @ ${message.id}/${block.id} → ignored (no explicit binding)`,
+  )
   showToast('no matching confirmation')
 }
 

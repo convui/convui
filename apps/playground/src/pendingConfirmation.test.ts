@@ -1,100 +1,236 @@
 import { describe, expect, test } from 'vitest'
 
-import { createPendingConfirmation, matchesPendingConfirmation } from './pendingConfirmation'
+import {
+  createPendingConfirmation,
+  matchesConfirmationControl,
+  matchesOriginConfirmation,
+  payloadsEqualExact,
+  resolveConfirmationBlockBinding,
+} from './pendingConfirmation'
 
-describe('F02.2 R8 exact confirmation target', () => {
-  test('same actionId on a different message does not match', () => {
-    const pending = createPendingConfirmation({
-      invocationId: 'inv-1',
-      actionId: 'delete_demo',
-      messageId: 'msg-a',
-      blockId: 'blk-a',
-    })
-
-    expect(
-      matchesPendingConfirmation(pending, {
-        actionId: 'delete_demo',
-        messageId: 'msg-b',
-      }),
-    ).toBe(false)
-
-    expect(
-      matchesPendingConfirmation(pending, {
-        actionId: 'delete_demo',
-        messageId: 'msg-a',
-      }),
-    ).toBe(true)
+describe('payloadsEqualExact', () => {
+  test('undefined matches only undefined (no wildcard)', () => {
+    expect(payloadsEqualExact(undefined, undefined)).toBe(true)
+    expect(payloadsEqualExact(undefined, { id: '1' })).toBe(false)
+    expect(payloadsEqualExact({ id: '1' }, undefined)).toBe(false)
   })
 
-  test('second-click origin block mismatch does not confirm another block', () => {
-    const pending = createPendingConfirmation({
-      invocationId: 'inv-2',
-      actionId: 'delete_demo',
-      messageId: 'msg-a',
-      blockId: 'blk-actions-1',
-      payload: { target: 'alpha' },
-    })
+  test('compares JSON-compatible payloads', () => {
+    expect(payloadsEqualExact({ id: '1' }, { id: '1' })).toBe(true)
+    expect(payloadsEqualExact({ id: '1' }, { id: '2' })).toBe(false)
+  })
+})
 
-    expect(
-      matchesPendingConfirmation(pending, {
-        actionId: 'delete_demo',
-        messageId: 'msg-a',
-        originBlockId: 'blk-actions-2',
-        payload: { target: 'alpha' },
-      }),
-    ).toBe(false)
-
-    expect(
-      matchesPendingConfirmation(pending, {
-        actionId: 'delete_demo',
-        messageId: 'msg-a',
-        originBlockId: 'blk-actions-1',
-        payload: { target: 'alpha' },
-      }),
-    ).toBe(true)
+describe('matchesOriginConfirmation (second click)', () => {
+  const pending = createPendingConfirmation({
+    invocationId: 'inv-1',
+    actionId: 'delete_demo',
+    messageId: 'msg-a',
+    blockId: 'blk-a',
+    payload: { target: 'alpha' },
   })
 
-  test('confirmation UI block matches message + action without origin block id', () => {
-    const pending = createPendingConfirmation({
-      invocationId: 'inv-3',
-      actionId: 'delete_demo',
-      messageId: 'msg-a',
-      blockId: 'blk-actions-1',
-    })
-
+  test('requires exact message, block, actionId, and payload', () => {
     expect(
-      matchesPendingConfirmation(pending, {
-        actionId: 'delete_demo',
-        messageId: 'msg-a',
-        // confirmation block omits originBlockId
-      }),
-    ).toBe(true)
-  })
-
-  test('payload intent mismatch rejects confirmation', () => {
-    const pending = createPendingConfirmation({
-      invocationId: 'inv-4',
-      actionId: 'delete_demo',
-      messageId: 'msg-a',
-      blockId: 'blk-a',
-      payload: { id: '1' },
-    })
-
-    expect(
-      matchesPendingConfirmation(pending, {
+      matchesOriginConfirmation(pending, {
         actionId: 'delete_demo',
         messageId: 'msg-a',
         originBlockId: 'blk-a',
-        payload: { id: '2' },
+        payload: { target: 'alpha' },
+      }),
+    ).toBe(true)
+  })
+
+  test('rejects different message', () => {
+    expect(
+      matchesOriginConfirmation(pending, {
+        actionId: 'delete_demo',
+        messageId: 'msg-b',
+        originBlockId: 'blk-a',
+        payload: { target: 'alpha' },
       }),
     ).toBe(false)
   })
 
-  test('null pending never matches', () => {
+  test('rejects different origin block', () => {
     expect(
-      matchesPendingConfirmation(null, {
+      matchesOriginConfirmation(pending, {
         actionId: 'delete_demo',
         messageId: 'msg-a',
+        originBlockId: 'blk-other',
+        payload: { target: 'alpha' },
+      }),
+    ).toBe(false)
+  })
+
+  test('rejects payload mismatch including undefined vs object', () => {
+    expect(
+      matchesOriginConfirmation(pending, {
+        actionId: 'delete_demo',
+        messageId: 'msg-a',
+        originBlockId: 'blk-a',
+        payload: undefined,
+      }),
+    ).toBe(false)
+
+    const noPayload = createPendingConfirmation({
+      invocationId: 'inv-np',
+      actionId: 'delete_demo',
+      messageId: 'msg-a',
+      blockId: 'blk-a',
+    })
+    expect(
+      matchesOriginConfirmation(noPayload, {
+        actionId: 'delete_demo',
+        messageId: 'msg-a',
+        originBlockId: 'blk-a',
+        payload: undefined,
+      }),
+    ).toBe(true)
+    expect(
+      matchesOriginConfirmation(noPayload, {
+        actionId: 'delete_demo',
+        messageId: 'msg-a',
+        originBlockId: 'blk-a',
+        payload: { id: '1' },
+      }),
+    ).toBe(false)
+  })
+})
+
+describe('matchesConfirmationControl (dedicated UI)', () => {
+  test('requires explicit confirmationBlockId binding', () => {
+    const bound = createPendingConfirmation({
+      invocationId: 'inv-2',
+      actionId: 'delete_demo',
+      messageId: 'msg-a',
+      blockId: 'blk-actions',
+      confirmationBlockId: 'blk-confirm',
+    })
+    expect(
+      matchesConfirmationControl(bound, {
+        actionId: 'delete_demo',
+        messageId: 'msg-a',
+        confirmationBlockId: 'blk-confirm',
+      }),
+    ).toBe(true)
+    expect(
+      matchesConfirmationControl(bound, {
+        actionId: 'delete_demo',
+        messageId: 'msg-a',
+        confirmationBlockId: 'blk-other-confirm',
+      }),
+    ).toBe(false)
+  })
+
+  test('unbound pending never matches confirmation UI (no inferred consent)', () => {
+    const unbound = createPendingConfirmation({
+      invocationId: 'inv-3',
+      actionId: 'delete_demo',
+      messageId: 'msg-a',
+      blockId: 'blk-actions',
+      // confirmationBlockId omitted — ambiguous or missing UI
+    })
+    expect(
+      matchesConfirmationControl(unbound, {
+        actionId: 'delete_demo',
+        messageId: 'msg-a',
+        confirmationBlockId: 'blk-confirm',
+      }),
+    ).toBe(false)
+  })
+
+  test('rejects foreign message even with same confirmation block id shape', () => {
+    const bound = createPendingConfirmation({
+      invocationId: 'inv-4',
+      actionId: 'delete_demo',
+      messageId: 'msg-a',
+      blockId: 'blk-actions',
+      confirmationBlockId: 'blk-confirm',
+    })
+    expect(
+      matchesConfirmationControl(bound, {
+        actionId: 'delete_demo',
+        messageId: 'msg-b',
+        confirmationBlockId: 'blk-confirm',
+      }),
+    ).toBe(false)
+  })
+})
+
+describe('resolveConfirmationBlockBinding', () => {
+  test('binds the single confirmation block for the action', () => {
+    const result = resolveConfirmationBlockBinding(
+      {
+        id: 'msg-a',
+        blocks: [
+          { id: 'blk-actions', type: 'actions', data: {} },
+          { id: 'blk-confirm', type: 'confirmation', data: { actionId: 'delete_demo' } },
+        ],
+      },
+      'delete_demo',
+    )
+    expect(result).toEqual({ status: 'bound', confirmationBlockId: 'blk-confirm' })
+  })
+
+  test('returns none when no confirmation block exists', () => {
+    expect(
+      resolveConfirmationBlockBinding(
+        {
+          id: 'msg-a',
+          blocks: [{ id: 'blk-actions', type: 'actions', data: {} }],
+        },
+        'delete_demo',
+      ),
+    ).toEqual({ status: 'none' })
+  })
+
+  test('returns ambiguous when multiple confirmation blocks share actionId', () => {
+    expect(
+      resolveConfirmationBlockBinding(
+        {
+          id: 'msg-a',
+          blocks: [
+            { id: 'c1', type: 'confirmation', data: { actionId: 'delete_demo' } },
+            { id: 'c2', type: 'confirmation', data: { actionId: 'delete_demo' } },
+          ],
+        },
+        'delete_demo',
+      ),
+    ).toEqual({ status: 'ambiguous' })
+  })
+
+  test('ambiguous binding prevents confirmation UI match', () => {
+    const binding = resolveConfirmationBlockBinding(
+      {
+        id: 'msg-a',
+        blocks: [
+          { id: 'c1', type: 'confirmation', data: { actionId: 'delete_demo' } },
+          { id: 'c2', type: 'confirmation', data: { actionId: 'delete_demo' } },
+        ],
+      },
+      'delete_demo',
+    )
+    expect(binding.status).toBe('ambiguous')
+    const pending = createPendingConfirmation({
+      invocationId: 'inv-amb',
+      actionId: 'delete_demo',
+      messageId: 'msg-a',
+      blockId: 'blk-actions',
+      // no confirmationBlockId when ambiguous
+    })
+    expect(
+      matchesConfirmationControl(pending, {
+        actionId: 'delete_demo',
+        messageId: 'msg-a',
+        confirmationBlockId: 'c1',
+      }),
+    ).toBe(false)
+    expect(
+      matchesConfirmationControl(pending, {
+        actionId: 'delete_demo',
+        messageId: 'msg-a',
+        confirmationBlockId: 'c2',
       }),
     ).toBe(false)
   })
