@@ -302,7 +302,7 @@ describe('custom isolation + lenient identity (F01-R4)', () => {
     )
   })
 
-  it('lenient replace recovers invalid custom to fallback with same id', () => {
+  it('lenient replace recovers invalid custom to fallback with same id (internal)', () => {
     const registry = new BlockRegistry()
     registry.register('product-card', {
       schema: z.object({ title: z.string(), price: z.string() }),
@@ -322,6 +322,27 @@ describe('custom isolation + lenient identity (F01-R4)', () => {
     )
     expect(result.ignored).toBe(false)
     expect(result.messages[0]?.blocks.find((b) => b.id === 'blk_1')?.type).toBe('fallback')
+  })
+
+  it('rejects explicit block.replace to fallback (strict and lenient)', () => {
+    for (const mode of ['strict', 'lenient'] as const) {
+      const result = applyStreamEvent(
+        baseMessages(),
+        {
+          type: 'block.replace',
+          messageId: 'msg_1',
+          block: {
+            id: 'blk_text',
+            type: 'fallback',
+            data: { reason: 'forced', originalType: 'text' },
+          },
+        },
+        { validationMode: mode },
+      )
+      expect(result.ignored).toBe(true)
+      expect(result.errors.some((e) => e.code === 'identity_mutation')).toBe(true)
+      expect(result.messages[0]?.blocks.find((b) => b.id === 'blk_text')?.type).toBe('text')
+    }
   })
 })
 

@@ -34,17 +34,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Package exports point at dist/; build must run before typecheck in a clean CI tree.
+      - name: Build (topological)
+        run: pnpm build
+
+      - name: Typecheck
+        run: pnpm typecheck
+
       - name: Lint
         run: pnpm lint
 
       - name: Format
         run: pnpm format:check
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Build
-        run: pnpm build
 
       - name: Test
         run: pnpm test

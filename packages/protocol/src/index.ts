@@ -11,6 +11,7 @@ export { sanitizeString, stripNullBytes, approxJsonBytes, isWithinByteLimit } fr
 export {
   inspectUntrustedJson,
   estimateTrustedJsonBytes,
+  jsonStringLiteralBytes,
   isDangerousKey,
   omitDangerousKeys,
   sanitizePatch,

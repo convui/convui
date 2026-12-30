@@ -74,6 +74,64 @@ describe('security hardening', () => {
     expect(result.ok).toBe(false)
   })
 
+  it('reads array indexes via descriptors (no index getters)', () => {
+    let getterCalls = 0
+    const arr: unknown[] = ['ok']
+    Object.defineProperty(arr, '0', {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1
+        return 'secret'
+      },
+    })
+    const result = inspectUntrustedJson(arr)
+    expect(getterCalls).toBe(0)
+    expect(result.ok).toBe(false)
+  })
+
+  it('rejects Date, Map, Set, and custom prototypes', () => {
+    expect(inspectUntrustedJson(new Date()).ok).toBe(false)
+    expect(inspectUntrustedJson(new Map()).ok).toBe(false)
+    expect(inspectUntrustedJson(new Set([1])).ok).toBe(false)
+    class Box {
+      x = 1
+    }
+    expect(inspectUntrustedJson(new Box()).ok).toBe(false)
+  })
+
+  it('rejects dangerous own keys on arrays', () => {
+    const arr: unknown[] = [1]
+    Object.defineProperty(arr, '__proto__', {
+      value: { polluted: true },
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    })
+    // Prefer JSON.parse form when defineProperty is awkward for __proto__
+    const viaJson = JSON.parse('[1]') as unknown[]
+    Object.defineProperty(viaJson, 'constructor', {
+      value: { name: 'Evil' },
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    })
+    expect(inspectUntrustedJson(viaJson).ok).toBe(false)
+  })
+
+  it('counts escaped characters and enforces maxBytes on empty containers', () => {
+    const escaped = inspectUntrustedJson('a"b\\c', { maxBytes: 10 })
+    // "a\"b\\c" => quotes(2) + a + \" + b + \\ + c = 8 code units in JSON
+    expect(escaped.ok).toBe(true)
+    if (escaped.ok) {
+      expect(escaped.bytes).toBe(JSON.stringify('a"b\\c').length)
+    }
+
+    expect(inspectUntrustedJson({}, { maxBytes: 1 }).ok).toBe(false)
+    expect(inspectUntrustedJson([], { maxBytes: 1 }).ok).toBe(false)
+    expect(inspectUntrustedJson({}, { maxBytes: 2 }).ok).toBe(true)
+  })
+
   it('rejects custom names that collide with native block types', () => {
     const parsed = customBlockSchema.safeParse({
       id: 'c1',

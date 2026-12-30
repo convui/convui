@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest'
+import { z } from 'zod'
 import { PROTOCOL_VERSION, type StreamEvent } from '@convui/protocol'
 
 import { ConversationEngine } from '../src/conversation/engine'
+import { BlockRegistry } from '../src/registries/block-registry'
 import { MockTransport } from '../src/transport/mock'
 import { createId } from '../src/id'
 
@@ -219,6 +221,52 @@ describe('ConversationEngine', () => {
     expect(engine.getMessages()).toHaveLength(0)
     expect(engine.getStatus()).toBe('error')
     expect(failures.length).toBeGreaterThan(0)
+  })
+
+  test('send(Message) enforces host custom schemas (F01.2)', async () => {
+    const registry = new BlockRegistry()
+    registry.register('product-card', {
+      schema: z.object({ title: z.string(), price: z.string() }),
+    })
+
+    const strictEngine = new ConversationEngine({
+      transport: new MockTransport({ delayMs: 0 }),
+      blockRegistry: registry,
+      validationMode: 'strict',
+    })
+    await strictEngine.send({
+      id: createId('msg'),
+      role: 'user',
+      protocolVersion: PROTOCOL_VERSION,
+      blocks: [
+        {
+          id: createId('blk'),
+          type: 'custom',
+          data: { name: 'product-card', payload: { title: 'only' } },
+        },
+      ],
+    })
+    expect(strictEngine.getMessages()).toHaveLength(0)
+    expect(strictEngine.getStatus()).toBe('error')
+
+    const lenientEngine = new ConversationEngine({
+      transport: new MockTransport({ delayMs: 0 }),
+      blockRegistry: registry,
+      validationMode: 'lenient',
+    })
+    await lenientEngine.send({
+      id: createId('msg'),
+      role: 'user',
+      protocolVersion: PROTOCOL_VERSION,
+      blocks: [
+        {
+          id: createId('blk'),
+          type: 'custom',
+          data: { name: 'product-card', payload: { title: 'only' } },
+        },
+      ],
+    })
+    expect(lenientEngine.getMessages()[0]?.blocks[0]?.type).toBe('fallback')
   })
 
   test('enforces stream event budget independent of transport (F01-R5)', async () => {

@@ -50,21 +50,32 @@ function validateIncomingBlock(
 }
 
 /**
- * Identity rule: id is immutable; type is immutable except for lenient
- * validation recovery that materializes a `fallback` block with the same id.
+ * Identity rule: `id` is always immutable. `type` is immutable except when
+ * `allowLenientFallbackRecovery` is set for **internal** lenient validation
+ * recovery (host/schema/protocol produced a `fallback` with the same id).
+ *
+ * Explicit stream payloads that claim `type: 'fallback'` while replacing another
+ * type must not pass this flag — that would bypass identity in strict/lenient.
  */
-function assertBlockIdentity(existing: Block, next: Block): ValidationError | null {
+function assertBlockIdentity(
+  existing: Block,
+  next: Block,
+  options: { allowLenientFallbackRecovery?: boolean } = {},
+): ValidationError | null {
   if (existing.id !== next.id) {
     return validationError('block.id', 'identity_mutation', 'block id is immutable')
   }
-  if (existing.type !== next.type && next.type !== 'fallback') {
-    return validationError(
-      'block.type',
-      'identity_mutation',
-      'block type is immutable (except recovery to fallback)',
-    )
+  if (existing.type === next.type) {
+    return null
   }
-  return null
+  if (options.allowLenientFallbackRecovery && next.type === 'fallback') {
+    return null
+  }
+  return validationError(
+    'block.type',
+    'identity_mutation',
+    'block type is immutable (except internal lenient recovery to fallback)',
+  )
 }
 
 /**
@@ -264,7 +275,9 @@ export function applyStreamEvent(
         return { messages: next, ignored: true, errors }
       }
 
-      const identityAfterValidate = assertBlockIdentity(current, revalidated.block)
+      const identityAfterValidate = assertBlockIdentity(current, revalidated.block, {
+        allowLenientFallbackRecovery: mode === 'lenient' && revalidated.block.type === 'fallback',
+      })
       if (identityAfterValidate) {
         errors.push(identityAfterValidate)
         return { messages: next, ignored: true, errors }
@@ -276,7 +289,12 @@ export function applyStreamEvent(
         return { messages: next, ignored: true, errors }
       }
 
-      const identityAfterCustom = assertBlockIdentity(current, customChecked.block)
+      const identityAfterCustom = assertBlockIdentity(current, customChecked.block, {
+        allowLenientFallbackRecovery:
+          mode === 'lenient' &&
+          current.type === revalidated.block.type &&
+          customChecked.block.type === 'fallback',
+      })
       if (identityAfterCustom) {
         errors.push(identityAfterCustom)
         return { messages: next, ignored: true, errors }
@@ -327,7 +345,17 @@ export function applyStreamEvent(
         blocks.push(customChecked.block)
       } else {
         const existing = blocks[blockIndex]!
-        const identityErr = assertBlockIdentity(existing, customChecked.block)
+        // Internal recovery only: validated type still matches existing, then
+        // lenient custom/schema path materialized fallback. Explicit replace
+        // payloads with type fallback (or any other type change) are rejected.
+        const internalRecovery =
+          mode === 'lenient' &&
+          validated.block.type === existing.type &&
+          validated.block.type !== 'fallback' &&
+          customChecked.block.type === 'fallback'
+        const identityErr = assertBlockIdentity(existing, customChecked.block, {
+          allowLenientFallbackRecovery: internalRecovery,
+        })
         if (identityErr) {
           errors.push(identityErr)
           return { messages: next, ignored: true, errors }

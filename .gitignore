@@ -33,5 +33,5 @@ pnpm-debug.log*
 tmp/
 /tmp/
 
-
-.reports
+# Local / phase deliverable reports (not published with packages)
+.reports/

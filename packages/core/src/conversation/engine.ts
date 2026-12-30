@@ -4,6 +4,7 @@ import {
   estimateTrustedJsonBytes,
   type ActionRequest,
   type ActionResult,
+  type Block,
   type Message,
   type ProtocolEvent,
   type StreamEvent,
@@ -23,7 +24,7 @@ import type {
   ConversationStatus,
   ValidationMode,
 } from './types'
-import { applyStreamEvent, checkMessageAggregateLimits } from './apply-stream'
+import { applyCustomSchema, applyStreamEvent, checkMessageAggregateLimits } from './apply-stream'
 
 function isAbortError(err: unknown): boolean {
   return (
@@ -256,15 +257,35 @@ export class ConversationEngine {
         errors: parsed.errors,
       }
     }
-    const limitErrors = checkMessageAggregateLimits(parsed.data)
+
+    // Host custom schemas — same strict/lenient semantics as stream apply paths.
+    const blocks: Block[] = []
+    const customErrors: ValidationError[] = []
+    for (const block of parsed.data.blocks) {
+      const checked = applyCustomSchema(block, this.validationMode, this.blockRegistry)
+      customErrors.push(...checked.errors)
+      if (!checked.block) {
+        return {
+          ok: false,
+          error: new Error(checked.errors[0]?.message ?? 'Invalid custom block'),
+          errors: customErrors,
+        }
+      }
+      blocks.push(checked.block)
+    }
+
+    // Strict mode: schema failures omit `block` above. Lenient keeps fallbacks and
+    // may still carry non-fatal customErrors (same as stream apply).
+    const userMessage = { ...parsed.data, blocks }
+    const limitErrors = checkMessageAggregateLimits(userMessage)
     if (limitErrors.length > 0) {
       return {
         ok: false,
         error: new Error(limitErrors[0]?.message ?? 'Invalid message'),
-        errors: limitErrors,
+        errors: [...customErrors, ...limitErrors],
       }
     }
-    return { ok: true, userMessage: parsed.data, transportInput: parsed.data }
+    return { ok: true, userMessage, transportInput: userMessage }
   }
 
   private notify(): void {

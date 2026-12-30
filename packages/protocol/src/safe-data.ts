@@ -14,7 +14,7 @@ export type InspectJsonOptions = {
    */
   maxDepth?: number
   /**
-   * Max own enumerable string keys (or array length via maxListItems) at any one level.
+   * Max own string keys at any one object level (arrays use maxListItems for length).
    * Default: PROTOCOL_LIMITS.maxObjectKeys.
    */
   maxKeys?: number
@@ -34,8 +34,37 @@ export type InspectJsonResult =
 type WalkOutcome = { ok: true; bytes: number } | { ok: false }
 
 /**
+ * UTF-16 code-unit length of a JSON string literal (including quotes), matching
+ * `JSON.stringify` escape rules for BMP / surrogate code units — without calling
+ * `JSON.stringify` on a surrounding object.
+ */
+export function jsonStringLiteralBytes(value: string): number {
+  let n = 2 // surrounding quotes
+  for (let i = 0; i < value.length; i += 1) {
+    const c = value.charCodeAt(i)
+    if (c === 0x22 /* " */ || c === 0x5c /* \ */) {
+      n += 2
+    } else if (c <= 0x1f) {
+      if (c === 0x08 || c === 0x09 || c === 0x0a || c === 0x0c || c === 0x0d) {
+        n += 2 // \b \t \n \f \r
+      } else {
+        n += 6 // \uXXXX
+      }
+    } else {
+      n += 1
+    }
+  }
+  return n
+}
+
+/**
  * Read an own data property without invoking getters.
  * Accessor properties are rejected (they are not JSON-compatible wire data).
+ *
+ * **Proxy limitation:** `Object.getOwnPropertyDescriptor` on a Proxy may trigger
+ * the proxy's `getOwnPropertyDescriptor` trap. This helper cannot authenticate
+ * values behind adversarial Proxies; hosts must not pass Proxy-wrapped untrusted
+ * graphs when stronger isolation is required.
  */
 function readOwnDataProperty(
   target: object,
@@ -55,14 +84,27 @@ function readOwnDataProperty(
   return { ok: true, value: desc.value }
 }
 
+function isPlainJsonObject(node: object): boolean {
+  const proto = Object.getPrototypeOf(node)
+  return proto === Object.prototype || proto === null
+}
+
+function isArrayIndexKey(key: string, length: number): boolean {
+  if (!/^(0|[1-9]\d*)$/.test(key)) return false
+  const n = Number(key)
+  return n < length
+}
+
 /**
  * Estimate JSON size in UTF-16 code units without calling getters or `toJSON`.
  *
- * This is a structural estimate used for untrusted input. It is not identical to
- * `JSON.stringify(value).length` when objects define `toJSON` or accessors.
+ * - Counts escaped string literals (quotes, backslashes, controls) like `JSON.stringify`
+ * - Shared (DAG) references are counted once per occurrence
+ * - Circular references return `{ ok: false }`
+ * - Empty objects/arrays still consume 2 code units (`{}` / `[]`) and must fit `maxBytes`
  *
- * Shared (DAG) references are counted once per occurrence (like JSON.stringify).
- * Circular references return `{ ok: false }`.
+ * **Proxy limitation:** descriptor / prototype checks may consult Proxy traps; do not
+ * treat this as a sandbox against malicious Proxies.
  */
 export function estimateTrustedJsonBytes(
   value: unknown,
@@ -124,8 +166,7 @@ function walkEstimate(
     return bytes === null ? fail() : { ok: true, bytes }
   }
   if (typeof node === 'string') {
-    // Quote + contents (escape overhead approximated as content length + 2).
-    const bytes = add(node.length + 2, 0)
+    const bytes = add(jsonStringLiteralBytes(node), 0)
     return bytes === null ? fail() : { ok: true, bytes }
   }
   if (typeof node === 'bigint' || typeof node === 'function' || typeof node === 'symbol') {
@@ -167,7 +208,44 @@ function walkEstimate(
       return fail()
     }
 
-    let total = 2 // []
+    for (const key of Reflect.ownKeys(node)) {
+      if (typeof key === 'symbol') {
+        errors.push(validationError(path, 'invalid_key', 'Symbol keys are not JSON-compatible'))
+        ancestors.delete(node)
+        return fail()
+      }
+      if (isDangerousKey(key)) {
+        errors.push(
+          validationError(
+            path ? `${path}.${key}` : key,
+            'dangerous_key',
+            `Property "${key}" is not allowed`,
+          ),
+        )
+        ancestors.delete(node)
+        return fail()
+      }
+      if (key === 'length') continue
+      if (!isArrayIndexKey(key, node.length)) {
+        errors.push(
+          validationError(
+            path ? `${path}.${key}` : key,
+            'invalid_key',
+            'Array has non-index own properties (not pure JSON)',
+          ),
+        )
+        ancestors.delete(node)
+        return fail()
+      }
+    }
+
+    // Empty arrays still cost `[]` (2) and must fit maxBytes.
+    let total = add(2, 0)
+    if (total === null) {
+      ancestors.delete(node)
+      return fail()
+    }
+
     for (let i = 0; i < node.length; i += 1) {
       if (i > 0) {
         const withComma = add(1, total)
@@ -177,10 +255,28 @@ function walkEstimate(
         }
         total = withComma
       }
+
+      const indexKey = String(i)
+      const read = readOwnDataProperty(node, indexKey)
+      if (!read.ok) {
+        // Hole / accessor / missing — not a dense JSON array element.
+        errors.push(
+          validationError(
+            path ? `${path}.${indexKey}` : indexKey,
+            read.code,
+            read.message === `Missing own property "${indexKey}"`
+              ? 'Sparse arrays are not JSON-compatible'
+              : read.message,
+          ),
+        )
+        ancestors.delete(node)
+        return fail()
+      }
+
       const child = walkEstimate(
-        node[i],
+        read.value,
         depth + 1,
-        path ? `${path}.${i}` : String(i),
+        path ? `${path}.${indexKey}` : indexKey,
         ancestors,
         errors,
         maxDepth,
@@ -197,18 +293,33 @@ function walkEstimate(
         return fail()
       }
       total = next
-      if (errors.length > 0) {
-        ancestors.delete(node)
-        return fail()
-      }
     }
     ancestors.delete(node)
     return { ok: true, bytes: total }
   }
 
-  // Reject exotic objects that are not plain JSON objects (Date, Map, etc. still
-  // walk as objects here; we only allow null-prototype or Object prototype chains
-  // with data properties — no class instance requirement, but no toJSON call).
+  // Reject Date, Map, Set, typed arrays, class instances, etc.
+  if (
+    node instanceof Date ||
+    node instanceof Map ||
+    node instanceof Set ||
+    node instanceof WeakMap ||
+    node instanceof WeakSet ||
+    ArrayBuffer.isView(node) ||
+    node instanceof ArrayBuffer ||
+    !isPlainJsonObject(node)
+  ) {
+    errors.push(
+      validationError(
+        path,
+        'invalid_type',
+        'Value must be a plain JSON object (no Date/Map/Set/custom prototype)',
+      ),
+    )
+    ancestors.delete(node)
+    return fail()
+  }
+
   const keys = Reflect.ownKeys(node)
   const stringKeys: string[] = []
   for (const key of keys) {
@@ -226,7 +337,13 @@ function walkEstimate(
     return fail()
   }
 
-  let total = 2 // {}
+  // Empty objects still cost `{}` (2) and must fit maxBytes.
+  let total = add(2, 0)
+  if (total === null) {
+    ancestors.delete(node)
+    return fail()
+  }
+
   let first = true
   for (const key of stringKeys) {
     if (isDangerousKey(key)) {
@@ -259,7 +376,7 @@ function walkEstimate(
     first = false
 
     // "key":
-    const keyBytes = add(key.length + 2 + 1, total)
+    const keyBytes = add(jsonStringLiteralBytes(key) + 1, total)
     if (keyBytes === null) {
       ancestors.delete(node)
       return fail()
@@ -295,14 +412,20 @@ function walkEstimate(
 /**
  * Preflight check for untrusted JSON-like values:
  * - structural walk runs **before** any `JSON.stringify`
- * - does **not** invoke property getters or `toJSON`
- * - rejects non-JSON types (bigint, function, symbol, undefined, accessors)
+ * - does **not** invoke property getters or `toJSON` (array indices included)
+ * - rejects non-JSON types (bigint, function, symbol, undefined, accessors, Date, Map, Set,
+ *   custom prototypes, sparse arrays, non-index array own props)
  * - rejects **circular** references; **shared** (DAG) references are allowed
- * - rejects dangerous property names (`__proto__`, `constructor`, `prototype`)
- * - enforces depth, key count, and estimated byte size; stops as soon as a limit fails
+ * - rejects dangerous property names (`__proto__`, `constructor`, `prototype`) on objects
+ *   and arrays
+ * - enforces depth, key count, and estimated byte size (including empty `{}` / `[]`);
+ *   stops as soon as a limit fails
  *
  * `maxBytes` / returned `bytes` are UTF-16 code units of the structural estimate
- * (see `estimateTrustedJsonBytes`), not raw wire octets.
+ * (see `estimateTrustedJsonBytes` / `jsonStringLiteralBytes`), not raw wire octets.
+ *
+ * **Proxy limitation:** this is not a Proxy sandbox. Descriptor and prototype queries may
+ * invoke Proxy traps; do not rely on it alone against adversarial Proxies.
  *
  * Never throws for malformed input — returns structured `{ ok: false, errors }`.
  */
@@ -318,7 +441,6 @@ export function inspectUntrustedJson(
 
     const estimated = estimateTrustedJsonBytes(value, { maxDepth, maxKeys, maxBytes })
     if (!estimated.ok) {
-      // Re-home empty paths under the caller prefix when provided.
       if (!rootPath) {
         return estimated
       }
@@ -407,7 +529,6 @@ export function sanitizePatch(
     }
   }
 
-  // Forbid identity fields inside data patches
   for (const forbidden of ['id', 'type'] as const) {
     if (Object.prototype.hasOwnProperty.call(patch, forbidden)) {
       return {
