@@ -10,6 +10,7 @@ export {
 export { sanitizeString, stripNullBytes, approxJsonBytes, isWithinByteLimit } from './sanitize'
 export {
   inspectUntrustedJson,
+  estimateTrustedJsonBytes,
   isDangerousKey,
   omitDangerousKeys,
   sanitizePatch,
@@ -66,6 +67,7 @@ export {
   type ConfirmationBlockData,
   customBlockSchema,
   customBlockDataSchema,
+  isReservedBlockTypeName,
   type CustomBlock,
   type CustomBlockData,
   fallbackBlockSchema,

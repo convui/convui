@@ -142,11 +142,12 @@ Dangerous keys (`__proto__`, `constructor`, `prototype`), circular references, a
 
 - Protocol accepts `custom` blocks with a `name` + payload under size/safety limits.
 - Optional **host** schemas are registered on `@convui/core` `BlockRegistry` by `data.name`.
-- Schema checks run on append, update, and replace:
+- Schema checks run on append, update, and replace with the same semantics:
   - **strict:** invalid registered schema → event ignored / block rejected
-  - **lenient:** invalid registered schema → `fallback` block
+  - **lenient:** invalid registered schema → `fallback` block (same `id`; sole allowed type transition)
   - No host schema: protocol validation alone applies
-- UI lookup: named component for `data.name`, else default `'custom'` renderer, else headless built-in
+- `data.name` must not equal a native block type (`text`, `markdown`, …, `custom`, `fallback`)
+- UI lookup: named component for `data.name` (non-reserved), else default `'custom'` renderer, else headless built-in — never a native type component for `type: 'custom'`
 
 ## Security
 

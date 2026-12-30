@@ -21,8 +21,13 @@ export function stripNullBytes(value: string): string {
 }
 
 /**
- * Approximate UTF-16 code-unit size of a JSON-serializable value.
- * Returns Infinity when the value cannot be stringified (e.g. circular).
+ * Approximate size of a value via `JSON.stringify(value).length` (UTF-16 code units).
+ *
+ * **Trusted / already-validated data only.** `JSON.stringify` invokes `toJSON` and
+ * reads properties through ordinary [[Get]], so getters run. For untrusted input use
+ * `inspectUntrustedJson` / `estimateTrustedJsonBytes` instead.
+ *
+ * Returns `Infinity` when stringification throws (e.g. circular structures).
  */
 export function approxJsonBytes(value: unknown): number {
   try {

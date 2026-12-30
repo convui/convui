@@ -208,4 +208,52 @@ describe('custom block via provider registry', () => {
     expect(wrapper.text()).toContain('unknown-widget')
     wrapper.unmount()
   })
+
+  test('custom name colliding with native type does not use native renderer (F01-R4)', () => {
+    const components = new BlockComponentRegistry()
+    const TextComp = defineComponent({
+      name: 'TextComp',
+      props: { block: { type: Object, required: true } },
+      setup: () => () => h('div', { 'data-native-text': true }, 'NATIVE'),
+    })
+    const DefaultCustom = defineComponent({
+      name: 'DefaultCustom',
+      props: { block: { type: Object, required: true } },
+      setup: (props) => () =>
+        h(
+          'div',
+          { 'data-default-custom': true },
+          String((props.block as { data: { name: string } }).data.name),
+        ),
+    })
+    registerBlock('text', { component: TextComp }, undefined, components)
+    registerBlock('custom', { component: DefaultCustom }, undefined, components)
+
+    // Bypass protocol schema to simulate a hostile/legacy payload that used a reserved name.
+    const block = {
+      id: createId('blk'),
+      type: 'custom',
+      data: { name: 'text', payload: { content: 'nope' } },
+    } as Block
+
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          return () =>
+            h(
+              ConversationProvider,
+              {
+                transport: new MockTransport({ delayMs: 0 }),
+                blockComponents: components,
+              },
+              { default: () => h(BlockRenderer, { block }) },
+            )
+        },
+      }),
+    )
+
+    expect(wrapper.find('[data-native-text]').exists()).toBe(false)
+    expect(wrapper.find('[data-default-custom]').exists()).toBe(true)
+    wrapper.unmount()
+  })
 })

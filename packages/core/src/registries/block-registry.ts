@@ -1,3 +1,4 @@
+import { isReservedBlockTypeName } from '@convui/protocol'
 import type { ZodType } from 'zod'
 
 export type BlockRegistration = {
@@ -11,6 +12,9 @@ export type BlockRegistration = {
  * Registry for block types and custom block names.
  * Known protocol types may be registered for metadata;
  * `custom` blocks are looked up by their `data.name`.
+ *
+ * Registering a **schema** under a native block type name is rejected so custom
+ * payloads cannot collide with built-in types.
  */
 export class BlockRegistry {
   private readonly byKey = new Map<string, BlockRegistration>()
@@ -18,6 +22,11 @@ export class BlockRegistry {
   register(type: string, registration: BlockRegistration = {}): void {
     if (!type) {
       throw new Error('Block type must be a non-empty string')
+    }
+    if (registration.schema && isReservedBlockTypeName(type)) {
+      throw new Error(
+        `Custom block name "${type}" collides with a native block type; choose a different name`,
+      )
     }
     this.byKey.set(type, registration)
   }

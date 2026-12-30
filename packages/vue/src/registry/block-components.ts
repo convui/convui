@@ -1,3 +1,4 @@
+import { isReservedBlockTypeName } from '@convui/protocol'
 import type { Component } from 'vue'
 
 import type { BlockRegistry } from '@convui/core'
@@ -7,6 +8,10 @@ import type { RegisterBlockOptions } from '../types'
 /**
  * Maps block type keys (or custom block `data.name`) to Vue components.
  * Kept separate from `@convui/core` BlockRegistry schema metadata.
+ *
+ * Native type keys register built-in renderers. Custom names must not use a
+ * reserved native type string — register those under a distinct `data.name`
+ * and optionally also under the generic `'custom'` key as a fallback.
  */
 export class BlockComponentRegistry {
   private readonly byKey = new Map<string, Component>()
@@ -52,6 +57,9 @@ export function getDefaultBlockComponentRegistry(): BlockComponentRegistry {
 /**
  * Register a Vue component for a block type or custom block name.
  * When `schemaRegistry` is passed, also stores optional schema metadata there.
+ *
+ * If `options.schema` is set, `key` must not be a reserved native block type
+ * (enforced by `BlockRegistry`).
  */
 export function registerBlock(
   key: string,
@@ -59,6 +67,11 @@ export function registerBlock(
   schemaRegistry?: BlockRegistry,
   componentRegistry: BlockComponentRegistry = getDefaultBlockComponentRegistry(),
 ): void {
+  if (options.schema && isReservedBlockTypeName(key)) {
+    throw new Error(
+      `Custom block name "${key}" collides with a native block type; choose a different name`,
+    )
+  }
   componentRegistry.register(key, options.component)
   if (schemaRegistry) {
     schemaRegistry.register(key, options.schema ? { schema: options.schema } : {})

@@ -12,6 +12,16 @@ export type ConversationEngineOptions = {
   validationMode?: ValidationMode
   blockRegistry?: BlockRegistry
   actionRegistry?: ActionRegistry
+  /**
+   * Transport-independent per-response event budget (counts every yielded event).
+   * Default: PROTOCOL_LIMITS.maxStreamEventsPerResponse.
+   */
+  maxStreamEventsPerResponse?: number
+  /**
+   * Transport-independent per-response byte budget (structural JSON estimate).
+   * Default: PROTOCOL_LIMITS.maxStreamBytesPerResponse.
+   */
+  maxStreamBytesPerResponse?: number
 }
 
 export type ApplyStreamResult = {

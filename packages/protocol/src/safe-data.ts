@@ -1,5 +1,4 @@
 import { DANGEROUS_KEYS, PROTOCOL_LIMITS } from './limits'
-import { approxJsonBytes } from './sanitize'
 import { validationError, type ValidationError } from './errors'
 
 const DANGEROUS_KEY_SET = new Set<string>(DANGEROUS_KEYS)
@@ -9,142 +8,338 @@ export function isDangerousKey(key: string): boolean {
 }
 
 export type InspectJsonOptions = {
+  /**
+   * Max nesting depth (root = 0). Units: object/array nesting levels.
+   * Default: PROTOCOL_LIMITS.maxMetaDepth.
+   */
   maxDepth?: number
+  /**
+   * Max own enumerable string keys (or array length via maxListItems) at any one level.
+   * Default: PROTOCOL_LIMITS.maxObjectKeys.
+   */
   maxKeys?: number
+  /**
+   * Max estimated size in UTF-16 code units of a JSON encoding built without
+   * invoking getters or `toJSON` (see `estimateTrustedJsonBytes`).
+   * Default: PROTOCOL_LIMITS.maxMessageBytes.
+   */
   maxBytes?: number
+  /** Dot-path prefix for error reporting. */
   path?: string
 }
 
 export type InspectJsonResult =
   { ok: true; bytes: number } | { ok: false; errors: ValidationError[] }
 
+type WalkOutcome = { ok: true; bytes: number } | { ok: false }
+
+/**
+ * Read an own data property without invoking getters.
+ * Accessor properties are rejected (they are not JSON-compatible wire data).
+ */
+function readOwnDataProperty(
+  target: object,
+  key: string,
+): { ok: true; value: unknown } | { ok: false; code: 'invalid_key'; message: string } {
+  const desc = Object.getOwnPropertyDescriptor(target, key)
+  if (!desc) {
+    return { ok: false, code: 'invalid_key', message: `Missing own property "${key}"` }
+  }
+  if (desc.get !== undefined || desc.set !== undefined) {
+    return {
+      ok: false,
+      code: 'invalid_key',
+      message: `Accessor property "${key}" is not JSON-compatible`,
+    }
+  }
+  return { ok: true, value: desc.value }
+}
+
+/**
+ * Estimate JSON size in UTF-16 code units without calling getters or `toJSON`.
+ *
+ * This is a structural estimate used for untrusted input. It is not identical to
+ * `JSON.stringify(value).length` when objects define `toJSON` or accessors.
+ *
+ * Shared (DAG) references are counted once per occurrence (like JSON.stringify).
+ * Circular references return `{ ok: false }`.
+ */
+export function estimateTrustedJsonBytes(
+  value: unknown,
+  options: { maxDepth?: number; maxKeys?: number; maxBytes?: number } = {},
+): { ok: true; bytes: number } | { ok: false; errors: ValidationError[] } {
+  const maxDepth = options.maxDepth ?? PROTOCOL_LIMITS.maxMetaDepth
+  const maxKeys = options.maxKeys ?? PROTOCOL_LIMITS.maxObjectKeys
+  const maxBytes = options.maxBytes ?? PROTOCOL_LIMITS.maxMessageBytes
+  const errors: ValidationError[] = []
+
+  const outcome = walkEstimate(value, 0, '', new Set<object>(), errors, maxDepth, maxKeys, maxBytes)
+  if (!outcome.ok || errors.length > 0) {
+    return {
+      ok: false,
+      errors:
+        errors.length > 0
+          ? errors
+          : [validationError('', 'too_big', `Value exceeds maxBytes (${maxBytes})`)],
+    }
+  }
+  return { ok: true, bytes: outcome.bytes }
+}
+
+function walkEstimate(
+  node: unknown,
+  depth: number,
+  path: string,
+  ancestors: Set<object>,
+  errors: ValidationError[],
+  maxDepth: number,
+  maxKeys: number,
+  maxBytes: number,
+): WalkOutcome {
+  const fail = (): WalkOutcome => ({ ok: false })
+
+  const add = (n: number, soFar: number): number | null => {
+    const next = soFar + n
+    if (next > maxBytes) {
+      errors.push(validationError(path, 'too_big', `Value exceeds maxBytes (${maxBytes})`))
+      return null
+    }
+    return next
+  }
+
+  if (node === null) {
+    const bytes = add(4, 0) // null
+    return bytes === null ? fail() : { ok: true, bytes }
+  }
+  if (typeof node === 'boolean') {
+    const bytes = add(node ? 4 : 5, 0)
+    return bytes === null ? fail() : { ok: true, bytes }
+  }
+  if (typeof node === 'number') {
+    if (!Number.isFinite(node)) {
+      errors.push(validationError(path, 'invalid_type', 'Numbers must be finite JSON values'))
+      return fail()
+    }
+    const bytes = add(String(node).length, 0)
+    return bytes === null ? fail() : { ok: true, bytes }
+  }
+  if (typeof node === 'string') {
+    // Quote + contents (escape overhead approximated as content length + 2).
+    const bytes = add(node.length + 2, 0)
+    return bytes === null ? fail() : { ok: true, bytes }
+  }
+  if (typeof node === 'bigint' || typeof node === 'function' || typeof node === 'symbol') {
+    errors.push(validationError(path, 'invalid_type', 'Value is not JSON-compatible'))
+    return fail()
+  }
+  if (typeof node === 'undefined') {
+    errors.push(validationError(path, 'invalid_type', 'undefined is not JSON-compatible'))
+    return fail()
+  }
+  if (typeof node !== 'object') {
+    errors.push(validationError(path, 'invalid_type', 'Unsupported value type'))
+    return fail()
+  }
+
+  // True cycles: object appears on the current path. Shared DAG refs are allowed.
+  if (ancestors.has(node)) {
+    errors.push(validationError(path, 'circular', 'Circular references are not allowed'))
+    return fail()
+  }
+
+  if (depth > maxDepth) {
+    errors.push(validationError(path, 'too_deep', `Nesting exceeds maxDepth (${maxDepth})`))
+    return fail()
+  }
+
+  ancestors.add(node)
+
+  if (Array.isArray(node)) {
+    if (node.length > PROTOCOL_LIMITS.maxListItems) {
+      errors.push(
+        validationError(
+          path,
+          'too_big',
+          `Array exceeds maxListItems (${PROTOCOL_LIMITS.maxListItems})`,
+        ),
+      )
+      ancestors.delete(node)
+      return fail()
+    }
+
+    let total = 2 // []
+    for (let i = 0; i < node.length; i += 1) {
+      if (i > 0) {
+        const withComma = add(1, total)
+        if (withComma === null) {
+          ancestors.delete(node)
+          return fail()
+        }
+        total = withComma
+      }
+      const child = walkEstimate(
+        node[i],
+        depth + 1,
+        path ? `${path}.${i}` : String(i),
+        ancestors,
+        errors,
+        maxDepth,
+        maxKeys,
+        maxBytes,
+      )
+      if (!child.ok) {
+        ancestors.delete(node)
+        return fail()
+      }
+      const next = add(child.bytes, total)
+      if (next === null) {
+        ancestors.delete(node)
+        return fail()
+      }
+      total = next
+      if (errors.length > 0) {
+        ancestors.delete(node)
+        return fail()
+      }
+    }
+    ancestors.delete(node)
+    return { ok: true, bytes: total }
+  }
+
+  // Reject exotic objects that are not plain JSON objects (Date, Map, etc. still
+  // walk as objects here; we only allow null-prototype or Object prototype chains
+  // with data properties — no class instance requirement, but no toJSON call).
+  const keys = Reflect.ownKeys(node)
+  const stringKeys: string[] = []
+  for (const key of keys) {
+    if (typeof key === 'symbol') {
+      errors.push(validationError(path, 'invalid_key', 'Symbol keys are not JSON-compatible'))
+      ancestors.delete(node)
+      return fail()
+    }
+    stringKeys.push(key)
+  }
+
+  if (stringKeys.length > maxKeys) {
+    errors.push(validationError(path, 'too_big', `Object exceeds maxKeys (${maxKeys})`))
+    ancestors.delete(node)
+    return fail()
+  }
+
+  let total = 2 // {}
+  let first = true
+  for (const key of stringKeys) {
+    if (isDangerousKey(key)) {
+      errors.push(
+        validationError(
+          path ? `${path}.${key}` : key,
+          'dangerous_key',
+          `Property "${key}" is not allowed`,
+        ),
+      )
+      ancestors.delete(node)
+      return fail()
+    }
+
+    const read = readOwnDataProperty(node, key)
+    if (!read.ok) {
+      errors.push(validationError(path ? `${path}.${key}` : key, read.code, read.message))
+      ancestors.delete(node)
+      return fail()
+    }
+
+    if (!first) {
+      const withComma = add(1, total)
+      if (withComma === null) {
+        ancestors.delete(node)
+        return fail()
+      }
+      total = withComma
+    }
+    first = false
+
+    // "key":
+    const keyBytes = add(key.length + 2 + 1, total)
+    if (keyBytes === null) {
+      ancestors.delete(node)
+      return fail()
+    }
+    total = keyBytes
+
+    const child = walkEstimate(
+      read.value,
+      depth + 1,
+      path ? `${path}.${key}` : key,
+      ancestors,
+      errors,
+      maxDepth,
+      maxKeys,
+      maxBytes,
+    )
+    if (!child.ok) {
+      ancestors.delete(node)
+      return fail()
+    }
+    const next = add(child.bytes, total)
+    if (next === null) {
+      ancestors.delete(node)
+      return fail()
+    }
+    total = next
+  }
+
+  ancestors.delete(node)
+  return { ok: true, bytes: total }
+}
+
 /**
  * Preflight check for untrusted JSON-like values:
- * - rejects non-JSON types (bigint, function, symbol, undefined in arrays/objects)
- * - rejects circular references
- * - rejects dangerous property names
- * - enforces depth, key count, and approximate byte size
+ * - structural walk runs **before** any `JSON.stringify`
+ * - does **not** invoke property getters or `toJSON`
+ * - rejects non-JSON types (bigint, function, symbol, undefined, accessors)
+ * - rejects **circular** references; **shared** (DAG) references are allowed
+ * - rejects dangerous property names (`__proto__`, `constructor`, `prototype`)
+ * - enforces depth, key count, and estimated byte size; stops as soon as a limit fails
  *
- * Call before expensive Zod parses when the input size is unknown.
+ * `maxBytes` / returned `bytes` are UTF-16 code units of the structural estimate
+ * (see `estimateTrustedJsonBytes`), not raw wire octets.
+ *
+ * Never throws for malformed input — returns structured `{ ok: false, errors }`.
  */
 export function inspectUntrustedJson(
   value: unknown,
   options: InspectJsonOptions = {},
 ): InspectJsonResult {
-  const maxDepth = options.maxDepth ?? PROTOCOL_LIMITS.maxMetaDepth
-  const maxKeys = options.maxKeys ?? PROTOCOL_LIMITS.maxObjectKeys
-  const maxBytes = options.maxBytes ?? PROTOCOL_LIMITS.maxMessageBytes
-  const rootPath = options.path ?? ''
-  const errors: ValidationError[] = []
-  const seen = new WeakSet<object>()
+  try {
+    const maxDepth = options.maxDepth ?? PROTOCOL_LIMITS.maxMetaDepth
+    const maxKeys = options.maxKeys ?? PROTOCOL_LIMITS.maxObjectKeys
+    const maxBytes = options.maxBytes ?? PROTOCOL_LIMITS.maxMessageBytes
+    const rootPath = options.path ?? ''
 
-  // Cheap finite-size gate first (DoS). Non-serializable values (circular,
-  // bigint, …) yield Infinity — walk next so we can return a specific code.
-  const bytes = approxJsonBytes(value)
-  if (Number.isFinite(bytes) && bytes > maxBytes) {
-    errors.push(
-      validationError(
-        rootPath,
-        'too_big',
-        `Value exceeds maxBytes (${maxBytes}) or is not JSON-serializable`,
-      ),
-    )
-    return { ok: false, errors }
-  }
-
-  walk(value, 0, rootPath)
-
-  if (errors.length > 0) {
-    return { ok: false, errors }
-  }
-
-  if (!Number.isFinite(bytes) || bytes > maxBytes) {
-    errors.push(
-      validationError(
-        rootPath,
-        'too_big',
-        `Value exceeds maxBytes (${maxBytes}) or is not JSON-serializable`,
-      ),
-    )
-    return { ok: false, errors }
-  }
-
-  return { ok: true, bytes }
-
-  function walk(node: unknown, depth: number, path: string): void {
-    if (node === null || typeof node === 'string' || typeof node === 'boolean') {
-      return
-    }
-    if (typeof node === 'number') {
-      if (!Number.isFinite(node)) {
-        errors.push(validationError(path, 'invalid_type', 'Numbers must be finite JSON values'))
+    const estimated = estimateTrustedJsonBytes(value, { maxDepth, maxKeys, maxBytes })
+    if (!estimated.ok) {
+      // Re-home empty paths under the caller prefix when provided.
+      if (!rootPath) {
+        return estimated
       }
-      return
-    }
-    if (typeof node === 'bigint' || typeof node === 'function' || typeof node === 'symbol') {
-      errors.push(validationError(path, 'invalid_type', 'Value is not JSON-compatible'))
-      return
-    }
-    if (typeof node === 'undefined') {
-      errors.push(validationError(path, 'invalid_type', 'undefined is not JSON-compatible'))
-      return
-    }
-    if (typeof node !== 'object') {
-      errors.push(validationError(path, 'invalid_type', 'Unsupported value type'))
-      return
-    }
-
-    if (seen.has(node)) {
-      errors.push(validationError(path, 'circular', 'Circular references are not allowed'))
-      return
-    }
-    seen.add(node)
-
-    if (depth > maxDepth) {
-      errors.push(validationError(path, 'too_deep', `Nesting exceeds maxDepth (${maxDepth})`))
-      return
-    }
-
-    if (Array.isArray(node)) {
-      if (node.length > PROTOCOL_LIMITS.maxListItems) {
-        errors.push(
-          validationError(
-            path,
-            'too_big',
-            `Array exceeds maxListItems (${PROTOCOL_LIMITS.maxListItems})`,
-          ),
-        )
+      return {
+        ok: false,
+        errors: estimated.errors.map((err) =>
+          validationError(err.path ? `${rootPath}.${err.path}` : rootPath, err.code, err.message),
+        ),
       }
-      for (let i = 0; i < node.length; i += 1) {
-        walk(node[i], depth + 1, path ? `${path}.${i}` : String(i))
-        if (errors.length > 20) return
-      }
-      return
     }
-
-    const keys = Reflect.ownKeys(node)
-    if (keys.length > maxKeys) {
-      errors.push(validationError(path, 'too_big', `Object exceeds maxKeys (${maxKeys})`))
-    }
-
-    for (const key of keys) {
-      if (typeof key === 'symbol') {
-        errors.push(validationError(path, 'invalid_key', 'Symbol keys are not JSON-compatible'))
-        continue
-      }
-      if (isDangerousKey(key)) {
-        errors.push(
-          validationError(
-            path ? `${path}.${key}` : key,
-            'dangerous_key',
-            `Property "${key}" is not allowed`,
-          ),
-        )
-        continue
-      }
-      const child = (node as Record<string, unknown>)[key]
-      walk(child, depth + 1, path ? `${path}.${key}` : key)
-      if (errors.length > 20) return
+    return { ok: true, bytes: estimated.bytes }
+  } catch (err) {
+    return {
+      ok: false,
+      errors: [
+        validationError(
+          options.path ?? '',
+          'invalid_type',
+          err instanceof Error ? err.message : 'Inspection failed',
+        ),
+      ],
     }
   }
 }
@@ -154,9 +349,11 @@ export function omitDangerousKeys<T extends Record<string, unknown>>(
   input: T,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = Object.create(null)
-  for (const [key, value] of Object.entries(input)) {
-    if (isDangerousKey(key)) continue
-    out[key] = value
+  for (const key of Reflect.ownKeys(input)) {
+    if (typeof key !== 'string' || isDangerousKey(key)) continue
+    const read = readOwnDataProperty(input, key)
+    if (!read.ok) continue
+    out[key] = read.value
   }
   return out
 }
@@ -185,7 +382,7 @@ export function sanitizePatch(
     return { ok: false, errors: inspection.errors }
   }
 
-  const keys = Object.keys(patch as object)
+  const keys = Reflect.ownKeys(patch as object).filter((k): k is string => typeof k === 'string')
   if (keys.length > PROTOCOL_LIMITS.maxPatchKeys) {
     return {
       ok: false,

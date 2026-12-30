@@ -30,7 +30,11 @@ export { HttpNdjsonTransport } from './transport/http-ndjson'
 export type { HttpNdjsonTransportOptions } from './transport/http-ndjson'
 
 export { ConversationEngine } from './conversation/engine'
-export { applyStreamEvent, applyCustomSchema } from './conversation/apply-stream'
+export {
+  applyStreamEvent,
+  applyCustomSchema,
+  checkMessageAggregateLimits,
+} from './conversation/apply-stream'
 export type {
   ConversationEngineOptions,
   ApplyStreamResult,

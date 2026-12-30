@@ -200,4 +200,63 @@ describe('ConversationEngine', () => {
     })
     await expect(engine.retry()).rejects.toThrow(/retry/i)
   })
+
+  test('rejects invalid Message input without appending (F01-R5)', async () => {
+    const engine = new ConversationEngine({
+      transport: new MockTransport({ delayMs: 0 }),
+    })
+    const failures: unknown[] = []
+    engine.on('validation.failed', (e) => failures.push(e))
+
+    await engine.send({
+      id: 'bad',
+      role: 'user',
+      protocolVersion: PROTOCOL_VERSION,
+      // @ts-expect-error intentional invalid block
+      blocks: [{ id: 'b1', type: 'text', data: { content: 123 } }],
+    })
+
+    expect(engine.getMessages()).toHaveLength(0)
+    expect(engine.getStatus()).toBe('error')
+    expect(failures.length).toBeGreaterThan(0)
+  })
+
+  test('enforces stream event budget independent of transport (F01-R5)', async () => {
+    const events: StreamEvent[] = [
+      {
+        type: 'message.start',
+        messageId: 'msg_a',
+        role: 'assistant',
+        protocolVersion: PROTOCOL_VERSION,
+      },
+      {
+        type: 'block.append',
+        messageId: 'msg_a',
+        block: { id: 'b1', type: 'text', data: { content: 'a' } },
+      },
+      {
+        type: 'block.update',
+        messageId: 'msg_a',
+        blockId: 'b1',
+        patch: { content: 'ab' },
+      },
+      { type: 'message.complete', messageId: 'msg_a' },
+      { type: 'done', messageId: 'msg_a' },
+    ]
+
+    const engine = new ConversationEngine({
+      transport: {
+        async *send() {
+          for (const e of events) {
+            yield e
+          }
+        },
+      },
+      maxStreamEventsPerResponse: 2,
+    })
+
+    await engine.send('hi')
+    expect(engine.getStatus()).toBe('error')
+    expect(engine.getError()?.message).toMatch(/maxStreamEventsPerResponse|budget/i)
+  })
 })

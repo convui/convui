@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { describe, expect, it, vi } from 'vitest'
 
-import { PROTOCOL_VERSION, type StreamEvent } from '@convui/protocol'
+import { PROTOCOL_LIMITS, PROTOCOL_VERSION, type Message, type StreamEvent } from '@convui/protocol'
 
 import { applyStreamEvent } from '../src/conversation/apply-stream'
 import { ActionRegistry } from '../src/registries/action-registry'
@@ -231,6 +231,100 @@ describe('ActionRegistry security', () => {
   })
 })
 
+describe('aggregate message limits (F01-R1)', () => {
+  it('rejects append that exceeds maxBlocksPerMessage without mutating state', () => {
+    const blocks = Array.from({ length: PROTOCOL_LIMITS.maxBlocksPerMessage }, (_, i) => ({
+      id: `b${i}`,
+      type: 'text' as const,
+      data: { content: 'x' },
+    }))
+    const messages = [
+      {
+        id: 'msg_1',
+        role: 'assistant' as const,
+        protocolVersion: PROTOCOL_VERSION,
+        blocks,
+      },
+    ]
+    const result = applyStreamEvent(messages, {
+      type: 'block.append',
+      messageId: 'msg_1',
+      block: { id: 'extra', type: 'text', data: { content: 'nope' } },
+    })
+    expect(result.ignored).toBe(true)
+    expect(result.messages[0]?.blocks).toHaveLength(PROTOCOL_LIMITS.maxBlocksPerMessage)
+    expect(result.errors.some((e) => e.code === 'too_big')).toBe(true)
+  })
+
+  it('rejects successive individually-valid updates that exceed maxMessageBytes', () => {
+    const chunk = 'y'.repeat(Math.floor(PROTOCOL_LIMITS.maxMessageBytes / 3))
+    let messages: Message[] = [
+      {
+        id: 'msg_1',
+        role: 'assistant',
+        protocolVersion: PROTOCOL_VERSION,
+        blocks: [{ id: 'blk', type: 'text', data: { content: '' } }],
+      },
+    ]
+
+    messages = applyStreamEvent(messages, {
+      type: 'block.update',
+      messageId: 'msg_1',
+      blockId: 'blk',
+      patch: { content: chunk },
+    }).messages
+
+    messages = applyStreamEvent(messages, {
+      type: 'block.update',
+      messageId: 'msg_1',
+      blockId: 'blk',
+      patch: { content: chunk + chunk },
+    }).messages
+
+    const before = messages[0]?.blocks[0]?.data
+    const over = applyStreamEvent(messages, {
+      type: 'block.update',
+      messageId: 'msg_1',
+      blockId: 'blk',
+      patch: { content: chunk + chunk + chunk },
+    })
+    expect(over.ignored).toBe(true)
+    expect(over.messages[0]?.blocks[0]?.data).toEqual(before)
+    expect(over.errors.some((e) => e.code === 'too_big')).toBe(true)
+  })
+})
+
+describe('custom isolation + lenient identity (F01-R4)', () => {
+  it('rejects registering a schema under a native type name', () => {
+    const registry = new BlockRegistry()
+    expect(() => registry.register('text', { schema: z.object({ content: z.string() }) })).toThrow(
+      /native block type/i,
+    )
+  })
+
+  it('lenient replace recovers invalid custom to fallback with same id', () => {
+    const registry = new BlockRegistry()
+    registry.register('product-card', {
+      schema: z.object({ title: z.string(), price: z.string() }),
+    })
+    const result = applyStreamEvent(
+      baseMessages(),
+      {
+        type: 'block.replace',
+        messageId: 'msg_1',
+        block: {
+          id: 'blk_1',
+          type: 'custom',
+          data: { name: 'product-card', payload: { title: 'only' } },
+        },
+      },
+      { validationMode: 'lenient', blockRegistry: registry },
+    )
+    expect(result.ignored).toBe(false)
+    expect(result.messages[0]?.blocks.find((b) => b.id === 'blk_1')?.type).toBe('fallback')
+  })
+})
+
 describe('HttpNdjsonTransport budgets', () => {
   it('rejects oversized NDJSON lines before JSON.parse', async () => {
     const huge = `${'x'.repeat(1000)}`
@@ -287,5 +381,116 @@ describe('HttpNdjsonTransport budgets', () => {
     }
 
     expect(events.some((e) => e.type === 'error' && e.code === 'stream_budget_exceeded')).toBe(true)
+  })
+
+  it('counts whitespace and invalid lines toward raw byte and line budgets', async () => {
+    // Many blank / invalid lines that would be ignored by an events-only counter.
+    const payload = Array.from({ length: 20 }, () => '   \n').join('') + 'not-json\n'
+
+    const transport = new HttpNdjsonTransport({
+      url: 'https://example.test/chat',
+      maxEvents: 5,
+      maxBytes: 10_000,
+      fetch: async () =>
+        new Response(payload, {
+          status: 200,
+          headers: { 'content-type': 'application/x-ndjson' },
+        }),
+    })
+
+    const events: StreamEvent[] = []
+    for await (const event of transport.send({
+      messages: [],
+      input: { text: 'hi' },
+    })) {
+      events.push(event)
+    }
+
+    expect(events.some((e) => e.type === 'error' && e.code === 'stream_budget_exceeded')).toBe(true)
+  })
+
+  it('rejects invalid limit configuration', () => {
+    expect(
+      () =>
+        new HttpNdjsonTransport({
+          url: 'https://example.test/chat',
+          maxEvents: 0,
+        }),
+    ).toThrow(/positive/i)
+  })
+
+  it('cancels the reader when the byte budget is exceeded', async () => {
+    let cancelCount = 0
+    const chunk = new TextEncoder().encode('x'.repeat(200))
+    const stream = new ReadableStream({
+      pull(controller) {
+        controller.enqueue(chunk)
+      },
+      cancel() {
+        cancelCount += 1
+      },
+    })
+
+    const transport = new HttpNdjsonTransport({
+      url: 'https://example.test/chat',
+      maxBytes: 150,
+      maxBufferBytes: 10_000,
+      fetch: async () =>
+        new Response(stream, {
+          status: 200,
+          headers: { 'content-type': 'application/x-ndjson' },
+        }),
+    })
+
+    const events: StreamEvent[] = []
+    for await (const event of transport.send({
+      messages: [],
+      input: { text: 'hi' },
+    })) {
+      events.push(event)
+    }
+
+    expect(events.some((e) => e.type === 'error' && e.code === 'stream_budget_exceeded')).toBe(true)
+    expect(cancelCount).toBeGreaterThan(0)
+  })
+
+  it('handles UTF-8 characters split across chunks', async () => {
+    const euro = new TextEncoder().encode(`${JSON.stringify({ type: 'done', messageId: 'm1' })}\n`)
+    // Split a multi-byte character across two enqueues inside a prior line.
+    const line = JSON.stringify({
+      type: 'error',
+      code: 'x',
+      message: 'euro-€-ok',
+    })
+    const encoded = new TextEncoder().encode(`${line}\n`)
+    const mid = encoded.indexOf(0xe2) // first byte of € in UTF-8
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoded.slice(0, mid + 1))
+        controller.enqueue(encoded.slice(mid + 1))
+        controller.enqueue(euro)
+        controller.close()
+      },
+    })
+
+    const transport = new HttpNdjsonTransport({
+      url: 'https://example.test/chat',
+      fetch: async () =>
+        new Response(stream, {
+          status: 200,
+          headers: { 'content-type': 'application/x-ndjson' },
+        }),
+    })
+
+    const events: StreamEvent[] = []
+    for await (const event of transport.send({
+      messages: [],
+      input: { text: 'hi' },
+    })) {
+      events.push(event)
+    }
+
+    const err = events.find((e) => e.type === 'error' && e.code === 'x')
+    expect(err && err.type === 'error' && err.message).toContain('€')
   })
 })

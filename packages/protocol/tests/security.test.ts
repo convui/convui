@@ -34,6 +34,55 @@ describe('security hardening', () => {
     }
   })
 
+  it('allows shared DAG references but not cycles', () => {
+    const shared = { x: 1 }
+    const dag = { a: shared, b: shared }
+    const ok = inspectUntrustedJson(dag)
+    expect(ok.ok).toBe(true)
+
+    const cyclic: Record<string, unknown> = { a: shared }
+    ;(shared as { back?: unknown }).back = cyclic
+    const bad = inspectUntrustedJson(cyclic)
+    expect(bad.ok).toBe(false)
+    if (!bad.ok) {
+      expect(bad.errors.some((e) => e.code === 'circular')).toBe(true)
+    }
+  })
+
+  it('does not invoke getters or toJSON during inspection', () => {
+    let getterCalls = 0
+    let toJsonCalls = 0
+    const obj: Record<string, unknown> = { safe: 1 }
+    Object.defineProperty(obj, 'evil', {
+      enumerable: true,
+      get() {
+        getterCalls += 1
+        return 42
+      },
+    })
+    Object.defineProperty(obj, 'toJSON', {
+      enumerable: true,
+      value() {
+        toJsonCalls += 1
+        return { hijacked: true }
+      },
+    })
+
+    const result = inspectUntrustedJson(obj)
+    expect(getterCalls).toBe(0)
+    expect(toJsonCalls).toBe(0)
+    expect(result.ok).toBe(false)
+  })
+
+  it('rejects custom names that collide with native block types', () => {
+    const parsed = customBlockSchema.safeParse({
+      id: 'c1',
+      type: 'custom',
+      data: { name: 'text', payload: {} },
+    })
+    expect(parsed.success).toBe(false)
+  })
+
   it('rejects oversized messages in preflight', () => {
     const huge = 'x'.repeat(PROTOCOL_LIMITS.maxMessageBytes + 10)
     const result = validateMessage({

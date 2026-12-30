@@ -1,10 +1,14 @@
 import {
+  PROTOCOL_LIMITS,
   PROTOCOL_VERSION,
+  estimateTrustedJsonBytes,
   type ActionRequest,
   type ActionResult,
   type Message,
   type ProtocolEvent,
   type StreamEvent,
+  type ValidationError,
+  validateMessage,
   validateStreamEvent,
 } from '@convui/protocol'
 
@@ -19,7 +23,7 @@ import type {
   ConversationStatus,
   ValidationMode,
 } from './types'
-import { applyStreamEvent } from './apply-stream'
+import { applyStreamEvent, checkMessageAggregateLimits } from './apply-stream'
 
 function isAbortError(err: unknown): boolean {
   return (
@@ -46,12 +50,21 @@ function createUserMessage(text: string): Message {
   }
 }
 
+function assertPositiveInt(name: string, value: number): number {
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value <= 0) {
+    throw new Error(`${name} must be a positive finite integer`)
+  }
+  return value
+}
+
 export class ConversationEngine {
   private readonly transport: Transport
   private readonly validationMode: ValidationMode
   private readonly blockRegistry: BlockRegistry
   private readonly actionRegistry: ActionRegistry
   private readonly bus = new EventBus()
+  private readonly maxStreamEvents: number
+  private readonly maxStreamBytes: number
 
   private messages: Message[] = []
   private status: ConversationStatus = 'idle'
@@ -65,6 +78,14 @@ export class ConversationEngine {
     this.validationMode = options.validationMode ?? 'strict'
     this.blockRegistry = options.blockRegistry ?? new BlockRegistry()
     this.actionRegistry = options.actionRegistry ?? new ActionRegistry()
+    this.maxStreamEvents = assertPositiveInt(
+      'maxStreamEventsPerResponse',
+      options.maxStreamEventsPerResponse ?? PROTOCOL_LIMITS.maxStreamEventsPerResponse,
+    )
+    this.maxStreamBytes = assertPositiveInt(
+      'maxStreamBytesPerResponse',
+      options.maxStreamBytesPerResponse ?? PROTOCOL_LIMITS.maxStreamBytesPerResponse,
+    )
   }
 
   getMessages(): readonly Message[] {
@@ -113,10 +134,19 @@ export class ConversationEngine {
       throw new Error('Cannot send while streaming')
     }
 
-    const userMessage = typeof input === 'string' ? createUserMessage(input) : input
-    const transportInput: Message | { text: string } =
-      typeof input === 'string' ? { text: input } : input
+    const prepared = this.prepareOutboundMessage(input)
+    if (!prepared.ok) {
+      this.status = 'error'
+      this.error = prepared.error
+      this.bus.emit({
+        type: 'validation.failed',
+        errors: prepared.errors,
+      })
+      this.notify()
+      return
+    }
 
+    const { userMessage, transportInput } = prepared
     this.lastUserInput = transportInput
     this.messages = [...this.messages, userMessage]
     this.error = null
@@ -181,6 +211,62 @@ export class ConversationEngine {
     return result
   }
 
+  private prepareOutboundMessage(input: string | Message):
+    | {
+        ok: true
+        userMessage: Message
+        transportInput: Message | { text: string }
+      }
+    | {
+        ok: false
+        error: Error
+        errors: ValidationError[]
+      } {
+    if (typeof input === 'string') {
+      if (input.length > PROTOCOL_LIMITS.maxStringLength) {
+        return {
+          ok: false,
+          error: new Error(`Input exceeds maxStringLength (${PROTOCOL_LIMITS.maxStringLength})`),
+          errors: [
+            {
+              path: 'input',
+              code: 'too_big',
+              message: `Input exceeds maxStringLength (${PROTOCOL_LIMITS.maxStringLength})`,
+            },
+          ],
+        }
+      }
+      const userMessage = createUserMessage(input)
+      const limitErrors = checkMessageAggregateLimits(userMessage)
+      if (limitErrors.length > 0) {
+        return {
+          ok: false,
+          error: new Error(limitErrors[0]?.message ?? 'Invalid user message'),
+          errors: limitErrors,
+        }
+      }
+      return { ok: true, userMessage, transportInput: { text: input } }
+    }
+
+    const parsed = validateMessage(input, this.validationMode)
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: new Error(parsed.errors[0]?.message ?? 'Invalid message'),
+        errors: parsed.errors,
+      }
+    }
+    const limitErrors = checkMessageAggregateLimits(parsed.data)
+    if (limitErrors.length > 0) {
+      return {
+        ok: false,
+        error: new Error(limitErrors[0]?.message ?? 'Invalid message'),
+        errors: limitErrors,
+      }
+    }
+    return { ok: true, userMessage: parsed.data, transportInput: parsed.data }
+  }
+
   private notify(): void {
     this.bus.emitChange(this.getSnapshot())
   }
@@ -193,6 +279,9 @@ export class ConversationEngine {
     this.error = null
     this.notify()
 
+    let eventCount = 0
+    let byteCount = 0
+
     try {
       const stream = this.transport.send({
         messages: this.messages,
@@ -204,6 +293,35 @@ export class ConversationEngine {
         if (generation !== this.sendGeneration || controller.signal.aborted) {
           break
         }
+
+        eventCount += 1
+        if (eventCount > this.maxStreamEvents) {
+          this.handleStreamEvent({
+            type: 'error',
+            code: 'stream_budget_exceeded',
+            message: `Stream exceeds maxStreamEventsPerResponse (${this.maxStreamEvents})`,
+          })
+          controller.abort()
+          break
+        }
+
+        const sized = estimateTrustedJsonBytes(rawEvent, {
+          maxDepth: PROTOCOL_LIMITS.maxMetaDepth + 8,
+          maxKeys: PROTOCOL_LIMITS.maxObjectKeys,
+          maxBytes: this.maxStreamBytes,
+        })
+        const eventBytes = sized.ok ? sized.bytes : this.maxStreamBytes + 1
+        byteCount += eventBytes
+        if (byteCount > this.maxStreamBytes) {
+          this.handleStreamEvent({
+            type: 'error',
+            code: 'stream_budget_exceeded',
+            message: `Stream exceeds maxStreamBytesPerResponse (${this.maxStreamBytes})`,
+          })
+          controller.abort()
+          break
+        }
+
         this.handleStreamEvent(rawEvent)
       }
 
@@ -212,8 +330,11 @@ export class ConversationEngine {
       }
 
       if (controller.signal.aborted) {
-        this.status = 'idle'
-        this.error = null
+        // Budget abort sets status via error event; user stop leaves idle.
+        if (this.status === 'streaming') {
+          this.status = 'idle'
+          this.error = null
+        }
       } else if (this.status === 'streaming') {
         this.status = 'idle'
       }
@@ -224,8 +345,10 @@ export class ConversationEngine {
       }
 
       if (isAbortError(err) || controller.signal.aborted) {
-        this.status = 'idle'
-        this.error = null
+        if (this.status === 'streaming') {
+          this.status = 'idle'
+          this.error = null
+        }
         this.notify()
         return
       }

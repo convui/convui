@@ -11,13 +11,20 @@ export type HttpNdjsonTransportOptions = {
   url: string
   headers?: Record<string, string>
   fetch?: typeof fetch
-  /** Override PROTOCOL_LIMITS.maxNdjsonLineBytes */
+  /** Override PROTOCOL_LIMITS.maxNdjsonLineBytes (decoded UTF-16 code units). */
   maxLineBytes?: number
-  /** Override PROTOCOL_LIMITS.maxNdjsonBufferBytes */
+  /** Override PROTOCOL_LIMITS.maxNdjsonBufferBytes (decoded UTF-16 code units). */
   maxBufferBytes?: number
-  /** Override PROTOCOL_LIMITS.maxStreamEventsPerResponse */
+  /**
+   * Max NDJSON lines processed per response (valid, invalid, and empty).
+   * Default: PROTOCOL_LIMITS.maxStreamEventsPerResponse.
+   */
   maxEvents?: number
-  /** Override PROTOCOL_LIMITS.maxStreamBytesPerResponse */
+  /**
+   * Max raw response body octets (pre-decode) counted toward the budget.
+   * Includes whitespace, delimiters, and invalid/empty lines.
+   * Default: PROTOCOL_LIMITS.maxStreamBytesPerResponse.
+   */
   maxBytes?: number
 }
 
@@ -25,6 +32,13 @@ function abortError(): Error {
   const err = new Error('Aborted')
   err.name = 'AbortError'
   return err
+}
+
+function assertPositiveInt(name: string, value: number): number {
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value <= 0) {
+    throw new Error(`${name} must be a positive finite integer`)
+  }
+  return value
 }
 
 function validationStreamError(errors: ValidationError[]): StreamEvent {
@@ -39,8 +53,9 @@ function validationStreamError(errors: ValidationError[]): StreamEvent {
 /**
  * POST conversation payload and read NDJSON StreamEvent lines from the response body.
  *
- * Hardens against oversized lines/buffers, enforces per-response event/byte budgets,
- * and validates every event before yielding.
+ * Hardens against oversized lines/buffers, enforces per-response line/byte budgets
+ * on raw octets (before UTF-8 decode), validates every event before yielding, and
+ * cancels the underlying reader on early termination.
  */
 export class HttpNdjsonTransport implements Transport {
   private readonly url: string
@@ -55,10 +70,22 @@ export class HttpNdjsonTransport implements Transport {
     this.url = options.url
     this.headers = options.headers ?? {}
     this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis)
-    this.maxLineBytes = options.maxLineBytes ?? PROTOCOL_LIMITS.maxNdjsonLineBytes
-    this.maxBufferBytes = options.maxBufferBytes ?? PROTOCOL_LIMITS.maxNdjsonBufferBytes
-    this.maxEvents = options.maxEvents ?? PROTOCOL_LIMITS.maxStreamEventsPerResponse
-    this.maxBytes = options.maxBytes ?? PROTOCOL_LIMITS.maxStreamBytesPerResponse
+    this.maxLineBytes = assertPositiveInt(
+      'maxLineBytes',
+      options.maxLineBytes ?? PROTOCOL_LIMITS.maxNdjsonLineBytes,
+    )
+    this.maxBufferBytes = assertPositiveInt(
+      'maxBufferBytes',
+      options.maxBufferBytes ?? PROTOCOL_LIMITS.maxNdjsonBufferBytes,
+    )
+    this.maxEvents = assertPositiveInt(
+      'maxEvents',
+      options.maxEvents ?? PROTOCOL_LIMITS.maxStreamEventsPerResponse,
+    )
+    this.maxBytes = assertPositiveInt(
+      'maxBytes',
+      options.maxBytes ?? PROTOCOL_LIMITS.maxStreamBytesPerResponse,
+    )
   }
 
   async *send(input: TransportSendInput): AsyncIterable<StreamEvent> {
@@ -106,38 +133,58 @@ export class HttpNdjsonTransport implements Transport {
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
-    let eventCount = 0
-    let byteCount = 0
-    let budgetExceeded = false
+    let lineCount = 0
+    let rawByteCount = 0
+    let stop = false
+    let readerClosed = false
 
+    const closeReader = async () => {
+      if (readerClosed) return
+      readerClosed = true
+      try {
+        await reader.cancel()
+      } catch {
+        // ignore — may already be closed
+      }
+      try {
+        reader.releaseLock()
+      } catch {
+        // cancel() may already have released the lock
+      }
+    }
+
+    const exceed = function* (code: string, message: string): Generator<StreamEvent> {
+      stop = true
+      yield { type: 'error', code, message }
+      yield { type: 'done' }
+    }
+
+    /**
+     * Process one NDJSON line (may be empty). Empty and invalid lines still
+     * consume the line budget; raw octet budget is tracked at chunk level.
+     */
     const consumeLine = function* (
       this: HttpNdjsonTransport,
-      trimmed: string,
+      rawLine: string,
     ): Generator<StreamEvent> {
-      if (!trimmed || budgetExceeded) {
+      if (stop) return
+
+      lineCount += 1
+      if (lineCount > this.maxEvents) {
+        yield* exceed(
+          'stream_budget_exceeded',
+          `Stream exceeds maxStreamEventsPerResponse (${this.maxEvents})`,
+        )
+        return
+      }
+
+      const trimmed = rawLine.trim()
+      if (!trimmed) {
         return
       }
 
       if (trimmed.length > this.maxLineBytes) {
-        budgetExceeded = true
-        yield {
-          type: 'error',
-          code: 'line_too_large',
-          message: `NDJSON line exceeds maxLineBytes (${this.maxLineBytes})`,
-        }
-        yield { type: 'done' }
-        return
-      }
-
-      byteCount += trimmed.length
-      if (byteCount > this.maxBytes) {
-        budgetExceeded = true
-        yield {
-          type: 'error',
-          code: 'stream_budget_exceeded',
-          message: `Stream exceeds maxStreamBytesPerResponse (${this.maxBytes})`,
-        }
-        yield { type: 'done' }
+        yield* exceed('line_too_large', `NDJSON line exceeds maxLineBytes (${this.maxLineBytes})`)
         return
       }
 
@@ -159,28 +206,13 @@ export class HttpNdjsonTransport implements Transport {
         return
       }
 
-      eventCount += 1
-      if (eventCount > this.maxEvents) {
-        budgetExceeded = true
-        yield {
-          type: 'error',
-          code: 'stream_budget_exceeded',
-          message: `Stream exceeds maxStreamEventsPerResponse (${this.maxEvents})`,
-        }
-        yield { type: 'done' }
-        return
-      }
-
       yield validated.data
     }.bind(this)
 
     try {
-      while (true) {
+      while (!stop) {
         if (signal?.aborted) {
           throw abortError()
-        }
-        if (budgetExceeded) {
-          break
         }
 
         const { done, value } = await reader.read()
@@ -188,17 +220,24 @@ export class HttpNdjsonTransport implements Transport {
           break
         }
 
+        // Count real wire octets before UTF-8 decode (whitespace, newlines, etc.).
+        rawByteCount += value.byteLength
+        if (rawByteCount > this.maxBytes) {
+          yield* exceed(
+            'stream_budget_exceeded',
+            `Stream exceeds maxStreamBytesPerResponse (${this.maxBytes})`,
+          )
+          break
+        }
+
         // TextDecoder handles UTF-8 sequences split across chunks.
         buffer += decoder.decode(value, { stream: true })
 
         if (buffer.length > this.maxBufferBytes) {
-          budgetExceeded = true
-          yield {
-            type: 'error',
-            code: 'buffer_too_large',
-            message: `NDJSON buffer exceeds maxBufferBytes (${this.maxBufferBytes})`,
-          }
-          yield { type: 'done' }
+          yield* exceed(
+            'buffer_too_large',
+            `NDJSON buffer exceeds maxBufferBytes (${this.maxBufferBytes})`,
+          )
           break
         }
 
@@ -206,27 +245,21 @@ export class HttpNdjsonTransport implements Transport {
         buffer = lines.pop() ?? ''
 
         for (const line of lines) {
-          yield* consumeLine(line.trim())
-          if (budgetExceeded || signal?.aborted) {
+          yield* consumeLine(line)
+          if (stop || signal?.aborted) {
             break
           }
         }
       }
 
-      if (!budgetExceeded) {
-        // Flush decoder for any trailing incomplete UTF-8 sequence.
+      if (!stop) {
         buffer += decoder.decode()
-        const trailing = buffer.trim()
-        if (trailing) {
-          yield* consumeLine(trailing)
+        if (buffer.length > 0) {
+          yield* consumeLine(buffer)
         }
       }
     } finally {
-      try {
-        reader.releaseLock()
-      } catch {
-        // ignore
-      }
+      await closeReader()
     }
   }
 }

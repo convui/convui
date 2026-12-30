@@ -13,17 +13,31 @@ import type {
   TableBlock,
   TextBlock,
 } from '@convui/protocol'
+import { isReservedBlockTypeName } from '@convui/protocol'
 import { defineComponent, h, inject, type PropType, type VNode } from 'vue'
 
 import { blockComponentsKey } from '../context'
 import { getDefaultBlockComponentRegistry } from '../registry/block-components'
 import { useConversationContext } from '../composables/useConversationContext'
+import type { BlockComponentRegistry } from '../registry/block-components'
 
-function lookupKey(block: Block): string {
+/**
+ * Resolve a Vue component for a block without letting custom names collide with
+ * native type renderers. Custom blocks only use `data.name` or the generic
+ * `'custom'` fallback — never a native type key.
+ */
+function resolveBlockComponent(
+  block: Block,
+  components: BlockComponentRegistry,
+): ReturnType<BlockComponentRegistry['get']> {
   if (block.type === 'custom') {
-    return (block as CustomBlock).data.name
+    const name = (block as CustomBlock).data.name
+    if (isReservedBlockTypeName(name)) {
+      return components.get('custom')
+    }
+    return components.get(name) ?? components.get('custom')
   }
-  return block.type
+  return components.get(block.type)
 }
 
 function renderText(block: TextBlock): VNode {
@@ -244,11 +258,7 @@ export const BlockRenderer = defineComponent({
     return () => {
       const block = props.block
       const components = resolveComponents()
-      const key = lookupKey(block)
-      // Named custom blocks resolve by data.name; fall back to the default
-      // 'custom' renderer (JSON preview) when no specific component is registered.
-      const Custom =
-        components.get(key) ?? (block.type === 'custom' ? components.get('custom') : undefined)
+      const Custom = resolveBlockComponent(block, components)
 
       if (Custom) {
         return h(Custom, {

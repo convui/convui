@@ -1,6 +1,8 @@
 import {
+  PROTOCOL_LIMITS,
   PROTOCOL_VERSION,
   createFallbackBlock,
+  estimateTrustedJsonBytes,
   sanitizePatch,
   type Block,
   type CustomBlock,
@@ -48,11 +50,55 @@ function validateIncomingBlock(
 }
 
 /**
+ * Identity rule: id is immutable; type is immutable except for lenient
+ * validation recovery that materializes a `fallback` block with the same id.
+ */
+function assertBlockIdentity(existing: Block, next: Block): ValidationError | null {
+  if (existing.id !== next.id) {
+    return validationError('block.id', 'identity_mutation', 'block id is immutable')
+  }
+  if (existing.type !== next.type && next.type !== 'fallback') {
+    return validationError(
+      'block.type',
+      'identity_mutation',
+      'block type is immutable (except recovery to fallback)',
+    )
+  }
+  return null
+}
+
+/**
+ * Enforce aggregate message limits before committing stream mutations.
+ * Uses structural byte estimates (no getters / toJSON).
+ */
+export function checkMessageAggregateLimits(message: Message): ValidationError[] {
+  const errors: ValidationError[] = []
+  if (message.blocks.length > PROTOCOL_LIMITS.maxBlocksPerMessage) {
+    errors.push(
+      validationError(
+        'blocks',
+        'too_big',
+        `blocks exceeds maxBlocksPerMessage (${PROTOCOL_LIMITS.maxBlocksPerMessage})`,
+      ),
+    )
+  }
+  const sized = estimateTrustedJsonBytes(message, {
+    maxDepth: PROTOCOL_LIMITS.maxMetaDepth + 8,
+    maxKeys: PROTOCOL_LIMITS.maxObjectKeys,
+    maxBytes: PROTOCOL_LIMITS.maxMessageBytes,
+  })
+  if (!sized.ok) {
+    errors.push(...sized.errors)
+  }
+  return errors
+}
+
+/**
  * Host-registered custom schemas are checked for custom blocks.
  *
  * - No registration / no schema: protocol validation alone is enough.
  * - Schema present + fail + strict: block rejected.
- * - Schema present + fail + lenient: block replaced with fallback.
+ * - Schema present + fail + lenient: block replaced with fallback (same id).
  */
 export function applyCustomSchema(
   block: Block,
@@ -152,10 +198,17 @@ export function applyStreamEvent(
         return { messages: next, ignored: true, errors }
       }
 
-      next[idx] = {
+      const candidate: Message = {
         ...message,
         blocks: [...message.blocks, customChecked.block],
       }
+      const limitErrors = checkMessageAggregateLimits(candidate)
+      if (limitErrors.length > 0) {
+        errors.push(...limitErrors)
+        return { messages: next, ignored: true, errors }
+      }
+
+      next[idx] = candidate
       return { messages: next, ignored: false, errors }
     }
 
@@ -194,7 +247,6 @@ export function applyStreamEvent(
       const current = message.blocks[blockIndex]!
       const patched = patchBlockData(current, sanitized.patch)
 
-      // Identity must remain stable even if a patch somehow slipped through.
       if (patched.id !== current.id || patched.type !== current.type) {
         errors.push(
           validationError(
@@ -212,14 +264,9 @@ export function applyStreamEvent(
         return { messages: next, ignored: true, errors }
       }
 
-      if (revalidated.block.id !== current.id || revalidated.block.type !== current.type) {
-        errors.push(
-          validationError(
-            'block',
-            'identity_mutation',
-            'block.update must not change block id or type',
-          ),
-        )
+      const identityAfterValidate = assertBlockIdentity(current, revalidated.block)
+      if (identityAfterValidate) {
+        errors.push(identityAfterValidate)
         return { messages: next, ignored: true, errors }
       }
 
@@ -229,9 +276,22 @@ export function applyStreamEvent(
         return { messages: next, ignored: true, errors }
       }
 
+      const identityAfterCustom = assertBlockIdentity(current, customChecked.block)
+      if (identityAfterCustom) {
+        errors.push(identityAfterCustom)
+        return { messages: next, ignored: true, errors }
+      }
+
       const blocks = [...message.blocks]
       blocks[blockIndex] = customChecked.block
-      next[idx] = { ...message, blocks }
+      const candidate: Message = { ...message, blocks }
+      const limitErrors = checkMessageAggregateLimits(candidate)
+      if (limitErrors.length > 0) {
+        errors.push(...limitErrors)
+        return { messages: next, ignored: true, errors }
+      }
+
+      next[idx] = candidate
       return { messages: next, ignored: false, errors }
     }
 
@@ -267,20 +327,22 @@ export function applyStreamEvent(
         blocks.push(customChecked.block)
       } else {
         const existing = blocks[blockIndex]!
-        if (existing.type !== customChecked.block.type) {
-          errors.push(
-            validationError(
-              'block.type',
-              'identity_mutation',
-              'block.replace cannot change the type of an existing block id',
-            ),
-          )
+        const identityErr = assertBlockIdentity(existing, customChecked.block)
+        if (identityErr) {
+          errors.push(identityErr)
           return { messages: next, ignored: true, errors }
         }
         blocks[blockIndex] = customChecked.block
       }
 
-      next[idx] = { ...message, blocks }
+      const candidate: Message = { ...message, blocks }
+      const limitErrors = checkMessageAggregateLimits(candidate)
+      if (limitErrors.length > 0) {
+        errors.push(...limitErrors)
+        return { messages: next, ignored: true, errors }
+      }
+
+      next[idx] = candidate
       return { messages: next, ignored: false, errors }
     }
 
