@@ -3,6 +3,474 @@
  * Scoped under .convui-* classes; tokens come from .convui-theme.
  */
 
+/* ── Primitives ─────────────────────────────────────────────────── */
+
+.convui-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.convui-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.convui-theme--dark .convui-icon img {
+  filter: invert(1);
+}
+
+.convui-icon-button--solid .convui-icon img {
+  filter: brightness(0) invert(1);
+}
+
+.convui-theme--dark .convui-icon-button--solid .convui-icon img {
+  filter: none;
+}
+
+.convui-icon--sm {
+  width: 1rem;
+  height: 1rem;
+}
+
+.convui-icon--md {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.convui-icon--lg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.convui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--convui-space-2);
+  min-width: 0;
+  box-sizing: border-box;
+  border: var(--convui-border-width) solid transparent;
+  border-radius: var(--convui-radius-md);
+  font-family: inherit;
+  font-size: var(--convui-font-size-button);
+  font-weight: 600;
+  line-height: var(--convui-line-height-button);
+  cursor: pointer;
+  transition:
+    background-color var(--convui-duration-fast) var(--convui-easing),
+    border-color var(--convui-duration-fast) var(--convui-easing),
+    color var(--convui-duration-fast) var(--convui-easing),
+    box-shadow var(--convui-duration-fast) var(--convui-easing);
+}
+
+.convui-button--sm {
+  min-height: 2.25rem;
+  padding: var(--convui-space-2) var(--convui-space-3);
+  font-size: var(--convui-font-size-sm);
+}
+
+.convui-button--md {
+  min-height: var(--convui-control-height);
+  padding: var(--convui-space-3);
+}
+
+.convui-button--primary {
+  background: var(--convui-primary);
+  color: var(--convui-primary-foreground);
+}
+
+.convui-button--primary:hover:not(:disabled) {
+  background: var(--convui-action-solid-hover);
+}
+
+.convui-button--primary:active:not(:disabled) {
+  background: var(--convui-action-solid-pressed);
+}
+
+.convui-button--secondary {
+  border-color: var(--convui-border);
+  background: var(--convui-surface);
+  color: var(--convui-foreground);
+}
+
+.convui-button--secondary:hover:not(:disabled) {
+  background: var(--convui-action-subtle-hover);
+}
+
+.convui-button--secondary:active:not(:disabled) {
+  background: var(--convui-action-subtle-pressed);
+}
+
+.convui-button--ghost {
+  background: transparent;
+  color: var(--convui-primary);
+}
+
+.convui-button--ghost:hover:not(:disabled) {
+  background: var(--convui-action-subtle-hover);
+}
+
+.convui-button--danger {
+  background: var(--convui-danger);
+  color: #fff;
+}
+
+.convui-button--focus,
+.convui-button:focus-visible {
+  outline: none;
+  border-width: var(--convui-focus-ring-width);
+  border-color: var(--convui-focus);
+  box-shadow: none;
+}
+
+.convui-button--primary.convui-button--focus,
+.convui-button--primary:focus-visible {
+  border-color: var(--convui-foreground);
+}
+
+.convui-button__spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: convui-spin var(--convui-duration-normal) linear infinite;
+}
+
+.convui-button:focus {
+  outline: none;
+}
+
+.convui-button:disabled,
+.convui-button--disabled {
+  background: var(--convui-background);
+  border-color: transparent;
+  color: var(--convui-muted);
+  cursor: not-allowed;
+  filter: none;
+}
+
+.convui-button--secondary:disabled,
+.convui-button--secondary.convui-button--disabled {
+  border-color: var(--convui-border);
+  background: var(--convui-background);
+  color: var(--convui-muted);
+}
+
+.convui-text-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-2);
+}
+
+.convui-text-field__label {
+  color: var(--convui-foreground);
+  font-size: var(--convui-font-size-sm);
+  font-weight: 500;
+  line-height: var(--convui-line-height-sm);
+}
+
+.convui-text-field__input {
+  min-height: var(--convui-control-height);
+  width: 100%;
+  box-sizing: border-box;
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-background);
+  color: var(--convui-foreground);
+  padding: var(--convui-space-3);
+  font: inherit;
+  line-height: var(--convui-line-height);
+}
+
+.convui-text-field__input::placeholder {
+  color: var(--convui-muted);
+}
+
+.convui-text-field__input:focus {
+  outline: none;
+  border-color: var(--convui-focus);
+  box-shadow: none;
+}
+
+.convui-text-field__input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.convui-text-field--focus .convui-text-field__input,
+.convui-text-field--filled .convui-text-field__input {
+  border-color: var(--convui-focus);
+}
+
+.convui-text-field--focus .convui-text-field__input {
+  box-shadow: none;
+}
+
+.convui-text-field--disabled {
+  opacity: 0.6;
+}
+
+.convui-text-field--error .convui-text-field__input {
+  border-color: var(--convui-danger);
+}
+
+.convui-text-field__description,
+.convui-text-field__error {
+  margin: 0;
+  font-size: var(--convui-font-size-sm);
+}
+
+.convui-text-field__description {
+  color: var(--convui-muted);
+}
+
+.convui-text-field__error {
+  color: var(--convui-danger);
+}
+
+.convui-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--convui-space-2);
+  min-height: 2.1875rem;
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-surface);
+  color: var(--convui-muted);
+  padding: var(--convui-space-2) var(--convui-space-3);
+  font-size: var(--convui-font-size-sm);
+  font-weight: 500;
+  line-height: var(--convui-line-height-sm);
+}
+
+.convui-status-badge--success {
+  border-color: color-mix(in srgb, var(--convui-success) 35%, var(--convui-border));
+  color: var(--convui-success);
+}
+
+.convui-status-badge--warning {
+  border-color: color-mix(in srgb, var(--convui-warning) 35%, var(--convui-border));
+  color: var(--convui-warning);
+}
+
+.convui-status-badge--danger {
+  border-color: color-mix(in srgb, var(--convui-danger) 35%, var(--convui-border));
+  color: var(--convui-danger);
+}
+
+.convui-status-badge--info {
+  border-color: color-mix(in srgb, var(--convui-primary) 35%, var(--convui-border));
+  color: var(--convui-primary);
+}
+
+.convui-icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: var(--convui-border-width) solid transparent;
+  border-radius: var(--convui-radius-md);
+  background: transparent;
+  color: var(--convui-foreground);
+  cursor: pointer;
+  transition:
+    background-color var(--convui-duration-fast) var(--convui-easing),
+    border-color var(--convui-duration-fast) var(--convui-easing),
+    box-shadow var(--convui-duration-fast) var(--convui-easing);
+}
+
+.convui-icon-button--sm {
+  width: 2rem;
+  height: 2rem;
+}
+
+.convui-icon-button--md {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.convui-icon-button--lg {
+  width: 3rem;
+  height: 3rem;
+}
+
+.convui-icon-button--outline {
+  border-color: var(--convui-border);
+  background: var(--convui-surface);
+}
+
+.convui-icon-button--solid {
+  background: var(--convui-primary);
+  color: var(--convui-primary-foreground);
+}
+
+.convui-icon-button--ghost:hover:not(:disabled),
+.convui-icon-button--outline:hover:not(:disabled) {
+  background: var(--convui-action-subtle-hover);
+}
+
+.convui-icon-button--ghost:active:not(:disabled),
+.convui-icon-button--outline:active:not(:disabled) {
+  background: var(--convui-action-subtle-pressed);
+}
+
+.convui-icon-button--solid:hover:not(:disabled) {
+  background: var(--convui-action-solid-hover);
+  filter: none;
+}
+
+.convui-icon-button--solid:active:not(:disabled) {
+  background: var(--convui-action-solid-pressed);
+  filter: none;
+}
+
+.convui-icon-button:focus {
+  outline: none;
+}
+
+.convui-icon-button:focus-visible {
+  border-width: var(--convui-focus-ring-width);
+  border-color: var(--convui-focus);
+  box-shadow: none;
+}
+
+.convui-icon-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.convui-icon-button--solid:disabled {
+  background: var(--convui-background);
+  color: var(--convui-muted);
+  opacity: 1;
+}
+
+.convui-selection {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--convui-space-2);
+  min-height: 2.75rem;
+  color: var(--convui-foreground);
+  cursor: pointer;
+}
+
+.convui-selection__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.convui-selection__control {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-sm);
+  background: var(--convui-surface);
+}
+
+.convui-selection__input[type='radio'] + .convui-selection__control {
+  border-radius: 50%;
+}
+
+.convui-selection__mark {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0.125rem;
+  background: transparent;
+}
+
+.convui-selection__input[type='radio'] + .convui-selection__control .convui-selection__mark {
+  border-radius: 50%;
+}
+
+.convui-selection__input:checked + .convui-selection__control {
+  border-color: var(--convui-primary);
+  background: var(--convui-primary);
+}
+
+.convui-selection__input:checked + .convui-selection__control .convui-selection__mark {
+  background: var(--convui-primary-foreground);
+}
+
+.convui-selection__input:focus-visible + .convui-selection__control {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--convui-focus) 35%, transparent);
+}
+
+.convui-selection__input:disabled + .convui-selection__control {
+  opacity: 0.5;
+}
+
+.convui-tooltip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-foreground);
+  color: var(--convui-background);
+  padding: 0 var(--convui-space-3);
+  font-size: var(--convui-font-size-sm);
+  box-shadow: var(--convui-shadow-md);
+}
+
+.convui-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 14rem;
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-surface);
+  box-shadow: var(--convui-shadow-md);
+  padding: var(--convui-space-1);
+}
+
+.convui-menu__item {
+  border: none;
+  border-radius: var(--convui-radius-sm);
+  background: transparent;
+  color: var(--convui-foreground);
+  padding: var(--convui-space-2) var(--convui-space-3);
+  text-align: left;
+  cursor: pointer;
+}
+
+.convui-menu__item:hover:not(:disabled),
+.convui-menu__item:focus-visible {
+  background: color-mix(in srgb, var(--convui-primary) 10%, var(--convui-surface));
+}
+
+.convui-menu__item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.convui-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-2);
+  width: 100%;
+}
+
+.convui-skeleton__line {
+  width: 100%;
+  height: 1.25rem;
+  border-radius: var(--convui-radius-sm);
+  background: var(--convui-border);
+  animation: convui-pulse var(--convui-duration-normal) ease-in-out infinite alternate;
+}
+
+.convui-skeleton__line--short {
+  width: 68%;
+}
+
 /* ── Conversation shell ─────────────────────────────────────────── */
 
 .convui-conversation {
@@ -42,7 +510,7 @@
   flex-shrink: 0;
   padding: var(--convui-space-3);
   border-top: var(--convui-border-width) solid var(--convui-border);
-  background: var(--convui-surface);
+  background: var(--convui-background);
 }
 
 /* ── Message list ───────────────────────────────────────────────── */
@@ -70,43 +538,51 @@
   gap: var(--convui-space-2);
   max-width: var(--convui-message-max-width);
   box-sizing: border-box;
+  padding: var(--convui-space-3);
+  border-radius: var(--convui-radius-lg);
+  border: var(--convui-border-width) solid var(--convui-border);
+  background: var(--convui-background);
 }
 
 .convui-message--user {
   align-self: flex-end;
   margin-inline-start: auto;
+  background: var(--convui-background);
 }
 
-.convui-message--assistant,
+.convui-message--assistant {
+  align-self: flex-start;
+  margin-inline-end: auto;
+  border-color: transparent;
+  background: var(--convui-surface);
+}
+
 .convui-message--system {
   align-self: flex-start;
   margin-inline-end: auto;
+  background: var(--convui-surface);
 }
 
 .convui-message__header {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--convui-space-2);
   font-size: var(--convui-font-size-sm);
+  font-weight: 500;
+  line-height: var(--convui-line-height-sm);
   color: var(--convui-muted);
   text-transform: capitalize;
 }
 
 .convui-message__bubble {
-  padding: var(--convui-space-3) var(--convui-space-4);
-  border-radius: var(--convui-radius-lg);
-  border: var(--convui-border-width) solid var(--convui-border);
-  background: var(--convui-surface);
-  box-shadow: var(--convui-shadow-sm);
-}
-
-.convui-message--user .convui-message__bubble {
-  background: var(--convui-primary);
-  color: var(--convui-primary-foreground);
-  border-color: transparent;
-}
-
-.convui-message--system .convui-message__bubble {
+  padding: 0;
+  border: none;
+  border-radius: 0;
   background: transparent;
-  border-style: dashed;
-  color: var(--convui-muted);
+  box-shadow: none;
+  color: var(--convui-foreground);
+  font-size: var(--convui-font-size-md);
+  line-height: var(--convui-line-height);
 }
 
 .convui-message__blocks {
@@ -119,8 +595,13 @@
 
 .convui-composer {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   gap: var(--convui-space-2);
+  box-sizing: border-box;
+  padding: var(--convui-space-3);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-lg);
+  background: var(--convui-surface);
 }
 
 .convui-composer__input {
@@ -138,7 +619,7 @@
   line-height: var(--convui-line-height);
   transition:
     border-color var(--convui-duration-fast) var(--convui-easing),
-    box-shadow var(--convui-duration-fast) var(--convui-easing);
+    background-color var(--convui-duration-fast) var(--convui-easing);
 }
 
 .convui-composer__input::placeholder {
@@ -146,7 +627,7 @@
 }
 
 .convui-composer__input:hover:not(:disabled) {
-  border-color: var(--convui-muted);
+  border-color: color-mix(in srgb, var(--convui-muted) 55%, var(--convui-border));
 }
 
 .convui-composer__input:focus {
@@ -155,32 +636,39 @@
 
 .convui-composer__input:focus-visible {
   border-color: var(--convui-focus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--convui-focus) 35%, transparent);
+  box-shadow: none;
 }
 
 .convui-composer__input:disabled {
-  opacity: 0.6;
+  opacity: 0.7;
   cursor: not-allowed;
 }
 
 .convui-composer__send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--convui-space-1);
   flex-shrink: 0;
+  min-width: 7rem;
   min-height: var(--convui-composer-min-height);
-  padding: var(--convui-space-2) var(--convui-space-4);
+  padding: var(--convui-space-3);
   border: none;
   border-radius: var(--convui-radius-md);
   background: var(--convui-primary);
   color: var(--convui-primary-foreground);
-  font: inherit;
+  font-family: inherit;
+  font-size: var(--convui-font-size-button);
   font-weight: 600;
+  line-height: var(--convui-line-height-button);
   cursor: pointer;
   transition:
     background-color var(--convui-duration-fast) var(--convui-easing),
-    opacity var(--convui-duration-fast) var(--convui-easing);
+    color var(--convui-duration-fast) var(--convui-easing);
 }
 
 .convui-composer__send:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: var(--convui-action-solid-hover);
 }
 
 .convui-composer__send:focus {
@@ -188,12 +676,21 @@
 }
 
 .convui-composer__send:focus-visible {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--convui-focus) 35%, transparent);
+  box-shadow: 0 0 0 var(--convui-focus-ring-width) var(--convui-focus);
 }
 
 .convui-composer__send:disabled {
-  opacity: 0.5;
+  background: var(--convui-background);
+  color: var(--convui-muted);
   cursor: not-allowed;
+}
+
+.convui-composer__send:not(:disabled) .convui-icon img {
+  filter: brightness(0) invert(1);
+}
+
+.convui-theme--dark .convui-composer__send:not(:disabled) .convui-icon img {
+  filter: brightness(0);
 }
 
 /* ── Streaming indicator ────────────────────────────────────────── */
@@ -236,6 +733,12 @@
   50% {
     opacity: 1;
     transform: translateY(-0.15rem);
+  }
+}
+
+@keyframes convui-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 

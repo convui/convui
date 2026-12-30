@@ -37,6 +37,14 @@ pnpm lint
 
 ## Documentation
 
+VitePress site (guide + live component demos):
+
+```bash
+pnpm docs:dev
+```
+
+Markdown sources also live under [`docs/`](./docs/):
+
 - [Architecture](./docs/architecture.md)
 - [Protocol](./docs/protocol.md)
 - [Usage](./docs/usage.md)

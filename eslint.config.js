@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/.changeset/**',
       '**/pnpm-lock.yaml',
+      'apps/docs/.vitepress/cache/**',
+      'apps/docs/.vitepress/dist/**',
     ],
   },
   js.configs.recommended,

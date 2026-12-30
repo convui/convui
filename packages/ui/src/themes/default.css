@@ -1,47 +1,58 @@
 /**
  * Default (light) semantic theme for @convui/ui.
  * Opt-in: apply class `convui-theme` (and optionally `convui-theme--default`) on a root element.
- * Brand Ardósia colors inspire defaults but are not the public theme API —
+ * Values mirror Convui Figma Foundations (Ardósia). Brand colors inspire defaults —
  * consumers override these semantic tokens.
  */
 .convui-theme,
 .convui-theme--default {
   /* Color */
   --convui-primary: #3c526d;
-  --convui-primary-foreground: #f2f1eb;
+  --convui-primary-foreground: #ffffff;
   --convui-background: #f2f1eb;
   --convui-surface: #ffffff;
   --convui-foreground: #202a36;
   --convui-muted: #52606d;
-  --convui-border: #c8ced6;
+  --convui-border: #d9dee0;
   --convui-accent: #e6d699;
   --convui-accent-foreground: #202a36;
   --convui-success: #2f6f4e;
   --convui-warning: #9a6b1f;
-  --convui-danger: #9b2c2c;
+  --convui-danger: #9b3e39;
   --convui-focus: #3c526d;
 
-  /* Typography */
-  --convui-font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --convui-font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, monospace;
-  --convui-font-size-sm: 0.875rem;
-  --convui-font-size-md: 1rem;
-  --convui-font-size-lg: 1.125rem;
-  --convui-line-height: 1.5;
+  /* Interaction surfaces (IconButton / Button hover matrix) */
+  --convui-action-subtle-hover: #e9edf1;
+  --convui-action-subtle-pressed: #d6dee5;
+  --convui-action-solid-hover: #30465e;
+  --convui-action-solid-pressed: #283c51;
+  --convui-action-disabled-surface: #e7e9eb;
 
-  /* Spacing */
-  --convui-space-1: 0.25rem;
-  --convui-space-2: 0.5rem;
-  --convui-space-3: 0.75rem;
-  --convui-space-4: 1rem;
-  --convui-space-5: 1.5rem;
-  --convui-space-6: 2rem;
+  /* Typography — Convui Organic (SIL OFL), system fallbacks */
+  --convui-font-sans: 'Convui Organic', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --convui-font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, monospace;
+  --convui-font-size-sm: 0.8125rem; /* 13px */
+  --convui-font-size-md: 1.0625rem; /* 17px */
+  --convui-font-size-lg: 1.375rem; /* 22px */
+  --convui-font-size-button: 0.9375rem; /* 15px */
+  --convui-line-height: 1.529; /* 26/17 */
+  --convui-line-height-sm: 1.462; /* 19/13 */
+  --convui-line-height-button: 1.333; /* 20/15 */
+
+  /* Spacing — Figma 4 / 8 / 12 / 16 scale */
+  --convui-space-1: 0.25rem; /* 4 */
+  --convui-space-2: 0.5rem; /* 8 */
+  --convui-space-3: 0.75rem; /* 12 */
+  --convui-space-4: 1rem; /* 16 */
+  --convui-space-5: 1.5rem; /* 24 */
+  --convui-space-6: 2rem; /* 32 */
 
   /* Borders & radius */
-  --convui-radius-sm: 0.25rem;
-  --convui-radius-md: 0.5rem;
-  --convui-radius-lg: 0.75rem;
+  --convui-radius-sm: 0.25rem; /* 4 */
+  --convui-radius-md: 0.5rem; /* 8 */
+  --convui-radius-lg: 0.75rem; /* 12 */
   --convui-border-width: 1px;
+  --convui-focus-ring-width: 2px;
 
   /* Shadows */
   --convui-shadow-sm: 0 1px 2px rgb(32 42 54 / 0.06);
@@ -53,8 +64,9 @@
   --convui-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* Sizing */
-  --convui-composer-min-height: 2.75rem;
+  --convui-composer-min-height: 3.25rem;
   --convui-message-max-width: 48rem;
+  --convui-control-height: 2.75rem; /* 44 */
 
   color: var(--convui-foreground);
   background: var(--convui-background);

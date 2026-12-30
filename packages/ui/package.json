@@ -13,6 +13,8 @@
       "import": "./dist/index.js"
     },
     "./style.css": "./dist/style.css",
+    "./fonts.css": "./dist/fonts/fonts.css",
+    "./fonts-static.css": "./dist/fonts/fonts-static.css",
     "./themes/default.css": "./src/themes/default.css",
     "./themes/dark.css": "./src/themes/dark.css"
   },
@@ -21,10 +23,12 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
-    "src/themes"
+    "src/themes",
+    "src/assets/fonts",
+    "src/assets/brand"
   ],
   "scripts": {
-    "build": "vite build && cp src/index.d.ts dist/index.d.ts",
+    "build": "vite build && cp src/index.d.ts dist/index.d.ts && mkdir -p dist/fonts && cp src/assets/fonts/*.woff2 src/assets/fonts/OFL.txt src/assets/fonts/fonts.css src/assets/fonts/fonts-static.css dist/fonts/",
     "dev": "vite build --watch",
     "test": "vitest run",
     "test:watch": "vitest",

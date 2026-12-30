@@ -5,15 +5,23 @@ import { describe, expect, test } from 'vitest'
 
 import {
   ActionsBlock,
+  Button,
   Composer,
   ConfirmationBlock,
   Conversation,
   EmptyState,
   ErrorState,
+  IconButton,
+  Icon,
   installDefaultBlockComponents,
   MessageList,
+  Menu,
   ProgressBlock,
+  Selection,
+  Skeleton,
   StreamingIndicator,
+  StatusBadge,
+  TextField,
   THEME_CLASS,
   UI_PACKAGE,
 } from '../src/index'
@@ -57,6 +65,99 @@ describe('Conversation + EmptyState', () => {
     expect(shell.find('[data-convui-empty]').attributes('role')).toBe('status')
     expect(shell.text()).toContain('Start here')
     shell.unmount()
+  })
+})
+
+describe('Primitives', () => {
+  test('Button supports variants and disabled state', () => {
+    const wrapper = mount(Button, {
+      props: { variant: 'danger', disabled: true },
+      slots: { default: 'Delete' },
+    })
+    expect(wrapper.find('button').classes()).toContain('convui-button--danger')
+    expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('Delete')
+    wrapper.unmount()
+  })
+
+  test('Button exposes loading and focus states', () => {
+    const wrapper = mount(Button, {
+      props: { state: 'loading', loadingLabel: 'Saving' },
+    })
+    expect(wrapper.find('button').attributes('aria-busy')).toBe('true')
+    expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('Saving')
+    wrapper.unmount()
+  })
+
+  test('TextField emits model updates and exposes validation state', async () => {
+    const wrapper = mount(TextField, {
+      props: {
+        label: 'Email',
+        modelValue: '',
+        error: 'Enter an email address.',
+      },
+    })
+    const input = wrapper.find('input')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    expect(wrapper.find('[role="alert"]').text()).toContain('Enter an email address.')
+    await input.setValue('hello@example.com')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['hello@example.com'])
+    wrapper.unmount()
+  })
+
+  test('StatusBadge renders semantic status', () => {
+    const wrapper = mount(StatusBadge, {
+      props: { status: 'success' },
+      slots: { default: 'Complete' },
+    })
+    expect(wrapper.find('span').classes()).toContain('convui-status-badge--success')
+    expect(wrapper.text()).toContain('Complete')
+    wrapper.unmount()
+  })
+
+  test('Selection emits checked state', async () => {
+    const wrapper = mount(Selection, {
+      props: { type: 'checkbox', label: 'Checkbox', modelValue: false },
+    })
+    await wrapper.find('input').setValue(true)
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([true])
+    wrapper.unmount()
+  })
+
+  test('IconButton exposes accessible name and variant', () => {
+    const wrapper = mount(IconButton, {
+      props: { variant: 'outline', size: 'lg', label: 'Copy' },
+      slots: { default: '+' },
+    })
+    expect(wrapper.find('button').attributes('aria-label')).toBe('Copy')
+    expect(wrapper.find('button').classes()).toContain('convui-icon-button--outline')
+    wrapper.unmount()
+  })
+
+  test('Icon renders one of the official Figma icon assets', () => {
+    const wrapper = mount(Icon, {
+      props: { name: 'send', size: 'lg' },
+    })
+    expect(wrapper.find('span').classes()).toContain('convui-icon--lg')
+    expect(wrapper.find('span').attributes('aria-hidden')).toBe('true')
+    wrapper.unmount()
+  })
+
+  test('Menu emits selected value', async () => {
+    const wrapper = mount(Menu, {
+      props: { items: [{ label: 'Open', value: 'open' }] },
+    })
+    await wrapper.find('[role="menuitem"]').trigger('click')
+    expect(wrapper.emitted('select')?.[0]).toEqual(['open'])
+    wrapper.unmount()
+  })
+
+  test('Skeleton exposes loading status', () => {
+    const wrapper = mount(Skeleton, { props: { lines: 3 } })
+    expect(wrapper.find('[role="status"]').attributes('aria-label')).toBe('Loading content')
+    expect(wrapper.findAll('.convui-skeleton__line')).toHaveLength(3)
+    wrapper.unmount()
   })
 })
 

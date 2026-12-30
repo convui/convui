@@ -1,0 +1,100 @@
+# Architecture
+
+## Overview
+
+convui is layered so the conversation protocol and engine stay framework-agnostic, while Vue-specific and visual concerns remain optional adapters.
+
+```text
+┌─────────────────────────────────────────────┐
+│  apps/playground  · consumer applications   │
+├─────────────────────────────────────────────┤
+│  @convui/ui          (optional styled UI)   │
+├─────────────────────────────────────────────┤
+│  @convui/vue         (headless Vue adapter) │
+├─────────────────────────────────────────────┤
+│  @convui/core        (conversation engine)  │
+├─────────────────────────────────────────────┤
+│  @convui/protocol    (schemas + validation) │
+└─────────────────────────────────────────────┘
+```
+
+## Package responsibilities
+
+### `@convui/protocol`
+
+- Versioned message and block schemas (Zod)
+- Discriminated unions for block types
+- Runtime validation with size/depth/count limits
+- Safe fallbacks for unknown or invalid blocks
+- Contracts for actions, events, streaming, and validation errors
+
+No Vue, DOM, or network dependencies.
+
+### `@convui/core`
+
+- `ConversationEngine` — session and message state
+- Loading / streaming / error status
+- Partial and complete responses
+- AbortController-based cancellation (`stop`)
+- Retry and duplicate in-flight send prevention
+- `subscribe` / `on` event subscription (`change` + protocol events)
+- `BlockRegistry` and `ActionRegistry`
+- `Transport` interface plus `MockTransport` and `HttpNdjsonTransport`
+- Pure `applyStreamEvent` reducer for ordered stream updates
+
+Actions requested by the model are never executed automatically. The host application registers handlers and authorization policy. Sensitive actions support explicit confirmation (`pending_confirmation`).
+
+### `@convui/vue`
+
+- `useConversation`, `useMessage`, registry composables
+- `ConversationProvider`, `BlockRenderer`, `MessageRenderer`
+- Reactive bindings to `@convui/core`
+- Custom block component registration
+- Cleanup of subscriptions on unmount
+
+### `@convui/ui`
+
+- Optional Conversation, MessageList, Message, Composer, indicators, and block renderers
+- Semantic CSS custom properties (theme tokens), independent of brand colors
+- Slots, class hooks, and replaceable components
+- Accessibility: keyboard navigation, labels, reduced motion
+
+Brand identity (Ardósia palette, Convui Organic) is used in docs and playground only. Component themes use semantic tokens and are opt-in / scoped.
+
+## Dependency rules
+
+```text
+protocol  ←  core  ←  vue  ←  ui
+                ↑
+           playground
+```
+
+- No circular dependencies
+- Protocol is the lowest layer
+- Core depends only on protocol
+- Vue depends on core + protocol
+- UI depends on vue abstractions + protocol
+
+## Security model
+
+1. All AI payloads are untrusted input.
+2. Validate with Zod before state updates or rendering.
+3. Never execute arbitrary JavaScript from protocol data.
+4. Do not render unsanitized HTML from the model.
+5. Actions require registered handlers and optional confirmation.
+6. Unknown blocks fall back to a safe representation.
+
+## Streaming model
+
+Transports emit typed streaming events (validated). The engine applies ordered updates to message drafts, supports cancellation via `AbortController`, and exposes status to adapters.
+
+## Extensibility
+
+- **Block registry** — map `type` (+ optional `custom` name) to schema and renderer
+- **Action registry** — map action ids to authorized handlers
+- **Transport** — HTTP/SSE/NDJSON/WebSocket/mocks behind one interface
+- Planned later: Nuxt module, charts package, React/Svelte adapters, devtools
+
+## SSR
+
+Packages avoid assuming a browser at import time. Vue composables that need DOM APIs gate usage behind lifecycle hooks. Protocol and core are SSR-safe by design.

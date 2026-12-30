@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
+import Icon from './Icon.vue'
 
 const inputId = useId()
 
@@ -13,7 +14,7 @@ const props = withDefaults(
   {
     modelValue: '',
     disabled: false,
-    placeholder: 'Type a message…',
+    placeholder: 'Ask anything…',
     sendLabel: 'Send',
   },
 )
@@ -78,7 +79,10 @@ function onKeydown(event: KeyboardEvent) {
       :disabled="!canSend"
       :aria-label="sendLabel"
     >
-      <slot name="send-label">{{ sendLabel }}</slot>
+      <slot name="send-label">
+        <span>{{ sendLabel }}</span>
+        <Icon name="send" size="sm" />
+      </slot>
     </button>
   </form>
 </template>

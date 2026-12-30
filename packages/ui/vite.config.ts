@@ -14,7 +14,12 @@ export default defineConfig({
     rollupOptions: {
       external: ['vue', '@convui/vue', '@convui/protocol', '@convui/core'],
       output: {
-        assetFileNames: 'style.css',
+        assetFileNames: (assetInfo) => {
+          const name = assetInfo.names?.[0] ?? assetInfo.name ?? ''
+          if (name.endsWith('.css')) return 'style.css'
+          if (/\.(woff2?|ttf|otf)$/i.test(name)) return 'fonts/[name][extname]'
+          return 'assets/[name]-[hash][extname]'
+        },
       },
     },
     cssCodeSplit: false,

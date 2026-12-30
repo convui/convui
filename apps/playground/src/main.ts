@@ -3,6 +3,7 @@ import { registerBlock } from '@convui/vue'
 import { installDefaultBlockComponents } from '@convui/ui'
 
 // Theme + base styles resolve via the @convui/ui → packages/ui/src alias
+import '@convui/ui/fonts.css'
 import '@convui/ui/themes/default.css'
 import '@convui/ui/themes/dark.css'
 import '@convui/ui/styles/base.css'

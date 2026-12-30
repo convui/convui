@@ -5,6 +5,8 @@ node_modules/
 dist/
 *.tsbuildinfo
 .turbo/
+apps/docs/.vitepress/cache/
+apps/docs/.vitepress/dist/
 
 # Test / coverage
 coverage/

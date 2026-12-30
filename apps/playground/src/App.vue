@@ -18,6 +18,7 @@ import ControlPanel from './components/ControlPanel.vue'
 import JsonInspector from './components/JsonInspector.vue'
 import MessageEditor from './components/MessageEditor.vue'
 import ThemeTokenEditor from './components/ThemeTokenEditor.vue'
+import ComponentCatalog from './components/ComponentCatalog.vue'
 import { messageToStreamEvents } from './demo/fullDemoEvents'
 import { ScenarioTransport, type PlaygroundScenario } from './demo/ScenarioTransport'
 
@@ -25,6 +26,7 @@ const transport = new ScenarioTransport()
 const actionRegistry = new ActionRegistry()
 
 const theme = ref<ThemeName>('default')
+const catalogOpen = ref(false)
 const scenario = ref<PlaygroundScenario>('demo')
 const draft = ref('')
 const actionLog = ref<string[]>([])
@@ -254,13 +256,25 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
       <template #default="{ conversation }">
         <header class="playground__header">
           <div class="playground__brand">
-            <span class="playground__monogram" aria-hidden="true">cv</span>
+            <img
+              class="playground__logo"
+              :src="isDark ? '/brand/logo-dark.svg' : '/brand/logo-light.svg'"
+              alt="Convui"
+              height="28"
+            />
             <div>
-              <h1 class="playground__wordmark">convui</h1>
               <p class="playground__tagline">playground · protocol blocks · no api keys</p>
             </div>
           </div>
           <div class="playground__header-actions">
+            <button
+              type="button"
+              class="playground__theme-toggle"
+              :aria-pressed="catalogOpen"
+              @click="catalogOpen = !catalogOpen"
+            >
+              {{ catalogOpen ? 'playground' : 'components' }}
+            </button>
             <span class="playground__status-pill">
               <span
                 class="playground__status-dot"
@@ -285,7 +299,9 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
           </div>
         </header>
 
-        <div class="playground__body">
+        <ComponentCatalog v-if="catalogOpen" :theme="theme" />
+
+        <div v-else class="playground__body">
           <main class="playground__main">
             <div ref="conversationHost" class="playground__conversation">
               <Conversation :theme="theme">

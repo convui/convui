@@ -1,22 +1,29 @@
 /**
  * Dark semantic theme for @convui/ui.
  * Opt-in: nest or combine with `.convui-theme.convui-theme--dark` on a scoped root.
+ * Values mirror Convui Figma Foundations dark specimens.
  */
 .convui-theme.convui-theme--dark,
 .convui-theme--dark {
-  --convui-primary: #8fa3bc;
-  --convui-primary-foreground: #141a22;
-  --convui-background: #141a22;
-  --convui-surface: #1c2430;
-  --convui-foreground: #e8e6df;
-  --convui-muted: #9aa5b1;
-  --convui-border: #3a4554;
-  --convui-accent: #e6d699;
-  --convui-accent-foreground: #141a22;
+  --convui-primary: #e6d699;
+  --convui-primary-foreground: #202a36;
+  --convui-background: #202a36;
+  --convui-surface: #2a3645;
+  --convui-foreground: #f2f1eb;
+  --convui-muted: #b7c2cd;
+  --convui-border: #526273;
+  --convui-accent: #8da5bf;
+  --convui-accent-foreground: #202a36;
   --convui-success: #5dba8a;
   --convui-warning: #d4a017;
-  --convui-danger: #e57373;
-  --convui-focus: #8fa3bc;
+  --convui-danger: #e08a84;
+  --convui-focus: #e6d699;
+
+  --convui-action-subtle-hover: #364454;
+  --convui-action-subtle-pressed: #3f5164;
+  --convui-action-solid-hover: #f0e4b5;
+  --convui-action-solid-pressed: #d4c48a;
+  --convui-action-disabled-surface: #2f3b4a;
 
   --convui-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
   --convui-shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);

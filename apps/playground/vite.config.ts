@@ -10,6 +10,7 @@ export default defineConfig({
       '@convui/protocol': resolve(__dirname, '../../packages/protocol/src'),
       '@convui/core': resolve(__dirname, '../../packages/core/src'),
       '@convui/vue': resolve(__dirname, '../../packages/vue/src'),
+      '@convui/ui/fonts.css': resolve(__dirname, '../../packages/ui/src/assets/fonts/fonts.css'),
       '@convui/ui': resolve(__dirname, '../../packages/ui/src'),
     },
   },

@@ -2,6 +2,7 @@
 import type { ActionItem, Block, Message } from '@convui/protocol'
 import { BlockRenderer } from '@convui/vue'
 import { computed } from 'vue'
+import Icon, { type IconName } from './Icon.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -20,6 +21,19 @@ const emit = defineEmits<{
 }>()
 
 const rootClass = computed(() => ['convui-message', `convui-message--${props.message.role}`])
+
+const roleIcon = computed<IconName>(() => {
+  switch (props.message.role) {
+    case 'user':
+      return 'user'
+    case 'assistant':
+      return 'conversation'
+    case 'system':
+      return 'system'
+    default:
+      return 'conversation'
+  }
+})
 </script>
 
 <template>
@@ -31,7 +45,8 @@ const rootClass = computed(() => ['convui-message', `convui-message--${props.mes
   >
     <slot name="header" :message="message" :role="message.role">
       <div v-if="showRole" class="convui-message__header" data-message-header>
-        {{ message.role }}
+        <Icon :name="roleIcon" size="sm" />
+        <span>{{ message.role }}</span>
       </div>
     </slot>
 

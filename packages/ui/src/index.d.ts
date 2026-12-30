@@ -28,6 +28,15 @@ export declare const Composer: AnyComponent
 export declare const StreamingIndicator: AnyComponent
 export declare const ErrorState: AnyComponent
 export declare const EmptyState: AnyComponent
+export declare const Button: AnyComponent
+export declare const TextField: AnyComponent
+export declare const StatusBadge: AnyComponent
+export declare const Selection: AnyComponent
+export declare const IconButton: AnyComponent
+export declare const Tooltip: AnyComponent
+export declare const Menu: AnyComponent
+export declare const Skeleton: AnyComponent
+export declare const Icon: AnyComponent
 
 export declare const TextBlock: AnyComponent
 export declare const MarkdownBlock: AnyComponent

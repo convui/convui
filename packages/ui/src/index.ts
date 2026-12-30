@@ -4,6 +4,7 @@
  * Themes are opt-in via `.convui-theme` (see Conversation `theme` prop).
  * Import styles:
  *   import '@convui/ui/style.css'           // base + bundled theme tokens
+ *   import '@convui/ui/fonts.css'           // Convui Organic (variable) — load with style.css
  *   import '@convui/ui/themes/default.css'  // light tokens only
  *   import '@convui/ui/themes/dark.css'     // dark tokens only
  */
@@ -26,6 +27,15 @@ export { default as Composer } from './components/Composer.vue'
 export { default as StreamingIndicator } from './components/StreamingIndicator.vue'
 export { default as ErrorState } from './components/ErrorState.vue'
 export { default as EmptyState } from './components/EmptyState.vue'
+export { default as Button } from './components/Button.vue'
+export { default as TextField } from './components/TextField.vue'
+export { default as StatusBadge } from './components/StatusBadge.vue'
+export { default as Selection } from './components/Selection.vue'
+export { default as IconButton } from './components/IconButton.vue'
+export { default as Tooltip } from './components/Tooltip.vue'
+export { default as Menu } from './components/Menu.vue'
+export { default as Skeleton } from './components/Skeleton.vue'
+export { default as Icon } from './components/Icon.vue'
 
 export { default as TextBlock } from './blocks/TextBlock.vue'
 export { default as MarkdownBlock } from './blocks/MarkdownBlock.vue'
