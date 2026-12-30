@@ -1,0 +1,1 @@
+../apps/docs/guide/typescript.md

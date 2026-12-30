@@ -17,8 +17,9 @@
 | Phase | Focus                                                             | Status                |
 | ----- | ----------------------------------------------------------------- | --------------------- |
 | F01   | Protocol security limits, budgets, identity immutability          | Done                  |
-| F02   | Core streaming/actions lifecycle, confirmation binding, isolation | Done (pending review) |
-| F03   | (not started — await maintainer approval)                         | —                     |
+| F02   | Core streaming/actions lifecycle, confirmation binding, isolation | Done                  |
+| F03   | Public API surface, TypeScript DX, consumer contracts, API docs   | Done (pending review) |
+| F04   | (blocked until F03 approval)                                      | —                     |
 
 ## Planned after MVP (not started)
 

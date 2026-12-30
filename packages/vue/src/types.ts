@@ -13,10 +13,7 @@ import type { Component, Ref, ShallowRef } from 'vue'
 
 import type { BlockComponentRegistry } from './registry/block-components'
 
-export type UseConversationOptions = {
-  /** Required unless `engine` is provided. */
-  transport?: Transport
-  engine?: ConversationEngine
+type UseConversationSharedOptions = {
   validationMode?: ValidationMode
   blockRegistry?: BlockRegistry
   actionRegistry?: ActionRegistry
@@ -29,6 +26,20 @@ export type UseConversationOptions = {
   /** Stable conversation id for confirmation binding (forwarded to the engine). */
   conversationId?: string
 }
+
+/**
+ * Create a new engine from a transport, or bind an existing engine.
+ * Passing both `transport` and `engine` is a type error.
+ */
+export type UseConversationOptions =
+  | (UseConversationSharedOptions & {
+      transport: Transport
+      engine?: undefined
+    })
+  | (UseConversationSharedOptions & {
+      engine: ConversationEngine
+      transport?: undefined
+    })
 
 export type UseConversationReturn = {
   messages: ShallowRef<readonly Message[]>

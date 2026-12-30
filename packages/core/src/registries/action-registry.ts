@@ -4,7 +4,6 @@ import {
   type ActionRequest,
   type ActionResult,
 } from '@convui/protocol'
-import type { ZodType } from 'zod'
 
 import {
   ActionInvocationLedger,
@@ -13,6 +12,8 @@ import {
   payloadsEqual,
   type ConfirmableRequest,
 } from './action-invocation'
+import type { ActionHandler, ActionHandlerContext, ActionRegistration } from './define-action'
+import type { ActionInvocationStatus } from '../types'
 
 /** Defensive ActionRequest clone so authorize/handler mutations stay isolated. */
 function cloneActionRequest(request: ActionRequest): ActionRequest {
@@ -25,29 +26,7 @@ function cloneActionRequest(request: ActionRequest): ActionRequest {
   }
 }
 
-export type ActionHandlerContext = {
-  signal?: AbortSignal
-  conversationId?: string
-  invocationId?: string
-}
-
-export type ActionHandler = (
-  request: ActionRequest,
-  ctx: ActionHandlerContext,
-) => Promise<ActionResult> | ActionResult
-
-export type ActionRegistration = {
-  handler: ActionHandler
-  /**
-   * Host policy: when true, request.confirmed must be === true after a bound
-   * confirmation. Payload/LLM `requiresConfirmation` hints are never authoritative.
-   */
-  requiresConfirmation?: boolean
-  /** Return false to deny execution. May throw (treated as failed). */
-  authorize?: (request: ActionRequest) => boolean | Promise<boolean>
-  /** Optional Zod schema for request.payload (host-defined). */
-  payloadSchema?: ZodType
-}
+export type { ActionHandler, ActionHandlerContext, ActionRegistration }
 
 export type ActionExecuteOptions = ActionHandlerContext & {
   /** Defaults to empty string when omitted (still isolates per ledger instance). */
@@ -61,7 +40,7 @@ export type InvocationView = {
   messageId: string
   blockId?: string
   payload: unknown
-  status: string
+  status: ActionInvocationStatus
 }
 
 /**
@@ -82,11 +61,11 @@ export class ActionRegistry {
     this.ledger = new ActionInvocationLedger(options)
   }
 
-  register(actionId: string, registration: ActionRegistration): void {
+  register<TPayload = unknown>(actionId: string, registration: ActionRegistration<TPayload>): void {
     if (!actionId) {
       throw new Error('actionId must be a non-empty string')
     }
-    this.byId.set(actionId, registration)
+    this.byId.set(actionId, registration as ActionRegistration)
   }
 
   get(actionId: string): ActionRegistration | undefined {

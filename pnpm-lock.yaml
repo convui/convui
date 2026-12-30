@@ -107,6 +107,59 @@ importers:
         specifier: ^2.2.10
         version: 2.2.12(typescript@5.9.3)
 
+  examples:
+    dependencies:
+      '@convui/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      '@convui/protocol':
+        specifier: workspace:*
+        version: link:../packages/protocol
+      '@convui/ui':
+        specifier: workspace:*
+        version: link:../packages/ui
+      '@convui/vue':
+        specifier: workspace:*
+        version: link:../packages/vue
+      vue:
+        specifier: ^3.5.17
+        version: 3.5.48(typescript@5.9.3)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  packages/api-contracts:
+    dependencies:
+      '@convui/core':
+        specifier: workspace:*
+        version: link:../core
+      '@convui/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@convui/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@convui/vue':
+        specifier: workspace:*
+        version: link:../vue
+      vue:
+        specifier: ^3.5.17
+        version: 3.5.48(typescript@5.9.3)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.8)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)
+
   packages/core:
     dependencies:
       '@convui/protocol':

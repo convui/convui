@@ -1,5 +1,9 @@
 /**
- * @convui/ui — optional styled Vue components and semantic themes for convui
+ * @convui/ui — optional styled Vue components and semantic themes for convui.
+ *
+ * Public surface: package root + CSS entrypoints (`style.css`, `fonts.css`,
+ * `fonts-static.css`, `themes/default.css`, `themes/dark.css`). Deep imports
+ * into component SFCs are unsupported.
  *
  * Themes are opt-in via `.convui-theme` (see Conversation `theme` prop).
  * Import styles:
@@ -7,6 +11,8 @@
  *   import '@convui/ui/fonts.css'           // Convui Organic (variable) — load with style.css
  *   import '@convui/ui/themes/default.css'  // light tokens only
  *   import '@convui/ui/themes/dark.css'     // dark tokens only
+ *
+ * Appearance and visual identity are out of scope for F03 API work.
  */
 
 import './themes/default.css'

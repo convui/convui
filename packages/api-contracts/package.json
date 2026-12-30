@@ -1,0 +1,25 @@
+{
+  "name": "@convui/api-contracts",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Public API consumer contract tests for convui packages (dist entrypoints only)",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.negative.json",
+    "build": "node -e \"process.exit(0)\""
+  },
+  "dependencies": {
+    "@convui/core": "workspace:*",
+    "@convui/protocol": "workspace:*",
+    "@convui/ui": "workspace:*",
+    "@convui/vue": "workspace:*",
+    "vue": "^3.5.17",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

@@ -1,3 +1,16 @@
+/**
+ * @convui/protocol — versioned conversational UI contracts and runtime validation.
+ *
+ * Public surface is the package root only (`@convui/protocol`). Deep imports into
+ * package internals are unsupported.
+ *
+ * Sections:
+ * - **Stable** — version, limits, ids, blocks, messages, actions, events, streaming, validate
+ * - **Guards** — discriminant narrowing helpers for blocks and events
+ * - **Advanced** — sanitize / safe-data utilities for hosts building custom transports
+ */
+
+// --- Stable: version & limits ------------------------------------------------
 export { PROTOCOL_VERSION, type ProtocolVersion } from './version'
 export { PROTOCOL_LIMITS, DANGEROUS_KEYS, type ProtocolLimits, type DangerousKey } from './limits'
 export { idSchema, isValidId, type Id } from './ids'
@@ -7,18 +20,8 @@ export {
   zodIssuesToValidationErrors,
   type ValidationError,
 } from './errors'
-export { sanitizeString, stripNullBytes, approxJsonBytes, isWithinByteLimit } from './sanitize'
-export {
-  inspectUntrustedJson,
-  estimateTrustedJsonBytes,
-  jsonStringLiteralBytes,
-  isDangerousKey,
-  omitDangerousKeys,
-  sanitizePatch,
-  type InspectJsonOptions,
-  type InspectJsonResult,
-} from './safe-data'
 
+// --- Stable: blocks, messages, actions, events, streaming --------------------
 export {
   textBlockSchema,
   textBlockDataSchema,
@@ -146,3 +149,21 @@ export {
   type SafeParseMessageOptions,
   type SafeParseMessageResult,
 } from './validate'
+
+// --- Guards (stable) ---------------------------------------------------------
+export { isBlockType, isStreamEventType, isProtocolEventType } from './guards'
+
+// --- Advanced: sanitize / safe-data (host transports & custom validators) ----
+/** @advanced Hosts building custom transports or validators. */
+export { sanitizeString, stripNullBytes, approxJsonBytes, isWithinByteLimit } from './sanitize'
+/** @advanced Prefer `inspectUntrustedJson` over `approxJsonBytes` for untrusted input. */
+export {
+  inspectUntrustedJson,
+  estimateTrustedJsonBytes,
+  jsonStringLiteralBytes,
+  isDangerousKey,
+  omitDangerousKeys,
+  sanitizePatch,
+  type InspectJsonOptions,
+  type InspectJsonResult,
+} from './safe-data'

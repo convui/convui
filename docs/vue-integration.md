@@ -1,0 +1,1 @@
+../apps/docs/guide/vue-integration.md

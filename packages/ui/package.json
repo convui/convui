@@ -16,7 +16,8 @@
     "./fonts.css": "./dist/fonts/fonts.css",
     "./fonts-static.css": "./dist/fonts/fonts-static.css",
     "./themes/default.css": "./src/themes/default.css",
-    "./themes/dark.css": "./src/themes/dark.css"
+    "./themes/dark.css": "./src/themes/dark.css",
+    "./package.json": "./package.json"
   },
   "main": "./dist/index.js",
   "module": "./dist/index.js",

@@ -93,10 +93,12 @@ Transports emit typed streaming events (validated). The engine applies ordered u
 
 ## Extensibility
 
-- **Block registry** — map `type` (+ optional `custom` name) to schema and renderer
-- **Action registry** — map action ids to authorized handlers
+- **Block registry** — map `type` (+ optional `custom` name) to schema and renderer (`defineBlock`)
+- **Action registry** — map action ids to authorized handlers (`defineAction`)
 - **Transport** — HTTP/SSE/NDJSON/WebSocket/mocks behind one interface
+- Guides: [Public API](./public-api), [Custom blocks](./custom-blocks), [Custom actions](./custom-actions), [Custom transports](./custom-transports), [Vue integration](./vue-integration), [TypeScript](./typescript)
 - Planned later: Nuxt module, charts package, React/Svelte adapters, devtools
+
 
 ## SSR
 

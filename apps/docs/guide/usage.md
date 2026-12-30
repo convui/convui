@@ -106,7 +106,7 @@ For isolated Vue block maps (SSR / multi-app), use `createBlockComponentRegistry
 
 ## Custom transport
 
-Implement `Transport` from `@convui/core`:
+Implement `Transport` from `@convui/core`. Full guide: [custom-transports](./custom-transports).
 
 ```ts
 import type { Transport, TransportSendInput } from '@convui/core'
@@ -132,39 +132,54 @@ const transport = new HttpNdjsonTransport({
 
 ## Custom blocks
 
+Prefer `defineBlock` + `registerBlock`. Full guide: [custom-blocks](./custom-blocks).
+
 ```ts
 import { z } from 'zod'
+import { defineBlock, BlockRegistry } from '@convui/core'
 import { registerBlock } from '@convui/vue'
 import ProductCard from './ProductCard.vue'
 
+const schema = z.object({
+  title: z.string(),
+  price: z.number(),
+})
+const blockRegistry = new BlockRegistry()
+blockRegistry.register('product-card', defineBlock({ schema }))
+
 registerBlock('product-card', {
   component: ProductCard,
-  schema: z.object({
-    title: z.string(),
-    price: z.string(),
-  }),
-})
+  schema,
+}, blockRegistry)
 ```
 
 Emit a protocol `custom` block with `data.name: 'product-card'`.
 
 ## Actions
 
-Register handlers on `ActionRegistry`. Host policy is authoritative:
+Prefer `defineAction` for typed payloads. Full guide: [custom-actions](./custom-actions).
 
 ```ts
-actionRegistry.register('delete_report', {
-  requiresConfirmation: true, // host gate — not the LLM flag
-  authorize: (req) => userCanDelete(req),
-  payloadSchema: z.object({ reportId: z.string() }),
-  handler: async (req) => {
-    // Still enforce authorization on your backend for privileged ops.
-    return { actionId: req.actionId, status: 'ok' }
-  },
-})
+import { defineAction } from '@convui/core'
+import { z } from 'zod'
+
+actionRegistry.register(
+  'delete_report',
+  defineAction({
+    requiresConfirmation: true, // host gate — not the LLM flag
+    authorize: (req) => userCanDelete(req),
+    payloadSchema: z.object({ reportId: z.string() }),
+    handler: async (req) => {
+      // Still enforce authorization on your backend for privileged ops.
+      return { actionId: req.actionId, status: 'ok' }
+    },
+  }),
+)
 ```
 
-Protocol `requiresConfirmation` on action items is a **UI hint** only. Set `confirmed: true` from your UI after the user explicitly confirms. The model cannot grant execution rights.
+Protocol `requiresConfirmation` on action items is a **UI hint** only. Drive consent with `confirmAction(invocationId)` after the user explicitly confirms. The model cannot grant execution rights.
+
+Public API inventory: [public-api](./public-api). TypeScript DX: [typescript](./typescript). Vue: [vue-integration](./vue-integration).
 
 ## Theming
 

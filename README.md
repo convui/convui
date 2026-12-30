@@ -48,10 +48,16 @@ Markdown sources also live under [`docs/`](./docs/):
 - [Architecture](./docs/architecture.md)
 - [Protocol](./docs/protocol.md)
 - [Usage](./docs/usage.md)
+- [Public API](./docs/public-api.md)
+- [TypeScript](./docs/typescript.md)
+- [Vue integration](./docs/vue-integration.md)
+- [Custom blocks](./docs/custom-blocks.md) · [Custom actions](./docs/custom-actions.md) · [Custom transports](./docs/custom-transports.md)
 - [Security](./docs/security.md)
 - [Roadmap](./docs/roadmap.md)
 - [Progress](./docs/progress.md)
 - [Contributing](./CONTRIBUTING.md)
+
+Functional examples (compiled package entrypoints): [`examples/`](./examples/).
 
 ## License
 

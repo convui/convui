@@ -1,9 +1,17 @@
 /**
- * @convui/vue — headless Vue 3 adapter for convui
+ * @convui/vue — headless Vue 3 adapter for convui.
+ *
+ * Public surface is the package root only (`@convui/vue`). Peer dependency: `vue` ^3.5.
+ * Reuses `@convui/core` contracts; does not duplicate engine types.
+ *
+ * Sections:
+ * - **Stable** — composables, provider, headless renderers, block component registry
+ * - **Injection keys** — for advanced provide/inject hosts
  */
 
 export const VUE_PACKAGE = '@convui/vue' as const
 
+// --- Stable: composables -----------------------------------------------------
 export { useConversation } from './composables/useConversation'
 export { useMessage } from './composables/useMessage'
 export { useConversationContext } from './composables/useConversationContext'
@@ -16,24 +24,6 @@ export type {
 export { useActionRegistry } from './composables/useActionRegistry'
 export type { UseActionRegistryOptions } from './composables/useActionRegistry'
 
-export {
-  BlockComponentRegistry,
-  createBlockComponentRegistry,
-  getDefaultBlockComponentRegistry,
-  registerBlock,
-} from './registry/block-components'
-
-export { BlockRenderer } from './components/BlockRenderer'
-export { MessageRenderer } from './components/MessageRenderer'
-export { ConversationProvider } from './components/ConversationProvider'
-
-export {
-  conversationContextKey,
-  blockRegistryKey,
-  actionRegistryKey,
-  blockComponentsKey,
-} from './context'
-
 export type {
   UseConversationOptions,
   UseConversationReturn,
@@ -41,3 +31,24 @@ export type {
   RegisterBlockOptions,
   MessageSource,
 } from './types'
+
+// --- Stable: components ------------------------------------------------------
+export { BlockRenderer } from './components/BlockRenderer'
+export { MessageRenderer } from './components/MessageRenderer'
+export { ConversationProvider } from './components/ConversationProvider'
+
+// --- Stable: Vue block component registry ------------------------------------
+export {
+  BlockComponentRegistry,
+  createBlockComponentRegistry,
+  getDefaultBlockComponentRegistry,
+  registerBlock,
+} from './registry/block-components'
+
+// --- Injection keys (stable for advanced hosts) ------------------------------
+export {
+  conversationContextKey,
+  blockRegistryKey,
+  actionRegistryKey,
+  blockComponentsKey,
+} from './context'

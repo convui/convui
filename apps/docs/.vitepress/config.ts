@@ -76,7 +76,19 @@ export default defineConfig({
             { text: 'Roadmap', link: '/guide/roadmap' },
           ],
         },
+        {
+          text: 'API & TypeScript',
+          items: [
+            { text: 'Public API', link: '/guide/public-api' },
+            { text: 'TypeScript', link: '/guide/typescript' },
+            { text: 'Vue integration', link: '/guide/vue-integration' },
+            { text: 'Custom blocks', link: '/guide/custom-blocks' },
+            { text: 'Custom actions', link: '/guide/custom-actions' },
+            { text: 'Custom transports', link: '/guide/custom-transports' },
+          ],
+        },
       ],
+
       '/components/': [
         {
           text: 'Components',

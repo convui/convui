@@ -18,7 +18,7 @@
     "dev:smoke": "node scripts/dev-smoke.mjs",
     "build": "pnpm -r --filter=./packages/* run build",
     "test": "pnpm -r --filter=./packages/* run test && pnpm --filter @convui/playground run test",
-    "typecheck": "pnpm -r --filter=./packages/* run typecheck && pnpm --filter @convui/playground run typecheck && pnpm --filter @convui/docs run typecheck",
+    "typecheck": "pnpm -r --filter=./packages/* run typecheck && pnpm --filter @convui/playground run typecheck && pnpm --filter @convui/docs run typecheck && pnpm --filter @convui/examples typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

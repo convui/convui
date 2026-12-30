@@ -49,15 +49,21 @@ export const ConversationProvider = defineComponent({
     },
   },
   setup(props, { slots }: SetupContext) {
-    const conversation = useConversation({
-      transport: props.transport,
-      engine: props.engine,
+    const shared = {
       validationMode: props.validationMode,
       blockRegistry: props.blockRegistry,
       actionRegistry: props.actionRegistry,
       blockComponents: props.blockComponents,
       conversationId: props.conversationId,
-    })
+    }
+
+    // Discriminated UseConversationOptions: pass engine XOR transport.
+    const conversation = props.engine
+      ? useConversation({ ...shared, engine: props.engine })
+      : useConversation({
+          ...shared,
+          transport: props.transport as Transport,
+        })
 
     provide(conversationContextKey, conversation)
     provide(blockRegistryKey, conversation.blockRegistry)
