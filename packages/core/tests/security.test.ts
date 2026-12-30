@@ -169,13 +169,25 @@ describe('ActionRegistry security', () => {
       payloadSchema: z.object({ id: z.string() }),
     })
 
+    // confirmed without invocationId fails closed (F02.1) before handler runs
+    expect(
+      (
+        await registry.execute({
+          actionId: 'delete',
+          messageId: 'm1',
+          payload: { id: 'x' },
+          confirmed: true,
+        })
+      ).message,
+    ).toMatch(/invocationId/i)
+
+    // invalid payload is rejected when creating the pending binding
     expect(
       (
         await registry.execute({
           actionId: 'delete',
           messageId: 'm1',
           payload: { id: 1 },
-          confirmed: true,
         })
       ).message,
     ).toMatch(/invalid|expected/i)
@@ -187,18 +199,6 @@ describe('ActionRegistry security', () => {
     })
     expect(pending.status).toBe('pending_confirmation')
     expect(pending.invocationId).toBeTruthy()
-
-    // confirmed without invocationId must fail
-    expect(
-      (
-        await registry.execute({
-          actionId: 'delete',
-          messageId: 'm1',
-          payload: { id: 'x' },
-          confirmed: true,
-        })
-      ).status,
-    ).toBe('error')
 
     const ok = await registry.execute({
       actionId: 'delete',

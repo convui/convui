@@ -8,7 +8,8 @@ import type { ZodType } from 'zod'
 
 import {
   ActionInvocationLedger,
-  inFlightKey,
+  clonePayload,
+  intentKey,
   payloadsEqual,
   type ConfirmableRequest,
 } from './action-invocation'
@@ -42,8 +43,18 @@ export type ActionExecuteOptions = ActionHandlerContext & {
   conversationId?: string
 }
 
+export type InvocationView = {
+  invocationId: string
+  conversationId: string
+  actionId: string
+  messageId: string
+  blockId?: string
+  payload: unknown
+  status: string
+}
+
 /**
- * Host-owned action execution gate (F02 lifecycle).
+ * Host-owned action execution gate (F02 / F02.1 lifecycle).
  *
  * Internal states: pending → pending_confirmation | executing →
  * succeeded | failed | cancelled. Wire `ActionResult.status` stays
@@ -54,7 +65,11 @@ export type ActionExecuteOptions = ActionHandlerContext & {
  */
 export class ActionRegistry {
   private readonly byId = new Map<string, ActionRegistration>()
-  private readonly ledger = new ActionInvocationLedger()
+  private readonly ledger: ActionInvocationLedger
+
+  constructor(options: { maxPendingInvocations?: number } = {}) {
+    this.ledger = new ActionInvocationLedger(options)
+  }
 
   register(actionId: string, registration: ActionRegistration): void {
     if (!actionId) {
@@ -82,24 +97,31 @@ export class ActionRegistry {
     return this.byId.delete(actionId)
   }
 
+  /**
+   * Clears handlers and the ledger. Prefer `invalidateConversation` when only
+   * pending confirmations for one conversation must be dropped.
+   */
   clear(): void {
     this.byId.clear()
     this.ledger.clear()
   }
 
-  /** Read a pending confirmation binding (for host UI / engine.confirmAction). */
-  getInvocation(invocationId: string):
-    | {
-        invocationId: string
-        conversationId: string
-        actionId: string
-        messageId: string
-        blockId?: string
-        payload: unknown
-        status: string
-      }
-    | undefined {
-    const binding = this.ledger.get(invocationId)
+  /** Drop pending confirmations for one conversation; keep registered handlers. */
+  invalidateConversation(conversationId: string): number {
+    return this.ledger.invalidateConversation(conversationId)
+  }
+
+  /** Drop pending confirmations for discarded message ids in one conversation. */
+  invalidateMessages(conversationId: string, messageIds: ReadonlySet<string>): number {
+    return this.ledger.invalidateMessages(conversationId, messageIds)
+  }
+
+  /**
+   * Read a pending confirmation binding (defensive payload clone).
+   * Mutating the returned object never affects the ledger or later execution.
+   */
+  getInvocation(invocationId: string): InvocationView | undefined {
+    const binding = this.ledger.getSnapshot(invocationId)
     if (!binding) return undefined
     return {
       invocationId: binding.invocationId,
@@ -112,10 +134,24 @@ export class ActionRegistry {
     }
   }
 
-  /** Cancel a pending confirmation without executing the handler. */
-  cancelInvocation(invocationId: string): ActionResult | null {
-    const binding = this.ledger.get(invocationId)
+  /**
+   * Cancel a pending confirmation without executing the handler.
+   * When `conversationId` is provided, foreign invocations are rejected.
+   */
+  cancelInvocation(
+    invocationId: string,
+    options: { conversationId?: string } = {},
+  ): ActionResult | null {
+    const binding = this.ledger.getInternal(invocationId)
     if (!binding) return null
+    if (options.conversationId !== undefined && binding.conversationId !== options.conversationId) {
+      return {
+        actionId: binding.actionId,
+        status: 'error',
+        message: 'Confirmation conversation mismatch',
+        invocationId,
+      }
+    }
     if (binding.status !== 'pending_confirmation' && binding.status !== 'pending') {
       return {
         actionId: binding.actionId,
@@ -160,134 +196,66 @@ export class ActionRegistry {
       }
     }
 
-    let validatedPayload: unknown = safeRequest.payload
-    if (registration.payloadSchema) {
-      const payloadParsed = registration.payloadSchema.safeParse(safeRequest.payload)
-      if (!payloadParsed.success) {
-        return {
-          actionId: safeRequest.actionId,
-          status: 'error',
-          message: payloadParsed.error.issues[0]?.message ?? 'Invalid action payload',
-        }
-      }
-      validatedPayload = payloadParsed.data
-    }
-
-    // Confirmation-required path: create binding when not yet confirmed.
+    // Confirmation-required path: create or reuse binding when not yet confirmed.
     if (registration.requiresConfirmation && safeRequest.confirmed !== true) {
-      if (invocationId) {
-        return {
-          actionId: safeRequest.actionId,
-          status: 'error',
-          message: 'Confirmation required: set confirmed true with the bound invocationId',
-          invocationId,
-        }
-      }
-      const binding = this.ledger.createPending({
+      return this.beginPendingConfirmation({
+        registration,
+        safeRequest,
         conversationId,
-        actionId: safeRequest.actionId,
-        messageId: safeRequest.messageId,
-        blockId: safeRequest.blockId,
-        payload: validatedPayload,
+        invocationId,
       })
-      return {
-        actionId: safeRequest.actionId,
-        status: 'pending_confirmation',
-        message: 'Confirmation required',
-        invocationId: binding.invocationId,
-      }
     }
 
-    // Confirmed path must carry a bound invocation when confirmation is required.
+    // Confirmed / no-confirmation execution path.
     let boundInvocationId: string | undefined
-    let requestForHandler: ActionRequest = {
-      ...safeRequest,
-      payload: validatedPayload,
-    }
+    let requestForHandler: ActionRequest
+    let flightKey: string
 
     if (registration.requiresConfirmation) {
-      if (!invocationId) {
-        return {
-          actionId: safeRequest.actionId,
-          status: 'error',
-          message: 'Missing invocationId for confirmed action',
-        }
-      }
-      const binding = this.ledger.get(invocationId)
-      if (!binding) {
-        return {
-          actionId: safeRequest.actionId,
-          status: 'error',
-          message: 'Unknown or already consumed invocation',
-          invocationId,
-        }
-      }
-      if (binding.status !== 'pending_confirmation') {
-        return {
-          actionId: safeRequest.actionId,
-          status: 'error',
-          message: 'Invocation is not awaiting confirmation',
-          invocationId,
-        }
-      }
-      if (binding.conversationId !== conversationId) {
-        return {
-          actionId: safeRequest.actionId,
-          status: 'error',
-          message: 'Confirmation conversation mismatch',
-          invocationId,
-        }
-      }
-      if (binding.actionId !== safeRequest.actionId) {
-        return {
-          actionId: safeRequest.actionId,
-          status: 'error',
-          message: 'Confirmation action mismatch',
-          invocationId,
-        }
-      }
-      if (binding.messageId !== safeRequest.messageId) {
-        return {
-          actionId: safeRequest.actionId,
-          status: 'error',
-          message: 'Confirmation message mismatch',
-          invocationId,
-        }
-      }
-      if ((binding.blockId ?? undefined) !== (safeRequest.blockId ?? undefined)) {
-        return {
-          actionId: safeRequest.actionId,
-          status: 'error',
-          message: 'Confirmation block mismatch',
-          invocationId,
-        }
-      }
-      if (!payloadsEqual(binding.payload, validatedPayload)) {
-        return {
-          actionId: safeRequest.actionId,
-          status: 'error',
-          message: 'Payload changed after confirmation binding',
-          invocationId,
-        }
-      }
-      // Use the bound (validated) payload — never a mutated client copy.
+      const bound = this.resolveConfirmedBinding({
+        safeRequest,
+        conversationId,
+        invocationId,
+      })
+      if (!bound.ok) return bound.result
+      // Use the ledger's immutable validated payload — never re-run Zod transforms.
       requestForHandler = {
-        actionId: binding.actionId,
-        messageId: binding.messageId,
-        ...(binding.blockId !== undefined ? { blockId: binding.blockId } : {}),
-        payload: binding.payload,
+        actionId: bound.binding.actionId,
+        messageId: bound.binding.messageId,
+        ...(bound.binding.blockId !== undefined ? { blockId: bound.binding.blockId } : {}),
+        payload: clonePayload(bound.binding.payload),
         confirmed: true,
       }
-      boundInvocationId = invocationId
-      this.ledger.mark(invocationId, 'executing')
+      boundInvocationId = bound.binding.invocationId
+      flightKey = bound.binding.intentKey
+    } else {
+      let validatedPayload: unknown = safeRequest.payload
+      if (registration.payloadSchema) {
+        const payloadParsed = registration.payloadSchema.safeParse(safeRequest.payload)
+        if (!payloadParsed.success) {
+          return {
+            actionId: safeRequest.actionId,
+            status: 'error',
+            message: payloadParsed.error.issues[0]?.message ?? 'Invalid action payload',
+          }
+        }
+        validatedPayload = payloadParsed.data
+      }
+      requestForHandler = {
+        ...safeRequest,
+        payload: validatedPayload,
+      }
+      flightKey = intentKey({
+        conversationId,
+        actionId: requestForHandler.actionId,
+        messageId: requestForHandler.messageId,
+        blockId: requestForHandler.blockId,
+        payload: validatedPayload,
+      })
     }
 
-    const flightKey = inFlightKey({
-      actionId: requestForHandler.actionId,
-      messageId: requestForHandler.messageId,
-      blockId: requestForHandler.blockId,
-    })
     if (!this.ledger.tryBeginInFlight(flightKey)) {
+      // Do not mark executing / leave orphans when the lock fails.
       return {
         actionId: safeRequest.actionId,
         status: 'error',
@@ -296,7 +264,24 @@ export class ActionRegistry {
       }
     }
 
+    if (boundInvocationId) {
+      this.ledger.mark(boundInvocationId, 'executing')
+    }
+
     try {
+      if (ctx.signal?.aborted) {
+        if (boundInvocationId) {
+          this.ledger.mark(boundInvocationId, 'cancelled')
+          this.ledger.consume(boundInvocationId)
+        }
+        return {
+          actionId: safeRequest.actionId,
+          status: 'cancelled',
+          message: 'Action aborted',
+          ...(boundInvocationId !== undefined ? { invocationId: boundInvocationId } : {}),
+        }
+      }
+
       // Re-authorize immediately before execution (including after confirmation).
       if (registration.authorize) {
         let allowed: boolean
@@ -315,6 +300,18 @@ export class ActionRegistry {
             ...(boundInvocationId !== undefined ? { invocationId: boundInvocationId } : {}),
           }
         }
+        if (ctx.signal?.aborted) {
+          if (boundInvocationId) {
+            this.ledger.mark(boundInvocationId, 'cancelled')
+            this.ledger.consume(boundInvocationId)
+          }
+          return {
+            actionId: safeRequest.actionId,
+            status: 'cancelled',
+            message: 'Action aborted',
+            ...(boundInvocationId !== undefined ? { invocationId: boundInvocationId } : {}),
+          }
+        }
         if (!allowed) {
           if (boundInvocationId) {
             this.ledger.mark(boundInvocationId, 'failed')
@@ -326,19 +323,6 @@ export class ActionRegistry {
             message: 'Unauthorized',
             ...(boundInvocationId !== undefined ? { invocationId: boundInvocationId } : {}),
           }
-        }
-      }
-
-      if (ctx.signal?.aborted) {
-        if (boundInvocationId) {
-          this.ledger.mark(boundInvocationId, 'cancelled')
-          this.ledger.consume(boundInvocationId)
-        }
-        return {
-          actionId: safeRequest.actionId,
-          status: 'cancelled',
-          message: 'Action aborted',
-          ...(boundInvocationId !== undefined ? { invocationId: boundInvocationId } : {}),
         }
       }
 
@@ -370,9 +354,10 @@ export class ActionRegistry {
           }
         }
         if (boundInvocationId) {
+          const wire = resultParsed.data.status
           this.ledger.mark(
             boundInvocationId,
-            resultParsed.data.status === 'ok' ? 'succeeded' : 'failed',
+            wire === 'ok' ? 'succeeded' : wire === 'cancelled' ? 'cancelled' : 'failed',
           )
           this.ledger.consume(boundInvocationId)
         }
@@ -393,5 +378,180 @@ export class ActionRegistry {
     } finally {
       this.ledger.endInFlight(flightKey)
     }
+  }
+
+  private beginPendingConfirmation(input: {
+    registration: ActionRegistration
+    safeRequest: ActionRequest
+    conversationId: string
+    invocationId: string | undefined
+  }): ActionResult {
+    const { registration, safeRequest, conversationId, invocationId } = input
+    if (invocationId) {
+      return {
+        actionId: safeRequest.actionId,
+        status: 'error',
+        message: 'Confirmation required: set confirmed true with the bound invocationId',
+        invocationId,
+      }
+    }
+
+    let validatedPayload: unknown = safeRequest.payload
+    if (registration.payloadSchema) {
+      const payloadParsed = registration.payloadSchema.safeParse(safeRequest.payload)
+      if (!payloadParsed.success) {
+        return {
+          actionId: safeRequest.actionId,
+          status: 'error',
+          message: payloadParsed.error.issues[0]?.message ?? 'Invalid action payload',
+        }
+      }
+      validatedPayload = payloadParsed.data
+    }
+
+    const key = intentKey({
+      conversationId,
+      actionId: safeRequest.actionId,
+      messageId: safeRequest.messageId,
+      blockId: safeRequest.blockId,
+      payload: validatedPayload,
+    })
+
+    if (this.ledger.isInFlight(key)) {
+      return {
+        actionId: safeRequest.actionId,
+        status: 'error',
+        message: 'Action already in flight',
+      }
+    }
+
+    const existing = this.ledger.findPendingByIntent(key)
+    if (existing) {
+      return {
+        actionId: safeRequest.actionId,
+        status: 'pending_confirmation',
+        message: 'Confirmation required',
+        invocationId: existing.invocationId,
+      }
+    }
+
+    const binding = this.ledger.createPending({
+      conversationId,
+      actionId: safeRequest.actionId,
+      messageId: safeRequest.messageId,
+      blockId: safeRequest.blockId,
+      payload: validatedPayload,
+      intentKey: key,
+    })
+    return {
+      actionId: safeRequest.actionId,
+      status: 'pending_confirmation',
+      message: 'Confirmation required',
+      invocationId: binding.invocationId,
+    }
+  }
+
+  private resolveConfirmedBinding(input: {
+    safeRequest: ActionRequest
+    conversationId: string
+    invocationId: string | undefined
+  }):
+    | { ok: true; binding: NonNullable<ReturnType<ActionInvocationLedger['getInternal']>> }
+    | { ok: false; result: ActionResult } {
+    const { safeRequest, conversationId, invocationId } = input
+    if (!invocationId) {
+      return {
+        ok: false,
+        result: {
+          actionId: safeRequest.actionId,
+          status: 'error',
+          message: 'Missing invocationId for confirmed action',
+        },
+      }
+    }
+    const binding = this.ledger.getInternal(invocationId)
+    if (!binding) {
+      return {
+        ok: false,
+        result: {
+          actionId: safeRequest.actionId,
+          status: 'error',
+          message: 'Unknown or already consumed invocation',
+          invocationId,
+        },
+      }
+    }
+    if (binding.status !== 'pending_confirmation') {
+      return {
+        ok: false,
+        result: {
+          actionId: safeRequest.actionId,
+          status: 'error',
+          message: 'Invocation is not awaiting confirmation',
+          invocationId,
+        },
+      }
+    }
+    if (binding.conversationId !== conversationId) {
+      return {
+        ok: false,
+        result: {
+          actionId: safeRequest.actionId,
+          status: 'error',
+          message: 'Confirmation conversation mismatch',
+          invocationId,
+        },
+      }
+    }
+    if (binding.actionId !== safeRequest.actionId) {
+      return {
+        ok: false,
+        result: {
+          actionId: safeRequest.actionId,
+          status: 'error',
+          message: 'Confirmation action mismatch',
+          invocationId,
+        },
+      }
+    }
+    if (binding.messageId !== safeRequest.messageId) {
+      return {
+        ok: false,
+        result: {
+          actionId: safeRequest.actionId,
+          status: 'error',
+          message: 'Confirmation message mismatch',
+          invocationId,
+        },
+      }
+    }
+    if ((binding.blockId ?? undefined) !== (safeRequest.blockId ?? undefined)) {
+      return {
+        ok: false,
+        result: {
+          actionId: safeRequest.actionId,
+          status: 'error',
+          message: 'Confirmation block mismatch',
+          invocationId,
+        },
+      }
+    }
+    // Optional client payload must match the bound snapshot (no Zod re-transform).
+    if (safeRequest.payload !== undefined && !payloadsEqual(binding.payload, safeRequest.payload)) {
+      // Allow equality against the pre-transform shape only when the host
+      // echoes the bound snapshot; reject mutations of the authorized intent.
+      // Because confirmAction sends the bound payload, this path mainly catches
+      // forged execute({ confirmed:true }) calls with a swapped payload.
+      return {
+        ok: false,
+        result: {
+          actionId: safeRequest.actionId,
+          status: 'error',
+          message: 'Payload changed after confirmation binding',
+          invocationId,
+        },
+      }
+    }
+    return { ok: true, binding }
   }
 }

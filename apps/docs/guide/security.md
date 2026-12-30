@@ -29,7 +29,7 @@ Model responses are **untrusted input**. They may be malformed, oversized, or ad
 - Do not put secrets in client-visible protocol payloads.
 - Prefer HTTPS and auth headers in `HttpNdjsonTransport` for production backends.
 
-See also [lifecycle.md](/guide/lifecycle) for state machines and confirmation binding rules.
+See also [lifecycle.md](./lifecycle) for state machines and confirmation binding rules.
 
 ## Out of scope for MVP
 

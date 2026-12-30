@@ -7,8 +7,10 @@ Convui is a monorepo for conversational and generative UI. Until packages are pu
 ```bash
 pnpm install
 pnpm build
-pnpm dev          # playground
-pnpm docs:dev     # documentation site
+pnpm dev              # playground (:5173) + docs (:5174) unified
+                      # → http://localhost:5173/ and http://localhost:5173/docs/
+pnpm playground:dev   # playground only
+pnpm docs:dev         # VitePress only (base `/` unless CONVUI_DOCS_BASE is set)
 ```
 
 ## Minimal Vue app
@@ -45,9 +47,34 @@ import {
 } from '@convui/ui'
 
 const transport = new MockTransport({ scenario: 'success', delayMs: 40 })
-const { messages, isStreaming, error, send, stop, retry, clear, runAction } = useConversation({
+const {
+  messages,
+  isStreaming,
+  error,
+  send,
+  stop,
+  retry,
+  clear,
+  runAction,
+  confirmAction,
+  cancelAction,
+} = useConversation({
   transport,
+  conversationId: 'demo',
 })
+
+async function onAction(messageId: string, a: { id: string; payload?: unknown }) {
+  const result = await runAction({
+    actionId: a.id,
+    messageId,
+    payload: a.payload,
+  })
+  if (result.status === 'pending_confirmation' && result.invocationId) {
+    // Host UI collects explicit consent, then:
+    await confirmAction(result.invocationId)
+    // or cancelAction(result.invocationId)
+  }
+}
 </script>
 
 <template>
@@ -59,18 +86,7 @@ const { messages, isStreaming, error, send, stop, retry, clear, runAction } = us
           <EmptyState title="No messages" description="Send a message to begin." />
         </template>
         <template #message="{ message }">
-          <Message
-            :message="message"
-            @action="
-              (a) =>
-                runAction({
-                  actionId: a.id,
-                  messageId: message.id,
-                  payload: a.payload,
-                  confirmed: !a.requiresConfirmation,
-                })
-            "
-          />
+          <Message :message="message" @action="(a) => onAction(message.id, a)" />
         </template>
       </MessageList>
       <StreamingIndicator v-if="isStreaming" />
@@ -82,9 +98,13 @@ const { messages, isStreaming, error, send, stop, retry, clear, runAction } = us
 </template>
 ```
 
+Sensitive actions must use the bound `invocationId` from `pending_confirmation` — never authorize with model-supplied `confirmed: true` alone. See [Lifecycle](./lifecycle) and [Security](./security).
+
 ## Next steps
 
 - [Architecture](./architecture) — package boundaries
+- [Lifecycle](./lifecycle) — engine, streaming, and confirmation
 - [Protocol](./protocol) — blocks and events
 - [Components](/components/) — visual primitives and conversation UI
 - [Theming](./theming) — semantic tokens and light/dark
+- [Playground](http://localhost:5173/) — interactive demo (via `pnpm dev`)

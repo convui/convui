@@ -19,6 +19,13 @@
 - Identify breaking changes before implementing them.
 - Preserve unrelated changes in the working tree.
 - Never remove or weaken tests to make quality gates pass.
+- Every functional change must update the corresponding technical
+  documentation in the same phase (APIs, contracts, props, emits,
+  slots, states, examples, limitations, and breaking changes).
+  Overlapping guides are canonical under `apps/docs/guide/`;
+  repo-root `docs/*.md` symlinks to those files for GitHub browsing.
+  VitePress-only pages (getting-started, theming, components) stay
+  under `apps/docs/`. Do not reintroduce divergent copies.
 
 ## 3. Architecture
 
@@ -75,6 +82,12 @@ Before declaring a task complete, execute:
 4. pnpm test
 5. pnpm format:check
 6. pnpm audit --prod
+7. pnpm docs:build
+8. pnpm --filter @convui/docs typecheck
+
+When the unified development environment or docs routing
+changed, also run `pnpm dev:smoke` (or an equivalent check
+of `http://localhost:5173/` and `http://localhost:5173/docs/`).
 
 Validate using a clean environment when required.
 

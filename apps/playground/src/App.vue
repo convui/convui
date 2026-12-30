@@ -35,10 +35,12 @@ const selectedMessageId = ref<string | null>(null)
 const conversationHost = ref<HTMLElement | null>(null)
 const themeTarget = ref<HTMLElement | null>(null)
 const pendingDelete = ref<{
+  invocationId: string
+  actionId: string
   messageId: string
   blockId?: string
-  payload?: unknown
 } | null>(null)
+const actionBusy = ref(false)
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -133,6 +135,7 @@ watch([conversationHost, theme], () => {
 
 type ConversationApi = {
   clear: () => void
+  reset: () => void
   send: (input: string | Message) => Promise<void>
   stop: () => void
   retry: () => Promise<void>
@@ -142,7 +145,10 @@ type ConversationApi = {
     blockId?: string
     payload?: unknown
     confirmed?: boolean
+    invocationId?: string
   }) => Promise<ActionResult>
+  confirmAction: (invocationId: string) => Promise<ActionResult>
+  cancelAction: (invocationId: string) => ActionResult | null
   isStreaming: { value: boolean }
   status: { value: string }
   error: { value: Error | null }
@@ -175,54 +181,82 @@ async function handleAction(
   item: ActionItem,
   block: Block,
   message: Message,
-  runAction: ConversationApi['runAction'],
+  conversation: ConversationApi,
 ) {
-  const confirmed =
-    item.id === 'delete_demo' && pendingDelete.value?.messageId === message.id ? true : undefined
+  if (actionBusy.value) return
+  actionBusy.value = true
+  try {
+    // Second click on delete_demo confirms via bound invocationId (not confirmed:true alone).
+    if (
+      item.id === 'delete_demo' &&
+      pendingDelete.value?.invocationId &&
+      pendingDelete.value.messageId === message.id &&
+      pendingDelete.value.actionId === item.id
+    ) {
+      const result = await conversation.confirmAction(pendingDelete.value.invocationId)
+      pendingDelete.value = null
+      pushLog(`${item.id} → ${result.status}${result.message ? `: ${result.message}` : ''}`)
+      return
+    }
 
-  const result = await runAction({
-    actionId: item.id,
-    messageId: message.id,
-    blockId: block.id,
-    payload: item.payload,
-    ...(confirmed ? { confirmed: true } : {}),
-  })
-
-  if (result.status === 'pending_confirmation') {
-    pendingDelete.value = {
+    const result = await conversation.runAction({
+      actionId: item.id,
       messageId: message.id,
       blockId: block.id,
       payload: item.payload,
+    })
+
+    if (result.status === 'pending_confirmation' && result.invocationId) {
+      pendingDelete.value = {
+        invocationId: result.invocationId,
+        actionId: item.id,
+        messageId: message.id,
+        blockId: block.id,
+      }
+      pushLog(`${item.id} → pending_confirmation (${result.invocationId})`)
+      showToast('confirmation required')
+      return
     }
-    pushLog(`${item.id} → pending_confirmation (use confirmation block or click Delete again)`)
-    showToast('confirmation required')
+
+    pushLog(`${item.id} → ${result.status}${result.message ? `: ${result.message}` : ''}`)
+  } finally {
+    actionBusy.value = false
+  }
+}
+
+async function handleConfirm(block: Block, conversation: ConversationApi) {
+  if (block.type !== 'confirmation') return
+  if (actionBusy.value) return
+  const pending = pendingDelete.value
+  if (!pending?.invocationId || pending.actionId !== block.data.actionId) {
+    pushLog(`confirm ${block.data.actionId} → error: missing bound invocationId`)
+    showToast('no pending confirmation')
     return
   }
-
-  pushLog(`${item.id} → ${result.status}${result.message ? `: ${result.message}` : ''}`)
+  actionBusy.value = true
+  try {
+    const result = await conversation.confirmAction(pending.invocationId)
+    pendingDelete.value = null
+    pushLog(
+      `confirm ${block.data.actionId} → ${result.status}${result.message ? `: ${result.message}` : ''}`,
+    )
+  } finally {
+    actionBusy.value = false
+  }
 }
 
-async function handleConfirm(
-  block: Block,
-  message: Message,
-  runAction: ConversationApi['runAction'],
-) {
+function handleCancel(block: Block, conversation: ConversationApi) {
   if (block.type !== 'confirmation') return
-  const result = await runAction({
-    actionId: block.data.actionId,
-    messageId: message.id,
-    blockId: block.id,
-    confirmed: true,
-  })
-  pushLog(
-    `confirm ${block.data.actionId} → ${result.status}${result.message ? `: ${result.message}` : ''}`,
-  )
-}
-
-function handleCancel(block: Block) {
-  if (block.type !== 'confirmation') return
+  const pending = pendingDelete.value
+  if (pending?.invocationId && pending.actionId === block.data.actionId) {
+    const result = conversation.cancelAction(pending.invocationId)
+    pushLog(
+      `cancel ${block.data.actionId} → ${result?.status ?? 'gone'}${result?.message ? `: ${result.message}` : ''}`,
+    )
+  } else {
+    pushLog(`cancel ${block.data.actionId}`)
+  }
   pendingDelete.value = null
-  pushLog(`cancel ${block.data.actionId}`)
   showToast('action cancelled')
 }
 
@@ -267,6 +301,7 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
             </div>
           </div>
           <div class="playground__header-actions">
+            <a class="playground__theme-toggle" href="/docs/" rel="noopener">docs</a>
             <button
               type="button"
               class="playground__theme-toggle"
@@ -344,13 +379,10 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
                         <MessageView
                           :message="message"
                           @action="
-                            (item, block) =>
-                              handleAction(item, block, message, conversation.runAction)
+                            (item, block) => handleAction(item, block, message, conversation)
                           "
-                          @confirm="
-                            (block) => handleConfirm(block, message, conversation.runAction)
-                          "
-                          @cancel="handleCancel"
+                          @confirm="(block) => handleConfirm(block, conversation)"
+                          @cancel="(block) => handleCancel(block, conversation)"
                         />
                       </div>
                     </template>

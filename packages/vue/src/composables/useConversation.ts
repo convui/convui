@@ -7,18 +7,45 @@ import type { UseConversationOptions, UseConversationReturn } from '../types'
 
 /**
  * Bind a ConversationEngine to Vue reactive state.
- * Subscribes on setup and unsubscribes (and stops streaming) on scope dispose.
+ * Subscribes on setup and cleans up the subscription on scope dispose.
+ *
+ * Ownership:
+ * - When `engine` is provided, its registries are authoritative. Passing a
+ *   different `blockRegistry` / `actionRegistry` is rejected.
+ * - When creating an engine, optional registries are forwarded; otherwise new
+ *   isolated instances are created.
+ * - Disposing a consumer that did **not** create the engine only unsubscribes;
+ *   it does not stop a shared/external engine mid-stream.
  */
 export function useConversation(options: UseConversationOptions): UseConversationReturn {
-  const blockRegistry = options.blockRegistry ?? new BlockRegistry()
-  const actionRegistry = options.actionRegistry ?? new ActionRegistry()
   const blockComponents = options.blockComponents ?? getDefaultBlockComponentRegistry()
 
   let engine = options.engine
-  if (!engine) {
+  let ownsEngine = false
+
+  if (engine) {
+    if (options.blockRegistry && options.blockRegistry !== engine.getBlockRegistry()) {
+      throw new Error(
+        'useConversation: blockRegistry option conflicts with the provided engine registries',
+      )
+    }
+    if (options.actionRegistry && options.actionRegistry !== engine.getActionRegistry()) {
+      throw new Error(
+        'useConversation: actionRegistry option conflicts with the provided engine registries',
+      )
+    }
+    if (options.transport) {
+      throw new Error('useConversation: pass either `engine` or `transport`, not both')
+    }
+    if (options.conversationId !== undefined && options.conversationId !== engine.conversationId) {
+      throw new Error('useConversation: conversationId option conflicts with the provided engine')
+    }
+  } else {
     if (!options.transport) {
       throw new Error('useConversation requires `transport` or `engine`')
     }
+    const blockRegistry = options.blockRegistry ?? new BlockRegistry()
+    const actionRegistry = options.actionRegistry ?? new ActionRegistry()
     engine = new ConversationEngine({
       transport: options.transport,
       validationMode: options.validationMode,
@@ -26,7 +53,11 @@ export function useConversation(options: UseConversationOptions): UseConversatio
       actionRegistry,
       ...(options.conversationId !== undefined ? { conversationId: options.conversationId } : {}),
     })
+    ownsEngine = true
   }
+
+  const blockRegistry = engine.getBlockRegistry()
+  const actionRegistry = engine.getActionRegistry()
 
   const initial = engine.getSnapshot()
   const messages = shallowRef(initial.messages)
@@ -45,7 +76,8 @@ export function useConversation(options: UseConversationOptions): UseConversatio
 
   onScopeDispose(() => {
     unsubscribe()
-    if (engine.isStreaming()) {
+    // Only stop streams for engines this composable created.
+    if (ownsEngine && engine.isStreaming()) {
       engine.stop()
     }
   })

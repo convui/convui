@@ -102,7 +102,7 @@ async function onAction(
 </template>
 ```
 
-For isolated Vue block maps (SSR / multi-app), use `createBlockComponentRegistry()` and pass it to `useConversation` / `installDefaultBlockComponents(registry)`. Lifecycle details: [lifecycle.md](/guide/lifecycle).
+For isolated Vue block maps (SSR / multi-app), use `createBlockComponentRegistry()` and pass it to `useConversation` / `installDefaultBlockComponents(registry)`. Lifecycle details: [lifecycle.md](./lifecycle).
 
 ## Custom transport
 

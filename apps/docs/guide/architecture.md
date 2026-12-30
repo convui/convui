@@ -34,21 +34,23 @@ No Vue, DOM, or network dependencies.
 
 - `ConversationEngine` — formal status machine (`idle` / `streaming` / `error`)
 - Per-response `StreamSession` with message ownership and terminal latch
-- Generation bump on `stop` so late transport events cannot mutate state
+- Generation-scoped send lock; `stop` releases the lock for non-cooperative transports
+- `done` finalizes logical streaming immediately; EOF without `done` keeps partial drafts
 - AbortController cancellation; `retry` without duplicating user turns
-- Duplicate in-flight send / retry prevention
+- `clear` / `reset` invalidate pending confirmations for the conversation
 - `subscribe` / `on` event subscription (`change` + protocol events)
-- `BlockRegistry` and `ActionRegistry` with confirmation ledger (`invocationId`)
+- `BlockRegistry` and `ActionRegistry` with immutable confirmation ledger (`invocationId`)
 - `Transport` interface plus `MockTransport` and `HttpNdjsonTransport`
 - Pure `applyStreamEvent` reducer for ordered stream updates
 
-Actions requested by the model are never executed automatically. The host application registers handlers and authorization policy. Sensitive actions use host `requiresConfirmation` and bound `confirmAction(invocationId)`. See [lifecycle.md](/guide/lifecycle).
+Actions requested by the model are never executed automatically. The host application registers handlers and authorization policy. Sensitive actions use host `requiresConfirmation` and bound `confirmAction(invocationId)`. See [lifecycle.md](./lifecycle).
 
 ### `@convui/vue`
 
 - `useConversation`, `useMessage`, registry composables
 - `ConversationProvider`, `BlockRenderer`, `MessageRenderer`
 - Reactive bindings to `@convui/core` (`confirmAction` / `cancelAction` / `reset`)
+- Engine registry ownership (no conflicting option registries); external engines not stopped on unmount
 - `createBlockComponentRegistry` for isolated Vue block maps (SSR-safe)
 - Custom block component registration
 - Cleanup of subscriptions on unmount
@@ -87,7 +89,7 @@ protocol  ←  core  ←  vue  ←  ui
 
 ## Streaming model
 
-Transports emit typed streaming events (validated). The engine applies ordered updates only to message ids owned by the active generation, latches on `done` / error / abort / budget, supports cancellation via `AbortController` (and generation bump when transports ignore the signal), and exposes status + `generation` on snapshots. Details: [lifecycle.md](/guide/lifecycle).
+Transports emit typed streaming events (validated). The engine applies ordered updates only to message ids owned by the active generation, latches on `done` / error / abort / budget, supports cancellation via `AbortController` (and generation bump when transports ignore the signal), and exposes status + `generation` on snapshots. Details: [lifecycle.md](./lifecycle).
 
 ## Extensibility
 

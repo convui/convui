@@ -1,12 +1,26 @@
 import { defineConfig } from 'vitepress'
 import { resolve } from 'node:path'
 
+/**
+ * Overlapping guides are canonical under `apps/docs/guide/`.
+ * Repo-root `docs/*.md` symlinks to those files for GitHub browsing.
+ * VitePress-only pages (getting-started, theming, components) stay here.
+ *
+ * `CONVUI_DOCS_BASE` selects the public base path:
+ * - unified `pnpm dev` proxy → `/docs/`
+ * - standalone `pnpm docs:dev` → `/`
+ * - GitHub Pages (future) → project path via the same env
+ */
+const base = process.env.CONVUI_DOCS_BASE || '/'
+
 export default defineConfig({
   title: 'Convui',
   description: 'Open-source infrastructure for conversational and generative UI',
+  base,
   cleanUrls: true,
   lastUpdated: true,
-  ignoreDeadLinks: true,
+  // Dead internal links fail the build (F02.1). External remotes may 404 offline.
+  ignoreDeadLinks: [/^https?:\/\/localhost/, /^https?:\/\/127\.0\.0\.1/],
   head: [
     [
       'link',
@@ -28,6 +42,7 @@ export default defineConfig({
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'Components', link: '/components/' },
       { text: 'Architecture', link: '/guide/architecture' },
+      { text: 'Playground', link: 'http://localhost:5173/' },
       {
         text: 'GitHub',
         link: 'https://github.com/convui/convui',
@@ -67,7 +82,7 @@ export default defineConfig({
     },
     socialLinks: [{ icon: 'github', link: 'https://github.com/convui/convui' }],
     footer: {
-      message: 'Released under the MIT License.',
+      message: 'Released under the MIT License. Local playground: http://localhost:5173/',
       copyright: 'Convui',
     },
     search: {
@@ -75,6 +90,11 @@ export default defineConfig({
     },
   },
   vite: {
+    server: {
+      port: 5174,
+      strictPort: true,
+      host: '127.0.0.1',
+    },
     resolve: {
       alias: {
         '@convui/ui/fonts.css': resolve(

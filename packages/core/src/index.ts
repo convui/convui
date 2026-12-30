@@ -24,8 +24,16 @@ export type {
   ActionRegistration,
   ActionExecuteOptions,
 } from './registries/action-registry'
-export { ActionInvocationLedger, payloadsEqual, inFlightKey } from './registries/action-invocation'
+export {
+  ActionInvocationLedger,
+  payloadsEqual,
+  clonePayload,
+  intentKey,
+  inFlightKey,
+  DEFAULT_MAX_PENDING_INVOCATIONS,
+} from './registries/action-invocation'
 export type { ActionInvocationBinding, ConfirmableRequest } from './registries/action-invocation'
+export type { InvocationView } from './registries/action-registry'
 export { StreamSession } from './conversation/stream-session'
 
 export type { Transport, TransportSendInput } from './transport/types'

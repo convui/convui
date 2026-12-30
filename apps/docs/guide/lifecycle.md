@@ -1,16 +1,18 @@
-# Conversation, streaming & action lifecycle (F02)
+# Conversation, streaming & action lifecycle (F02 / F02.1)
+
+Canonical source: `apps/docs/guide/lifecycle.md` (repo-root `docs/lifecycle.md` is a symlink).
 
 ## Conversation status machine
 
 ```text
-idle ──send / retry──► streaming ──done / abort──► idle
+idle ──send / retry──► streaming ──done / abort / EOF──► idle
   ▲                       │
   │                       └── error event / throw ──► error
   │                                                    │
   └──────── clear / reset / successful retry ──────────┘
 
-streaming ──stop──► idle   (generation bumped; late events ignored)
-* ──clear / reset──► idle (empty transcript)
+streaming ──stop──► idle   (generation bumped; send lock released)
+* ──clear / reset──► idle (empty transcript; pending confirmations invalidated)
 ```
 
 | Status      | Meaning                                   |
@@ -19,95 +21,108 @@ streaming ──stop──► idle   (generation bumped; late events ignored)
 | `streaming` | Active generation consuming a transport   |
 | `error`     | Last generation ended with a stream error |
 
-### Send lock
+### Send lock (F02.1)
 
-`send` and `retry` refuse re-entry while `sendInFlight` is true or status is `streaming`. Concurrent UI double-submits throw rather than enqueue a second user turn.
+`send` / `retry` acquire a **generation-scoped** lock (`lockGeneration`). `stop()` and `clear()` release that lock immediately so a new turn can start even when a transport ignores `AbortSignal` and never ends its async iterator. An obsolete `finally` cannot clear a newer generation’s lock.
+
+The engine requests cancellation (`AbortSignal` + `iterator.return()`), but **cannot physically kill** a non-cooperative transport task. Document this host-side.
+
+### Reentrancy (F02.1)
+
+Generation / session epoch are reserved **before** host-visible `notify()`. If a subscriber calls `clear()` / `reset()` / `stop()` during that notification, the pending transport is not started and cannot restore wiped messages.
 
 ### Generation isolation
 
-Each `runTransport` increments a monotonic `generation`. `stop()` also bumps generation and marks the active `StreamSession` terminal. Events whose generation no longer matches are ignored even if the transport ignores `AbortSignal`.
+Each send/retry reserves a monotonic `generation`. `stop()` also bumps generation and marks the active `StreamSession` terminal. Events whose generation no longer matches are ignored.
 
 ### clear / reset / stop / retry
 
-| API                   | Effect                                                                                              |
-| --------------------- | --------------------------------------------------------------------------------------------------- |
-| `stop()`              | Abort signal + generation bump; keep partial owned assistant drafts; status → `idle`                |
-| `retry()`             | Drop last generation’s owned assistant message ids; re-send last user input (no duplicate user row) |
-| `clear()` / `reset()` | `stop`, wipe messages, clear last-user input, emit `session.reset`                                  |
+| API                   | Effect                                                                                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stop()`              | Abort signal + generation bump + lock release; keep partial owned drafts; status → `idle`                                                                 |
+| `retry()`             | Drop last generation’s owned assistant ids; invalidate pending actions for those ids; re-send last user input                                             |
+| `clear()` / `reset()` | `stop`, wipe messages, bump session epoch, **invalidate pending confirmations for this `conversationId`**, keep registered handlers, emit `session.reset` |
 
-Snapshots expose `conversationId` and `generation` for host UI and confirmation binding.
+Snapshots expose `conversationId` and `generation`. Engines expose `getBlockRegistry()` / `getActionRegistry()`.
 
 ## Streaming lifecycle
 
 1. Validate every yielded event (`validateStreamEvent`).
-2. Ownership: only `message.start` may introduce a message id into the active `StreamSession`. Later `block.*` / `message.complete` must target an owned id.
-3. `message.start` that collides with an existing transcript id (e.g. the user turn) is rejected.
-4. Terminal latch: after `done`, stream `error`, abort, or budget breach, further events for that session are ignored.
-5. Per-response budgets from F01 (`maxStreamEventsPerResponse`, `maxStreamBytesPerResponse`) remain enforced independently of the transport.
-6. Incomplete streams (abort mid-flight) leave partial owned drafts; `retry` removes those drafts before the next attempt.
-
-No new transports were added in F02.
+2. Ownership: only `message.start` may introduce a message id into the active `StreamSession`.
+3. `message.start` that collides with an existing transcript id is rejected.
+4. **`done` finalizes logical state immediately** (status → `idle`) and requests iterator shutdown; later yields/errors do not overwrite the terminal result.
+5. Stream `error` / budget breach → `error` status + terminal latch.
+6. **EOF without `done`**: incomplete stream → keep partial drafts, status `idle`, no error.
+7. F01 per-response budgets remain enforced.
+8. Pull loop races `iterator.next()` against abort so a hung transport cannot block the engine forever.
 
 ## Action invocation lifecycle
 
-Internal states (host ledger):
-
 ```text
-pending → pending_confirmation → executing → succeeded | failed
-                │                     │
-                └── cancelled ◄───────┘ (abort / cancelInvocation)
+(create) pending_confirmation ──confirm──► executing ──ok──► succeeded
+              │                     │              └──fail/error──► failed
+              └──cancel──► cancelled               └──abort──► cancelled
 ```
 
-Wire `ActionResult.status` remains: `ok` | `error` | `cancelled` | `pending_confirmation`.
+Wire `ActionResult.status`: `ok` | `error` | `cancelled` | `pending_confirmation`.
 
-### Guarantees
+### Guarantees (F02.1)
 
-- Handlers are registered explicitly on `ActionRegistry` by the host.
-- Request shape is validated; optional `payloadSchema` runs before confirmation or execution.
-- `authorize` is evaluated immediately before handler execution (including after confirmation).
-- Concurrent duplicate invocations for the same `(actionId, messageId, blockId)` are rejected (`Action already in flight`).
-- Each confirmation creates a unique `invocationId`; sequential retries after completion are allowed (no distributed idempotency).
-- Privileged side effects still require backend authorization.
+- Handlers registered explicitly by the host.
+- `payloadSchema` runs when **creating** a pending binding (or on non-confirmation execute). Confirm uses the **bound immutable snapshot** — Zod transforms are not re-applied.
+- `getInvocation()` returns defensive clones; mutating the view cannot change later execution.
+- `authorize` runs immediately before the handler (including after confirmation); abort during authorize → `cancelled`.
+- Intention keys are **conversation-scoped** and include a stable payload fingerprint.
+- Duplicate pending calls for the same intention reuse the same `invocationId`.
+- In-flight lock is acquired **before** marking `executing` (no orphan executing rows).
+- Pending ledger entries are pruned when over `maxPendingInvocations` (default 256).
+- Confirm/cancel require matching `conversationId` (shared registries stay isolated per conversation).
+- Executing handlers are not forcibly reversed on `clear` (no promise of undoing external effects); only pending bindings are invalidated.
+- No distributed idempotency — backends remain authoritative for privileged ops.
 
 ## Confirmation flow
 
-Sensitive actions (`requiresConfirmation: true` on the **host registration**, not the LLM payload) create a ledger binding that captures:
+```ts
+const pending = await engine.runAction({ actionId, messageId, payload })
+if (pending.status === 'pending_confirmation' && pending.invocationId) {
+  await engine.confirmAction(pending.invocationId)
+  // or engine.cancelAction(pending.invocationId)
+}
+```
 
-- `conversationId`
-- `invocationId`
-- `actionId`, `messageId`, optional `blockId`
-- validated payload snapshot (structured clone)
-- status `pending_confirmation`
+Binding captures: `conversationId`, `invocationId`, action/message/block ids, validated payload clone.
 
-Confirm with `engine.confirmAction(invocationId)` or `execute({ …, confirmed: true, invocationId })` using the **bound** payload. Rejected when:
+Rejected when: unknown/consumed id, conversation/action/message/block mismatch, payload swap, auth failure, post-cancel confirm, clear/reset invalidation.
 
-- invocation unknown / already consumed
-- conversation, action, message, or block mismatch
-- payload differs from the bound snapshot
-- authorization fails on re-check
-- confirmation cancelled via `cancelAction` / `cancelInvocation`
-
-`confirmed: true` from the model alone never authorizes execution. LLM `requiresConfirmation` hints are UI-only.
+LLM `confirmed` / payload `requiresConfirmation` are never authority.
 
 ## Registry isolation
 
-| Registry                               | Isolation                                                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `BlockRegistry`                        | Per instance (default: new instance per engine / `useConversation`)                                                                   |
-| `ActionRegistry` (+ invocation ledger) | Per instance                                                                                                                          |
-| `BlockComponentRegistry` (Vue)         | Prefer `createBlockComponentRegistry()` per app / SSR request; `getDefaultBlockComponentRegistry()` is a shared convenience singleton |
+| Registry                     | Isolation                                                   |
+| ---------------------------- | ----------------------------------------------------------- |
+| `BlockRegistry`              | Per engine instance                                         |
+| `ActionRegistry` (+ ledger)  | Per instance; conversationId scopes pending/in-flight       |
+| Vue `BlockComponentRegistry` | Prefer `createBlockComponentRegistry()` per app/SSR request |
 
-Pass distinct registries into each `ConversationEngine` / `useConversation` when hosting multiple conversations or tenants. `useConversation` unsubscribes and stops streaming on scope dispose.
+### Vue `useConversation` ownership (F02.1)
 
-## Host responsibilities
+- With `engine`: returns that engine’s registries; conflicting `blockRegistry` / `actionRegistry` / `transport` / `conversationId` options throw.
+- Without `engine`: creates registries (or uses provided ones) and owns the engine (stops stream on unmount).
+- External engine consumers only unsubscribe on unmount — they do not stop a shared engine.
 
-- Register only trusted handlers; re-check authorization server-side for privileged ops.
-- Drive confirmation UI from `pending_confirmation` + `invocationId`, then call `confirmAction`.
+## Local development
+
+```bash
+pnpm dev              # http://localhost:5173/ + http://localhost:5173/docs/
+pnpm playground:dev   # playground only (:5173)
+pnpm docs:dev         # VitePress only (:5174, base `/` by default)
+```
+
+`CONVUI_DOCS_BASE` configures VitePress `base` (unified proxy and future GitHub Pages).
+
+## Host / backend responsibilities
+
+- Drive confirmation UI from `pending_confirmation` + `invocationId`.
+- Re-check authorization server-side for privileged operations.
+- Treat non-cooperative transports as detachable — monitor/timeout on the host if needed.
 - Prefer isolated component registries under SSR.
-- Do not treat protocol payloads as capability grants.
-
-## Security limitations (unchanged / reinforced)
-
-- Client ledgers are not a substitute for backend ACLs or distributed idempotency.
-- `jsonStringLiteralBytes` matches modern `JSON.stringify` surrogate escaping for size estimates; it is not a sandbox.
-- Transports that ignore `AbortSignal` are still truncated by generation bump; hosts should still pass a real signal when available.

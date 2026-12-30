@@ -16,5 +16,15 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    strictPort: true,
+    host: '127.0.0.1',
+    proxy: {
+      // Unified `pnpm dev`: VitePress on :5174 with base `/docs/`
+      '/docs': {
+        target: 'http://127.0.0.1:5174',
+        changeOrigin: true,
+        ws: true,
+      },
+    },
   },
 })

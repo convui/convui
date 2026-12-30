@@ -67,6 +67,79 @@ function streamEventMessageId(event: StreamEvent): string | undefined {
   return undefined
 }
 
+function abortError(): Error {
+  const err = new Error('Aborted')
+  err.name = 'AbortError'
+  return err
+}
+
+/**
+ * Pull an async iterable until abort, then request iterator.return().
+ * Prevents sendInFlight from blocking forever when a transport ignores AbortSignal
+ * and never yields again. The engine still cannot forcibly kill a rogue transport
+ * task that ignores cancellation — only detach from it.
+ */
+async function* pullUntilAbort<T>(
+  iterable: AsyncIterable<T>,
+  signal: AbortSignal,
+): AsyncGenerator<T, void, undefined> {
+  const iterator = iterable[Symbol.asyncIterator]()
+  let settled = false
+
+  const onAbort = () => {
+    settled = true
+  }
+  if (signal.aborted) {
+    settled = true
+  } else {
+    signal.addEventListener('abort', onAbort, { once: true })
+  }
+
+  try {
+    while (!settled && !signal.aborted) {
+      const next = await Promise.race([
+        iterator.next().then(
+          (result) => ({ kind: 'next' as const, result }),
+          (err: unknown) => ({ kind: 'error' as const, err }),
+        ),
+        new Promise<{ kind: 'abort' }>((resolve) => {
+          if (signal.aborted) {
+            resolve({ kind: 'abort' })
+            return
+          }
+          signal.addEventListener('abort', () => resolve({ kind: 'abort' }), { once: true })
+        }),
+      ])
+
+      if (next.kind === 'abort') {
+        break
+      }
+      if (next.kind === 'error') {
+        if (isAbortError(next.err) || signal.aborted) {
+          break
+        }
+        throw next.err
+      }
+      if (next.result.done) {
+        return
+      }
+      yield next.result.value
+    }
+  } finally {
+    signal.removeEventListener('abort', onAbort)
+    try {
+      const ret = iterator.return?.()
+      if (ret) {
+        void Promise.resolve(ret).catch(() => {
+          /* late rejection from non-cooperative transport — swallow */
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 export class ConversationEngine {
   readonly conversationId: string
 
@@ -87,7 +160,14 @@ export class ConversationEngine {
   private streamSession: StreamSession | null = null
   /** Message ids owned by the last finished stream (for retry cleanup). */
   private lastOwnedMessageIds: ReadonlySet<string> = new Set()
-  private sendInFlight = false
+  /**
+   * Generation that currently owns the send lock. Null when idle.
+   * stop()/clear() clear this so a new send/retry can start even if an old
+   * non-cooperative transport is still spinning.
+   */
+  private lockGeneration: number | null = null
+  /** Bumped on clear/reset so reentrant subscribers cannot resume a wiped turn. */
+  private sessionEpoch = 0
 
   constructor(options: ConversationEngineOptions) {
     this.conversationId = options.conversationId ?? createId('conv')
@@ -103,6 +183,14 @@ export class ConversationEngine {
       'maxStreamBytesPerResponse',
       options.maxStreamBytesPerResponse ?? PROTOCOL_LIMITS.maxStreamBytesPerResponse,
     )
+  }
+
+  getBlockRegistry(): BlockRegistry {
+    return this.blockRegistry
+  }
+
+  getActionRegistry(): ActionRegistry {
+    return this.actionRegistry
   }
 
   getMessages(): readonly Message[] {
@@ -153,46 +241,58 @@ export class ConversationEngine {
   }
 
   async send(input: string | Message): Promise<void> {
-    if (this.sendInFlight || this.status === 'streaming') {
+    if (this.lockGeneration !== null || this.status === 'streaming') {
       throw new Error('Cannot send while streaming')
     }
-    this.sendInFlight = true
-    try {
-      const prepared = this.prepareOutboundMessage(input)
-      if (!prepared.ok) {
-        this.status = 'error'
-        this.error = prepared.error
-        this.bus.emit({
-          type: 'validation.failed',
-          errors: prepared.errors,
-        })
-        this.notify()
-        return
-      }
 
-      const { userMessage, transportInput } = prepared
-      this.lastUserInput = transportInput
-      this.messages = [...this.messages, userMessage]
-      this.error = null
+    const prepared = this.prepareOutboundMessage(input)
+    if (!prepared.ok) {
+      this.status = 'error'
+      this.error = prepared.error
+      this.bus.emit({
+        type: 'validation.failed',
+        errors: prepared.errors,
+      })
       this.notify()
+      return
+    }
 
-      await this.runTransport(transportInput)
+    const epoch = this.sessionEpoch
+    const generation = ++this.sendGeneration
+    this.lockGeneration = generation
+
+    const { userMessage, transportInput } = prepared
+    this.lastUserInput = transportInput
+    this.messages = [...this.messages, userMessage]
+    this.error = null
+    this.notify()
+
+    // Subscriber may clear/reset during notify — do not start a stale transport.
+    if (this.sessionEpoch !== epoch || this.lockGeneration !== generation) {
+      this.releaseLockIf(generation)
+      return
+    }
+
+    try {
+      await this.runTransport(transportInput, generation)
     } finally {
-      this.sendInFlight = false
+      this.releaseLockIf(generation)
     }
   }
 
   /**
-   * Abort the active stream. Bumps generation so late transport events cannot
-   * mutate state even if the transport ignores AbortSignal.
+   * Abort the active stream. Bumps generation and releases the send lock so
+   * retry/send can proceed even if the transport ignores AbortSignal.
+   * The engine cannot physically stop a non-cooperative transport task.
    */
   stop(): void {
     if (this.streamSession && !this.streamSession.isTerminal) {
       this.streamSession.markTerminal('abort')
     }
     this.sendGeneration += 1
+    this.lockGeneration = null
     if (this.abortController) {
-      this.abortController.abort()
+      this.abortController.abort(abortError())
       this.abortController = null
     }
     if (this.status === 'streaming') {
@@ -207,37 +307,47 @@ export class ConversationEngine {
   }
 
   async retry(): Promise<void> {
-    if (this.sendInFlight || this.status === 'streaming') {
+    if (this.lockGeneration !== null || this.status === 'streaming') {
       throw new Error('Cannot retry while streaming')
     }
     if (!this.lastUserInput) {
       throw new Error('Nothing to retry')
     }
 
-    this.sendInFlight = true
+    const epoch = this.sessionEpoch
+    const generation = ++this.sendGeneration
+    this.lockGeneration = generation
+
     try {
-      // Drop assistant drafts owned by the previous generation; keep the user turn.
       if (this.lastOwnedMessageIds.size > 0) {
-        this.messages = this.messages.filter((m) => !this.lastOwnedMessageIds.has(m.id))
+        const dropped = this.lastOwnedMessageIds
+        this.messages = this.messages.filter((m) => !dropped.has(m.id))
+        this.actionRegistry.invalidateMessages(this.conversationId, dropped)
         this.lastOwnedMessageIds = new Set()
         this.notify()
       }
 
+      if (this.sessionEpoch !== epoch || this.lockGeneration !== generation) {
+        return
+      }
+
       this.error = null
-      await this.runTransport(this.lastUserInput)
+      await this.runTransport(this.lastUserInput, generation)
     } finally {
-      this.sendInFlight = false
+      this.releaseLockIf(generation)
     }
   }
 
   clear(): void {
     this.stop()
+    this.sessionEpoch += 1
     this.messages = []
     this.status = 'idle'
     this.error = null
     this.lastUserInput = null
     this.lastOwnedMessageIds = new Set()
     this.streamSession = null
+    this.actionRegistry.invalidateConversation(this.conversationId)
     this.bus.emit({ type: 'session.reset' })
     this.notify()
   }
@@ -280,6 +390,14 @@ export class ConversationEngine {
         invocationId,
       }
     }
+    if (binding.conversationId !== this.conversationId) {
+      return {
+        actionId: binding.actionId,
+        status: 'error',
+        message: 'Confirmation conversation mismatch',
+        invocationId,
+      }
+    }
     return this.runAction({
       actionId: binding.actionId,
       messageId: binding.messageId,
@@ -291,7 +409,9 @@ export class ConversationEngine {
   }
 
   cancelAction(invocationId: string): ActionResult | null {
-    const result = this.actionRegistry.cancelInvocation(invocationId)
+    const result = this.actionRegistry.cancelInvocation(invocationId, {
+      conversationId: this.conversationId,
+    })
     if (result) {
       this.bus.emit({
         type: 'action.completed',
@@ -301,6 +421,12 @@ export class ConversationEngine {
       })
     }
     return result
+  }
+
+  private releaseLockIf(generation: number): void {
+    if (this.lockGeneration === generation) {
+      this.lockGeneration = null
+    }
   }
 
   private prepareOutboundMessage(input: string | Message):
@@ -380,8 +506,11 @@ export class ConversationEngine {
     this.bus.emitChange(this.getSnapshot())
   }
 
-  private async runTransport(input: Message | { text: string }): Promise<void> {
-    const generation = ++this.sendGeneration
+  private async runTransport(input: Message | { text: string }, generation: number): Promise<void> {
+    if (generation !== this.sendGeneration || this.lockGeneration !== generation) {
+      return
+    }
+
     const session = new StreamSession(generation)
     this.streamSession = session
     const controller = new AbortController()
@@ -389,6 +518,11 @@ export class ConversationEngine {
     this.status = 'streaming'
     this.error = null
     this.notify()
+
+    // Re-check after notify (subscriber may stop/clear).
+    if (generation !== this.sendGeneration || this.streamSession !== session) {
+      return
+    }
 
     let eventCount = 0
     let byteCount = 0
@@ -400,7 +534,7 @@ export class ConversationEngine {
         signal: controller.signal,
       })
 
-      for await (const rawEvent of stream) {
+      for await (const rawEvent of pullUntilAbort(stream, controller.signal)) {
         if (generation !== this.sendGeneration || controller.signal.aborted || session.isTerminal) {
           break
         }
@@ -416,8 +550,7 @@ export class ConversationEngine {
             session,
             generation,
           )
-          session.markTerminal('budget')
-          controller.abort()
+          controller.abort(abortError())
           break
         }
 
@@ -438,24 +571,16 @@ export class ConversationEngine {
             session,
             generation,
           )
-          session.markTerminal('budget')
-          controller.abort()
+          controller.abort(abortError())
           break
         }
 
         this.handleStreamEvent(rawEvent, session, generation)
 
         if (session.isTerminal) {
-          // Keep draining until abort/break so budgets stay consistent, but
-          // application already latched — further events are ignored.
-          if (session.reason === 'error' || session.reason === 'budget') {
-            controller.abort()
-            break
-          }
-          if (session.reason === 'done') {
-            // Ignore further events for this generation.
-            continue
-          }
+          // Logical terminal reached — request iterator end; ignore further events.
+          controller.abort(abortError())
+          break
         }
       }
 
@@ -465,13 +590,28 @@ export class ConversationEngine {
 
       this.lastOwnedMessageIds = new Set(session.getOwnedMessageIds())
 
-      if (controller.signal.aborted || session.reason === 'abort') {
+      if (session.reason === 'error' || session.reason === 'budget') {
+        // Status already set in applyValidatedEvent / budget handler.
+        this.notify()
+        return
+      }
+
+      if (session.reason === 'done') {
         if (this.status === 'streaming') {
           this.status = 'idle'
           this.error = null
         }
-      } else if (this.status === 'streaming') {
+        this.notify()
+        return
+      }
+
+      // Abort or EOF without done: incomplete stream — keep partial drafts, idle.
+      if (this.status === 'streaming') {
         this.status = 'idle'
+        this.error = null
+      }
+      if (!session.isTerminal) {
+        session.markTerminal(controller.signal.aborted ? 'abort' : 'done')
       }
       this.notify()
     } catch (err) {
@@ -486,6 +626,15 @@ export class ConversationEngine {
           this.status = 'idle'
           this.error = null
         }
+        if (!session.isTerminal) {
+          session.markTerminal('abort')
+        }
+        this.notify()
+        return
+      }
+
+      // Late errors after a logical terminal must not overwrite the result.
+      if (session.isTerminal) {
         this.notify()
         return
       }
@@ -545,7 +694,13 @@ export class ConversationEngine {
     }
 
     if (event.type === 'done') {
+      // Finalize logical streaming state immediately (F02-R5).
       session.markTerminal('done')
+      if (this.status === 'streaming') {
+        this.status = 'idle'
+        this.error = null
+      }
+      this.lastOwnedMessageIds = new Set(session.getOwnedMessageIds())
       this.notify()
       return
     }
@@ -555,7 +710,6 @@ export class ConversationEngine {
       if (session.owns(event.messageId)) {
         return
       }
-      // Reject starts that collide with an existing transcript message (e.g. user).
       if (this.messages.some((m) => m.id === event.messageId)) {
         this.bus.emit({
           type: 'validation.failed',

@@ -1,4 +1,10 @@
-import { ConversationEngine, MockTransport, createId } from '@convui/core'
+import {
+  ActionRegistry,
+  BlockRegistry,
+  ConversationEngine,
+  MockTransport,
+  createId,
+} from '@convui/core'
 import { PROTOCOL_VERSION, type StreamEvent } from '@convui/protocol'
 import { defineComponent, h, nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
@@ -111,7 +117,7 @@ describe('useConversation', () => {
 
     const Comp = defineComponent({
       setup() {
-        useConversation({ engine, transport })
+        useConversation({ engine })
         return () => h('div')
       },
     })
@@ -120,6 +126,49 @@ describe('useConversation', () => {
     expect(unsubSpy).not.toHaveBeenCalled()
     wrapper.unmount()
     expect(unsubSpy).toHaveBeenCalledTimes(1)
+    // External engine is not stopped on unmount of a non-owning consumer.
+    expect(engine.getStatus()).toBe('idle')
+  })
+
+  test('rejects conflicting registries when engine is provided', () => {
+    const engine = new ConversationEngine({
+      transport: new MockTransport({ delayMs: 0 }),
+    })
+    const Comp = defineComponent({
+      setup() {
+        expect(() =>
+          useConversation({
+            engine,
+            blockRegistry: new BlockRegistry(),
+          }),
+        ).toThrow(/blockRegistry/)
+        expect(() =>
+          useConversation({
+            engine,
+            actionRegistry: new ActionRegistry(),
+          }),
+        ).toThrow(/actionRegistry/)
+        return () => h('div')
+      },
+    })
+    mount(Comp).unmount()
+  })
+
+  test('returns the engine registries when engine is provided', () => {
+    const engine = new ConversationEngine({
+      transport: new MockTransport({ delayMs: 0 }),
+    })
+    let api: ReturnType<typeof useConversation> | undefined
+    const Comp = defineComponent({
+      setup() {
+        api = useConversation({ engine })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(Comp)
+    expect(api!.blockRegistry).toBe(engine.getBlockRegistry())
+    expect(api!.actionRegistry).toBe(engine.getActionRegistry())
+    wrapper.unmount()
   })
 
   test('ConversationProvider inject works', async () => {
