@@ -12,6 +12,14 @@
 | 5     | Playground demonstration                          | Done   |
 | 6     | Audit: build, tests, a11y, DX, docs               | Done   |
 
+## Post-MVP hardening
+
+| Phase | Focus                                                             | Status                |
+| ----- | ----------------------------------------------------------------- | --------------------- |
+| F01   | Protocol security limits, budgets, identity immutability          | Done                  |
+| F02   | Core streaming/actions lifecycle, confirmation binding, isolation | Done (pending review) |
+| F03   | (not started — await maintainer approval)                         | —                     |
+
 ## Planned after MVP (not started)
 
 - `@convui/nuxt` — Nuxt module

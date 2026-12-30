@@ -180,21 +180,32 @@ describe('ActionRegistry security', () => {
       ).message,
     ).toMatch(/invalid|expected/i)
 
+    const pending = await registry.execute({
+      actionId: 'delete',
+      messageId: 'm1',
+      payload: { id: 'x' },
+    })
+    expect(pending.status).toBe('pending_confirmation')
+    expect(pending.invocationId).toBeTruthy()
+
+    // confirmed without invocationId must fail
     expect(
       (
         await registry.execute({
           actionId: 'delete',
           messageId: 'm1',
           payload: { id: 'x' },
+          confirmed: true,
         })
       ).status,
-    ).toBe('pending_confirmation')
+    ).toBe('error')
 
     const ok = await registry.execute({
       actionId: 'delete',
       messageId: 'm1',
       payload: { id: 'x' },
       confirmed: true,
+      invocationId: pending.invocationId,
     })
     expect(ok.status).toBe('ok')
     expect(handler).toHaveBeenCalledTimes(1)
@@ -216,7 +227,7 @@ describe('ActionRegistry security', () => {
     expect(handler).toHaveBeenCalled()
   })
 
-  it('allows duplicate host invocations (host must debounce privileged ops)', async () => {
+  it('allows sequential host invocations after prior completes (no distributed idempotency)', async () => {
     const registry = new ActionRegistry()
     let calls = 0
     registry.register('ping', {

@@ -35,8 +35,12 @@ type WalkOutcome = { ok: true; bytes: number } | { ok: false }
 
 /**
  * UTF-16 code-unit length of a JSON string literal (including quotes), matching
- * `JSON.stringify` escape rules for BMP / surrogate code units — without calling
- * `JSON.stringify` on a surrounding object.
+ * modern `JSON.stringify` escape rules — without calling `JSON.stringify` on a
+ * surrounding object.
+ *
+ * - BMP / non-surrogate code units: same as before (`\"`, `\\`, controls, etc.).
+ * - Valid surrogate pairs: two code units kept as-is (2).
+ * - Lone / unpaired surrogates: escaped as `\uXXXX` (6), matching current engines.
  */
 export function jsonStringLiteralBytes(value: string): number {
   let n = 2 // surrounding quotes
@@ -49,6 +53,16 @@ export function jsonStringLiteralBytes(value: string): number {
         n += 2 // \b \t \n \f \r
       } else {
         n += 6 // \uXXXX
+      }
+    } else if (c >= 0xd800 && c <= 0xdfff) {
+      const next = i + 1 < value.length ? value.charCodeAt(i + 1) : 0
+      if (c <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+        // Valid surrogate pair — JSON keeps both UTF-16 code units.
+        n += 2
+        i += 1
+      } else {
+        // Lone / unpaired surrogate — modern JSON.stringify uses \uXXXX.
+        n += 6
       }
     } else {
       n += 1

@@ -47,7 +47,20 @@ export class BlockComponentRegistry {
   }
 }
 
-/** Process-wide default used when no registry is provided. */
+/**
+ * Create an isolated Vue block-component registry.
+ * Prefer one registry per application (or per SSR request) so registrations
+ * do not collide across conversations or hosts.
+ */
+export function createBlockComponentRegistry(): BlockComponentRegistry {
+  return new BlockComponentRegistry()
+}
+
+/**
+ * Process-wide convenience default used when no registry is provided.
+ * Mutating it is shared across callers — use `createBlockComponentRegistry`
+ * for isolation (SSR, multi-tenant hosts, tests).
+ */
 const defaultBlockComponents = new BlockComponentRegistry()
 
 export function getDefaultBlockComponentRegistry(): BlockComponentRegistry {

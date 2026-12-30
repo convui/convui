@@ -40,6 +40,7 @@ export default defineConfig({
           items: [
             { text: 'Getting started', link: '/guide/getting-started' },
             { text: 'Architecture', link: '/guide/architecture' },
+            { text: 'Lifecycle', link: '/guide/lifecycle' },
             { text: 'Protocol', link: '/guide/protocol' },
             { text: 'Usage', link: '/guide/usage' },
             { text: 'Theming', link: '/guide/theming' },

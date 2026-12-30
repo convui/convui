@@ -43,6 +43,10 @@ export const ConversationProvider = defineComponent({
       type: Object as PropType<BlockComponentRegistry>,
       default: undefined,
     },
+    conversationId: {
+      type: String,
+      default: undefined,
+    },
   },
   setup(props, { slots }: SetupContext) {
     const conversation = useConversation({
@@ -52,6 +56,7 @@ export const ConversationProvider = defineComponent({
       blockRegistry: props.blockRegistry,
       actionRegistry: props.actionRegistry,
       blockComponents: props.blockComponents,
+      conversationId: props.conversationId,
     })
 
     provide(conversationContextKey, conversation)

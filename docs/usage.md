@@ -44,9 +44,39 @@ import {
 } from '@convui/ui'
 
 const transport = new MockTransport({ scenario: 'success', delayMs: 40 })
-const { messages, isStreaming, error, send, stop, retry, clear, runAction } = useConversation({
+const {
+  messages,
+  isStreaming,
+  error,
+  send,
+  stop,
+  retry,
+  clear,
+  runAction,
+  confirmAction,
+  cancelAction,
+} = useConversation({
   transport,
+  conversationId: 'demo',
 })
+
+async function onAction(
+  messageId: string,
+  a: { id: string; payload?: unknown; requiresConfirmation?: boolean },
+) {
+  const result = await runAction({
+    actionId: a.id,
+    messageId,
+    payload: a.payload,
+  })
+  if (result.status === 'pending_confirmation' && result.invocationId) {
+    // Host UI must collect explicit user consent, then:
+    // await confirmAction(result.invocationId)
+    // or cancelAction(result.invocationId)
+    void confirmAction
+    void cancelAction
+  }
+}
 </script>
 
 <template>
@@ -58,18 +88,7 @@ const { messages, isStreaming, error, send, stop, retry, clear, runAction } = us
           <EmptyState title="No messages" description="Send a message to begin." />
         </template>
         <template #message="{ message }">
-          <Message
-            :message="message"
-            @action="
-              (a) =>
-                runAction({
-                  actionId: a.id,
-                  messageId: message.id,
-                  payload: a.payload,
-                  confirmed: !a.requiresConfirmation,
-                })
-            "
-          />
+          <Message :message="message" @action="(a) => onAction(message.id, a)" />
         </template>
       </MessageList>
       <StreamingIndicator v-if="isStreaming" />
@@ -82,6 +101,8 @@ const { messages, isStreaming, error, send, stop, retry, clear, runAction } = us
   </Conversation>
 </template>
 ```
+
+For isolated Vue block maps (SSR / multi-app), use `createBlockComponentRegistry()` and pass it to `useConversation` / `installDefaultBlockComponents(registry)`. Lifecycle details: [lifecycle.md](./lifecycle.md).
 
 ## Custom transport
 

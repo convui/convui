@@ -10,6 +10,7 @@ export type {
   ConversationSnapshot,
   EngineEventType,
   ValidationMode,
+  ActionInvocationStatus,
 } from './types'
 export { EventBus } from './event-bus'
 export type { ChangeHandler, ProtocolEventHandler } from './event-bus'
@@ -21,7 +22,11 @@ export type {
   ActionHandler,
   ActionHandlerContext,
   ActionRegistration,
+  ActionExecuteOptions,
 } from './registries/action-registry'
+export { ActionInvocationLedger, payloadsEqual, inFlightKey } from './registries/action-invocation'
+export type { ActionInvocationBinding, ConfirmableRequest } from './registries/action-invocation'
+export { StreamSession } from './conversation/stream-session'
 
 export type { Transport, TransportSendInput } from './transport/types'
 export { MockTransport, createDemoStreamEvents } from './transport/mock'

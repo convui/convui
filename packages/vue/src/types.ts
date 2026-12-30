@@ -20,8 +20,14 @@ export type UseConversationOptions = {
   validationMode?: ValidationMode
   blockRegistry?: BlockRegistry
   actionRegistry?: ActionRegistry
-  /** Optional Vue component registry; defaults to a shared instance. */
+  /**
+   * Optional Vue component registry.
+   * Defaults to the process-wide shared registry — pass
+   * `createBlockComponentRegistry()` for isolation (SSR / multi-app).
+   */
   blockComponents?: BlockComponentRegistry
+  /** Stable conversation id for confirmation binding (forwarded to the engine). */
+  conversationId?: string
 }
 
 export type UseConversationReturn = {
@@ -33,7 +39,10 @@ export type UseConversationReturn = {
   stop: () => void
   retry: () => Promise<void>
   clear: () => void
+  reset: () => void
   runAction: (request: ActionRequest) => Promise<ActionResult>
+  confirmAction: (invocationId: string) => Promise<ActionResult>
+  cancelAction: (invocationId: string) => ActionResult | null
   engine: ConversationEngine
   blockRegistry: BlockRegistry
   actionRegistry: ActionRegistry

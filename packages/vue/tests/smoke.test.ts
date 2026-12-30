@@ -9,6 +9,7 @@ import {
   useActionRegistry,
   registerBlock,
   BlockComponentRegistry,
+  createBlockComponentRegistry,
   BlockRenderer,
   MessageRenderer,
   ConversationProvider,
@@ -25,6 +26,7 @@ test('public API surface is defined', () => {
   expect(typeof useBlockRegistry).toBe('function')
   expect(typeof useActionRegistry).toBe('function')
   expect(typeof registerBlock).toBe('function')
+  expect(typeof createBlockComponentRegistry).toBe('function')
   expect(BlockComponentRegistry).toBeTypeOf('function')
   expect(BlockRenderer).toBeTruthy()
   expect(MessageRenderer).toBeTruthy()

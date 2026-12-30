@@ -24,6 +24,7 @@ export function useConversation(options: UseConversationOptions): UseConversatio
       validationMode: options.validationMode,
       blockRegistry,
       actionRegistry,
+      ...(options.conversationId !== undefined ? { conversationId: options.conversationId } : {}),
     })
   }
 
@@ -63,6 +64,9 @@ export function useConversation(options: UseConversationOptions): UseConversatio
     stop: () => engine.stop(),
     retry: () => engine.retry(),
     clear: () => engine.clear(),
+    reset: () => engine.reset(),
     runAction: (request: ActionRequest) => engine.runAction(request),
+    confirmAction: (invocationId: string) => engine.confirmAction(invocationId),
+    cancelAction: (invocationId: string) => engine.cancelAction(invocationId),
   }
 }

@@ -4,11 +4,26 @@ import { describe, expect, test } from 'vitest'
 
 import {
   BlockComponentRegistry,
+  createBlockComponentRegistry,
   getDefaultBlockComponentRegistry,
   registerBlock,
 } from '../src/index'
 
 describe('registerBlock', () => {
+  test('createBlockComponentRegistry isolates registrations', () => {
+    const a = createBlockComponentRegistry()
+    const b = createBlockComponentRegistry()
+    const Comp = defineComponent({
+      setup() {
+        return () => h('div')
+      },
+    })
+    a.register('only-a', Comp)
+    expect(a.has('only-a')).toBe(true)
+    expect(b.has('only-a')).toBe(false)
+    expect(getDefaultBlockComponentRegistry().has('only-a')).toBe(false)
+  })
+
   test('stores Vue component in component registry', () => {
     const components = new BlockComponentRegistry()
     const Comp = defineComponent({

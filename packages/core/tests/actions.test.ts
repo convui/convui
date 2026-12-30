@@ -36,16 +36,19 @@ describe('ActionRegistry', () => {
       handler: async () => ({ actionId: 'delete', status: 'ok' }),
       requiresConfirmation: true,
     })
+    const messageId = createId('msg')
     const pending = await registry.execute({
       actionId: 'delete',
-      messageId: createId('msg'),
+      messageId,
     })
     expect(pending.status).toBe('pending_confirmation')
+    expect(pending.invocationId).toBeTruthy()
 
     const ok = await registry.execute({
       actionId: 'delete',
-      messageId: createId('msg'),
+      messageId,
       confirmed: true,
+      invocationId: pending.invocationId,
     })
     expect(ok.status).toBe('ok')
   })

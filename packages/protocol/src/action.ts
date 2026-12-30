@@ -62,6 +62,11 @@ export const actionResultSchema = z
     status: actionResultStatusSchema,
     message: z.string().max(PROTOCOL_LIMITS.maxStringLength).optional(),
     data: z.unknown().optional(),
+    /**
+     * Host-issued invocation id for confirmation binding (F02).
+     * Present on `pending_confirmation` and subsequent confirm/cancel results.
+     */
+    invocationId: idSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (data.data === undefined) return

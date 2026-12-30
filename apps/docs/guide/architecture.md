@@ -32,23 +32,24 @@ No Vue, DOM, or network dependencies.
 
 ### `@convui/core`
 
-- `ConversationEngine` — session and message state
-- Loading / streaming / error status
-- Partial and complete responses
-- AbortController-based cancellation (`stop`)
-- Retry and duplicate in-flight send prevention
+- `ConversationEngine` — formal status machine (`idle` / `streaming` / `error`)
+- Per-response `StreamSession` with message ownership and terminal latch
+- Generation bump on `stop` so late transport events cannot mutate state
+- AbortController cancellation; `retry` without duplicating user turns
+- Duplicate in-flight send / retry prevention
 - `subscribe` / `on` event subscription (`change` + protocol events)
-- `BlockRegistry` and `ActionRegistry`
+- `BlockRegistry` and `ActionRegistry` with confirmation ledger (`invocationId`)
 - `Transport` interface plus `MockTransport` and `HttpNdjsonTransport`
 - Pure `applyStreamEvent` reducer for ordered stream updates
 
-Actions requested by the model are never executed automatically. The host application registers handlers and authorization policy. Sensitive actions support explicit confirmation (`pending_confirmation`).
+Actions requested by the model are never executed automatically. The host application registers handlers and authorization policy. Sensitive actions use host `requiresConfirmation` and bound `confirmAction(invocationId)`. See [lifecycle.md](/guide/lifecycle).
 
 ### `@convui/vue`
 
 - `useConversation`, `useMessage`, registry composables
 - `ConversationProvider`, `BlockRenderer`, `MessageRenderer`
-- Reactive bindings to `@convui/core`
+- Reactive bindings to `@convui/core` (`confirmAction` / `cancelAction` / `reset`)
+- `createBlockComponentRegistry` for isolated Vue block maps (SSR-safe)
 - Custom block component registration
 - Cleanup of subscriptions on unmount
 
@@ -86,7 +87,7 @@ protocol  ←  core  ←  vue  ←  ui
 
 ## Streaming model
 
-Transports emit typed streaming events (validated). The engine applies ordered updates to message drafts, supports cancellation via `AbortController`, and exposes status to adapters.
+Transports emit typed streaming events (validated). The engine applies ordered updates only to message ids owned by the active generation, latches on `done` / error / abort / budget, supports cancellation via `AbortController` (and generation bump when transports ignore the signal), and exposes status + `generation` on snapshots. Details: [lifecycle.md](/guide/lifecycle).
 
 ## Extensibility
 
@@ -97,4 +98,4 @@ Transports emit typed streaming events (validated). The engine applies ordered u
 
 ## SSR
 
-Packages avoid assuming a browser at import time. Vue composables that need DOM APIs gate usage behind lifecycle hooks. Protocol and core are SSR-safe by design.
+Packages avoid assuming a browser at import time. Vue composables that need DOM APIs gate usage behind lifecycle hooks. Protocol and core are SSR-safe by design. Prefer `createBlockComponentRegistry()` per request or application instead of mutating the process-wide default Vue component registry.

@@ -12,8 +12,8 @@ Model responses are **untrusted input**. They may be malformed, oversized, or ad
 4. **Safe fallbacks** — Unknown or invalid blocks become `fallback` blocks in lenient mode; they are never executed as code.
 5. **No arbitrary JS** — The library does not `eval`, `new Function`, or run scripts from protocol data.
 6. **No raw HTML from the model** — Markdown is parsed into a small safe AST (`parseSafeMarkdown`); there is no `v-html` of model HTML.
-7. **Host-owned actions** — Action items are declarations only. Execution requires a registered handler. Host `requiresConfirmation`, `authorize`, and optional `payloadSchema` are authoritative; LLM payload flags are not.
-8. **Cancellation** — Streaming uses `AbortController`; `stop()` aborts in-flight work. Stale generations do not mutate state after a newer send starts.
+7. **Host-owned actions** — Action items are declarations only. Execution requires a registered handler. Host `requiresConfirmation`, `authorize`, and optional `payloadSchema` are authoritative; LLM payload flags are not. Confirmation bindings capture `conversationId`, `invocationId`, message/block ids, and a cloned validated payload; reuse or payload swaps after binding fail.
+8. **Cancellation** — Streaming uses `AbortController`; `stop()` aborts in-flight work and bumps generation so late events are ignored even if the transport ignores the signal. Stale generations do not mutate state.
 9. **Immutable block identity** — `block.update` / `block.replace` cannot change `id` of an existing block. `type` is immutable except for **internal** lenient validation recovery that materializes a `fallback` with the same `id`. An explicit `block.replace` payload with `type: 'fallback'` cannot override another type.
 10. **Aggregate message limits** — After stream append/update/replace, the resulting message must still satisfy `maxBlocksPerMessage` and `maxMessageBytes` or the mutation is rejected atomically.
 11. **Transport-independent budgets** — `ConversationEngine` enforces per-response event/byte budgets regardless of transport; `HttpNdjsonTransport` also budgets raw response octets and line counts.
@@ -23,13 +23,17 @@ Model responses are **untrusted input**. They may be malformed, oversized, or ad
 
 - Sanitize further if you render Markdown with a third-party HTML pipeline.
 - Authorize actions with your own policy (`authorize` on the registry) **and** enforce privileged operations on the backend.
-- Treat `confirmed: true` as a host UI signal after user consent — never as proof from the model.
-- Debounce or idempotently handle duplicate action invocations for privileged ops.
+- Drive confirmation UI from `pending_confirmation` + `invocationId`, then `confirmAction` / cancel — never treat model `confirmed` as consent.
+- Local in-flight guards block duplicate concurrent invocations; they are **not** distributed idempotency.
+- Isolate Vue `BlockComponentRegistry` instances under SSR (`createBlockComponentRegistry`).
 - Do not put secrets in client-visible protocol payloads.
 - Prefer HTTPS and auth headers in `HttpNdjsonTransport` for production backends.
+
+See also [lifecycle.md](./lifecycle.md) for state machines and confirmation binding rules.
 
 ## Out of scope for MVP
 
 - Content Security Policy presets for consumers
 - Full CommonMark + HTML sanitizer (DOMPurify etc.)
 - Cryptographic signing of messages
+- Distributed action idempotency / backend ACL substitutes

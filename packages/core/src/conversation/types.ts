@@ -12,6 +12,8 @@ export type ConversationEngineOptions = {
   validationMode?: ValidationMode
   blockRegistry?: BlockRegistry
   actionRegistry?: ActionRegistry
+  /** Stable conversation id for confirmation binding. Auto-generated when omitted. */
+  conversationId?: string
   /**
    * Transport-independent per-response event budget (counts every yielded event).
    * Default: PROTOCOL_LIMITS.maxStreamEventsPerResponse.

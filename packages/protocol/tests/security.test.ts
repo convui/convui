@@ -8,6 +8,7 @@ import {
   blockUpdateEventSchema,
   customBlockSchema,
   inspectUntrustedJson,
+  jsonStringLiteralBytes,
   messageSchema,
   sanitizePatch,
   validateMessage,
@@ -130,6 +131,21 @@ describe('security hardening', () => {
     expect(inspectUntrustedJson({}, { maxBytes: 1 }).ok).toBe(false)
     expect(inspectUntrustedJson([], { maxBytes: 1 }).ok).toBe(false)
     expect(inspectUntrustedJson({}, { maxBytes: 2 }).ok).toBe(true)
+  })
+
+  it('jsonStringLiteralBytes matches JSON.stringify for surrogates and pairs', () => {
+    const loneHigh = String.fromCharCode(0xd800)
+    const loneLow = String.fromCharCode(0xdc00)
+    const pair = '😀' // U+1F600 — valid surrogate pair
+
+    expect(jsonStringLiteralBytes(loneHigh)).toBe(JSON.stringify(loneHigh).length)
+    expect(jsonStringLiteralBytes(loneLow)).toBe(JSON.stringify(loneLow).length)
+    expect(jsonStringLiteralBytes(pair)).toBe(JSON.stringify(pair).length)
+    expect(jsonStringLiteralBytes(loneHigh)).toBe(8) // "\ud800"
+    expect(jsonStringLiteralBytes(pair)).toBe(4) // quotes + 2 code units
+
+    expect(jsonStringLiteralBytes('a"b\\c')).toBe(JSON.stringify('a"b\\c').length)
+    expect(jsonStringLiteralBytes('a\nb')).toBe(JSON.stringify('a\nb').length)
   })
 
   it('rejects custom names that collide with native block types', () => {

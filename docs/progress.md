@@ -23,7 +23,8 @@ Last updated: 2026-12-30
 - [x] Conversation engine and session state
 - [x] Transport interface, MockTransport, HttpNdjsonTransport
 - [x] Block / action registries, confirmation flow
-- [x] Streaming, cancel, retry, dedupe tests (31 passing)
+- [x] Streaming, cancel, retry, dedupe tests
+- [x] F02: generation isolation, StreamSession ownership, confirmation ledger, regression suite
 
 ## Phase 3 — Vue
 

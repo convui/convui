@@ -18,6 +18,7 @@ export type { UseActionRegistryOptions } from './composables/useActionRegistry'
 
 export {
   BlockComponentRegistry,
+  createBlockComponentRegistry,
   getDefaultBlockComponentRegistry,
   registerBlock,
 } from './registry/block-components'
