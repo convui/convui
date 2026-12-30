@@ -21,9 +21,17 @@ import ThemeTokenEditor from './components/ThemeTokenEditor.vue'
 import ComponentCatalog from './components/ComponentCatalog.vue'
 import { messageToStreamEvents } from './demo/fullDemoEvents'
 import { ScenarioTransport, type PlaygroundScenario } from './demo/ScenarioTransport'
+import {
+  createPendingConfirmation,
+  matchesPendingConfirmation,
+  type PendingConfirmation,
+} from './pendingConfirmation'
 
 const transport = new ScenarioTransport()
 const actionRegistry = new ActionRegistry()
+
+/** Docs URL: unified proxy `/docs/`, or override via `VITE_CONVUI_DOCS_URL` for production. */
+const docsUrl = (import.meta.env.VITE_CONVUI_DOCS_URL as string | undefined) || '/docs/'
 
 const theme = ref<ThemeName>('default')
 const catalogOpen = ref(false)
@@ -34,12 +42,7 @@ const toast = ref<string | null>(null)
 const selectedMessageId = ref<string | null>(null)
 const conversationHost = ref<HTMLElement | null>(null)
 const themeTarget = ref<HTMLElement | null>(null)
-const pendingDelete = ref<{
-  invocationId: string
-  actionId: string
-  messageId: string
-  blockId?: string
-} | null>(null)
+const pendingDelete = ref<PendingConfirmation | null>(null)
 const actionBusy = ref(false)
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null
@@ -186,14 +189,17 @@ async function handleAction(
   if (actionBusy.value) return
   actionBusy.value = true
   try {
-    // Second click on delete_demo confirms via bound invocationId (not confirmed:true alone).
+    // Second click on the same origin block confirms via bound invocationId.
     if (
       item.id === 'delete_demo' &&
-      pendingDelete.value?.invocationId &&
-      pendingDelete.value.messageId === message.id &&
-      pendingDelete.value.actionId === item.id
+      matchesPendingConfirmation(pendingDelete.value, {
+        actionId: item.id,
+        messageId: message.id,
+        originBlockId: block.id,
+        payload: item.payload,
+      })
     ) {
-      const result = await conversation.confirmAction(pendingDelete.value.invocationId)
+      const result = await conversation.confirmAction(pendingDelete.value!.invocationId)
       pendingDelete.value = null
       pushLog(`${item.id} → ${result.status}${result.message ? `: ${result.message}` : ''}`)
       return
@@ -207,12 +213,13 @@ async function handleAction(
     })
 
     if (result.status === 'pending_confirmation' && result.invocationId) {
-      pendingDelete.value = {
+      pendingDelete.value = createPendingConfirmation({
         invocationId: result.invocationId,
         actionId: item.id,
         messageId: message.id,
         blockId: block.id,
-      }
+        payload: item.payload,
+      })
       pushLog(`${item.id} → pending_confirmation (${result.invocationId})`)
       showToast('confirmation required')
       return
@@ -224,40 +231,57 @@ async function handleAction(
   }
 }
 
-async function handleConfirm(block: Block, conversation: ConversationApi) {
+async function handleConfirm(block: Block, message: Message, conversation: ConversationApi) {
   if (block.type !== 'confirmation') return
   if (actionBusy.value) return
   const pending = pendingDelete.value
-  if (!pending?.invocationId || pending.actionId !== block.data.actionId) {
-    pushLog(`confirm ${block.data.actionId} → error: missing bound invocationId`)
-    showToast('no pending confirmation')
+  // Bind to message + actionId (+ optional payload). Do not match actionId alone.
+  if (
+    !matchesPendingConfirmation(pending, {
+      actionId: block.data.actionId,
+      messageId: message.id,
+      payload: pending?.payload,
+    })
+  ) {
+    pushLog(
+      `confirm ${block.data.actionId} @ ${message.id} → error: no matching pending invocation`,
+    )
+    showToast('no matching confirmation')
     return
   }
   actionBusy.value = true
   try {
-    const result = await conversation.confirmAction(pending.invocationId)
+    const result = await conversation.confirmAction(pending!.invocationId)
     pendingDelete.value = null
     pushLog(
-      `confirm ${block.data.actionId} → ${result.status}${result.message ? `: ${result.message}` : ''}`,
+      `confirm ${block.data.actionId} @ ${message.id} → ${result.status}${result.message ? `: ${result.message}` : ''}`,
     )
   } finally {
     actionBusy.value = false
   }
 }
 
-function handleCancel(block: Block, conversation: ConversationApi) {
+function handleCancel(block: Block, message: Message, conversation: ConversationApi) {
   if (block.type !== 'confirmation') return
   const pending = pendingDelete.value
-  if (pending?.invocationId && pending.actionId === block.data.actionId) {
-    const result = conversation.cancelAction(pending.invocationId)
+  if (
+    matchesPendingConfirmation(pending, {
+      actionId: block.data.actionId,
+      messageId: message.id,
+      payload: pending?.payload,
+    })
+  ) {
+    const result = conversation.cancelAction(pending!.invocationId)
     pushLog(
-      `cancel ${block.data.actionId} → ${result?.status ?? 'gone'}${result?.message ? `: ${result.message}` : ''}`,
+      `cancel ${block.data.actionId} @ ${message.id} → ${result?.status ?? 'gone'}${result?.message ? `: ${result.message}` : ''}`,
     )
-  } else {
-    pushLog(`cancel ${block.data.actionId}`)
+    pendingDelete.value = null
+    showToast('action cancelled')
+    return
   }
-  pendingDelete.value = null
-  showToast('action cancelled')
+  // Foreign confirmation control — do not clear another message's pending binding.
+  pushLog(`cancel ${block.data.actionId} @ ${message.id} → ignored (no matching pending)`)
+  showToast('no matching confirmation')
 }
 
 async function injectMessage(message: Message, conversation: ConversationApi) {
@@ -301,7 +325,24 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
             </div>
           </div>
           <div class="playground__header-actions">
-            <a class="playground__theme-toggle" href="/docs/" rel="noopener">docs</a>
+            <a
+              class="playground__theme-toggle playground__nav-link"
+              :href="docsUrl"
+              rel="noopener"
+              title="Documentation"
+            >
+              <span class="playground__nav-icon" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5v-13ZM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13V4Z"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
+              Documentation
+            </a>
             <button
               type="button"
               class="playground__theme-toggle"
@@ -381,8 +422,8 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
                           @action="
                             (item, block) => handleAction(item, block, message, conversation)
                           "
-                          @confirm="(block) => handleConfirm(block, conversation)"
-                          @cancel="(block) => handleCancel(block, conversation)"
+                          @confirm="(block) => handleConfirm(block, message, conversation)"
+                          @cancel="(block) => handleCancel(block, message, conversation)"
                         />
                       </div>
                     </template>
@@ -475,5 +516,17 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
   color: var(--convui-muted);
   font-size: 0.8125rem;
   font-weight: 400;
+}
+
+.playground__nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  text-decoration: none;
+}
+
+.playground__nav-icon {
+  display: inline-flex;
+  line-height: 0;
 }
 </style>

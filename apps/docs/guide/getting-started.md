@@ -7,10 +7,11 @@ Convui is a monorepo for conversational and generative UI. Until packages are pu
 ```bash
 pnpm install
 pnpm build
-pnpm dev              # playground (:5173) + docs (:5174) unified
+pnpm dev              # playground (:5173) + docs (:5174) unified (bidirectional nav)
                       # → http://localhost:5173/ and http://localhost:5173/docs/
 pnpm playground:dev   # playground only
 pnpm docs:dev         # VitePress only (base `/` unless CONVUI_DOCS_BASE is set)
+# Production link targets: CONVUI_PLAYGROUND_URL, VITE_CONVUI_DOCS_URL
 ```
 
 ## Minimal Vue app

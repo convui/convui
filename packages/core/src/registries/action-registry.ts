@@ -14,6 +14,17 @@ import {
   type ConfirmableRequest,
 } from './action-invocation'
 
+/** Defensive ActionRequest clone so authorize/handler mutations stay isolated. */
+function cloneActionRequest(request: ActionRequest): ActionRequest {
+  return {
+    actionId: request.actionId,
+    messageId: request.messageId,
+    ...(request.blockId !== undefined ? { blockId: request.blockId } : {}),
+    payload: clonePayload(request.payload),
+    ...(request.confirmed !== undefined ? { confirmed: request.confirmed } : {}),
+  }
+}
+
 export type ActionHandlerContext = {
   signal?: AbortSignal
   conversationId?: string
@@ -207,8 +218,10 @@ export class ActionRegistry {
     }
 
     // Confirmed / no-confirmation execution path.
+    // `authorizedIntent` is the immutable validated payload (Zod once / ledger snapshot).
+    // authorize and handler each receive defensive clones; mutations cannot change intent.
     let boundInvocationId: string | undefined
-    let requestForHandler: ActionRequest
+    let authorizedIntent: ActionRequest
     let flightKey: string
 
     if (registration.requiresConfirmation) {
@@ -219,7 +232,7 @@ export class ActionRegistry {
       })
       if (!bound.ok) return bound.result
       // Use the ledger's immutable validated payload — never re-run Zod transforms.
-      requestForHandler = {
+      authorizedIntent = {
         actionId: bound.binding.actionId,
         messageId: bound.binding.messageId,
         ...(bound.binding.blockId !== undefined ? { blockId: bound.binding.blockId } : {}),
@@ -241,15 +254,18 @@ export class ActionRegistry {
         }
         validatedPayload = payloadParsed.data
       }
-      requestForHandler = {
-        ...safeRequest,
-        payload: validatedPayload,
+      authorizedIntent = {
+        actionId: safeRequest.actionId,
+        messageId: safeRequest.messageId,
+        ...(safeRequest.blockId !== undefined ? { blockId: safeRequest.blockId } : {}),
+        payload: clonePayload(validatedPayload),
+        ...(safeRequest.confirmed !== undefined ? { confirmed: safeRequest.confirmed } : {}),
       }
       flightKey = intentKey({
         conversationId,
-        actionId: requestForHandler.actionId,
-        messageId: requestForHandler.messageId,
-        blockId: requestForHandler.blockId,
+        actionId: authorizedIntent.actionId,
+        messageId: authorizedIntent.messageId,
+        blockId: authorizedIntent.blockId,
         payload: validatedPayload,
       })
     }
@@ -283,10 +299,11 @@ export class ActionRegistry {
       }
 
       // Re-authorize immediately before execution (including after confirmation).
+      // authorize receives a defensive snapshot; mutations must not affect the handler.
       if (registration.authorize) {
         let allowed: boolean
         try {
-          allowed = await registration.authorize(requestForHandler)
+          allowed = await registration.authorize(cloneActionRequest(authorizedIntent))
         } catch (err) {
           const message = err instanceof Error ? err.message : 'Authorization failed'
           if (boundInvocationId) {
@@ -327,6 +344,8 @@ export class ActionRegistry {
       }
 
       try {
+        // Handler always receives a fresh clone of the authorized intent.
+        const requestForHandler = cloneActionRequest(authorizedIntent)
         const rawResult = await registration.handler(requestForHandler, {
           signal: ctx.signal,
           conversationId,
@@ -334,7 +353,7 @@ export class ActionRegistry {
         })
         const resultParsed = actionResultSchema.safeParse({
           ...rawResult,
-          actionId: requestForHandler.actionId,
+          actionId: authorizedIntent.actionId,
           ...(boundInvocationId !== undefined
             ? { invocationId: boundInvocationId }
             : rawResult.invocationId !== undefined

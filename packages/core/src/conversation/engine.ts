@@ -671,6 +671,19 @@ export class ConversationEngine {
     this.applyValidatedEvent(event, session, generation)
   }
 
+  /**
+   * True when this generation/session may still commit stream state.
+   * Re-check after bus/notify callbacks — clear/reset/stop can run reentrantly.
+   */
+  private canCommitStream(session: StreamSession, generation: number, epoch: number): boolean {
+    return (
+      generation === this.sendGeneration &&
+      !session.isTerminal &&
+      this.sessionEpoch === epoch &&
+      this.streamSession === session
+    )
+  }
+
   private applyValidatedEvent(
     event: StreamEvent,
     session: StreamSession,
@@ -679,12 +692,16 @@ export class ConversationEngine {
     if (generation !== this.sendGeneration || session.isTerminal) {
       return
     }
+    const epoch = this.sessionEpoch
 
     if (event.type === 'error') {
       const applied = applyStreamEvent(this.messages, event, {
         validationMode: this.validationMode,
         blockRegistry: this.blockRegistry,
       })
+      if (!this.canCommitStream(session, generation, epoch)) {
+        return
+      }
       this.messages = applied.messages
       this.status = 'error'
       this.error = new Error(event.message)
@@ -694,6 +711,9 @@ export class ConversationEngine {
     }
 
     if (event.type === 'done') {
+      if (!this.canCommitStream(session, generation, epoch)) {
+        return
+      }
       // Finalize logical streaming state immediately (F02-R5).
       session.markTerminal('done')
       if (this.status === 'streaming') {
@@ -727,11 +747,15 @@ export class ConversationEngine {
         validationMode: this.validationMode,
         blockRegistry: this.blockRegistry,
       })
-      if (!applied.ignored) {
-        session.own(event.messageId)
-      }
       if (applied.errors.length > 0) {
         this.bus.emit({ type: 'validation.failed', errors: applied.errors })
+      }
+      // clear/reset/stop during validation.failed must not restore wiped messages.
+      if (!this.canCommitStream(session, generation, epoch)) {
+        return
+      }
+      if (!applied.ignored) {
+        session.own(event.messageId)
       }
       this.messages = applied.messages
       this.notify()
@@ -763,6 +787,11 @@ export class ConversationEngine {
         type: 'validation.failed',
         errors: applied.errors,
       })
+    }
+
+    // Re-validate after external callbacks (F02.2 R6).
+    if (!this.canCommitStream(session, generation, epoch)) {
+      return
     }
 
     this.messages = applied.messages

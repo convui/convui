@@ -66,11 +66,12 @@ Snapshots expose `conversationId` and `generation`. Engines expose `getBlockRegi
 
 Wire `ActionResult.status`: `ok` | `error` | `cancelled` | `pending_confirmation`.
 
-### Guarantees (F02.1)
+### Guarantees (F02.1 / F02.2)
 
 - Handlers registered explicitly by the host.
 - `payloadSchema` runs when **creating** a pending binding (or on non-confirmation execute). Confirm uses the **bound immutable snapshot** — Zod transforms are not re-applied.
 - `getInvocation()` returns defensive clones; mutating the view cannot change later execution.
+- `authorize` and `handler` each receive defensive request snapshots. Mutations inside `authorize` cannot change the authorized intent the handler executes (F02.2).
 - `authorize` runs immediately before the handler (including after confirmation); abort during authorize → `cancelled`.
 - Intention keys are **conversation-scoped** and include a stable payload fingerprint.
 - Duplicate pending calls for the same intention reuse the same `invocationId`.
@@ -78,6 +79,8 @@ Wire `ActionResult.status`: `ok` | `error` | `cancelled` | `pending_confirmation
 - Pending ledger entries are pruned when over `maxPendingInvocations` (default 256).
 - Confirm/cancel require matching `conversationId` (shared registries stay isolated per conversation).
 - Executing handlers are not forcibly reversed on `clear` (no promise of undoing external effects); only pending bindings are invalidated.
+- Stream commits re-check generation / session epoch / active session after `validation.failed` callbacks so `clear` / `reset` / `stop` cannot be followed by a stale message restore (F02.2).
+- Host confirmation UI must bind to `invocationId` plus message / origin block / intent — never `actionId` alone when multiple messages share an action (playground F02.2).
 - No distributed idempotency — backends remain authoritative for privileged ops.
 
 ## Confirmation flow
@@ -118,7 +121,9 @@ pnpm playground:dev   # playground only (:5173)
 pnpm docs:dev         # VitePress only (:5174, base `/` by default)
 ```
 
-`CONVUI_DOCS_BASE` configures VitePress `base` (unified proxy and future GitHub Pages).
+`CONVUI_DOCS_BASE` configures VitePress `base` (unified proxy and future GitHub Pages).  
+`CONVUI_PLAYGROUND_URL` configures the docs → Playground link (unified mode uses `/`; production should set an absolute or site-relative URL).  
+Playground → docs uses `VITE_CONVUI_DOCS_URL` (default `/docs/`).
 
 ## Host / backend responsibilities
 

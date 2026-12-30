@@ -65,6 +65,8 @@ run(
   ],
   {
     CONVUI_DOCS_BASE: '/docs/',
+    // Same-origin playground root via the unified proxy (no /docs/ suffix).
+    CONVUI_PLAYGROUND_URL: '/',
   },
 )
 

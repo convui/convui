@@ -4,6 +4,7 @@ import { installDefaultBlockComponents, themeClassNames } from '@convui/ui'
 import '@convui/ui/fonts.css'
 import './custom.css'
 import DemoFrame from './DemoFrame.vue'
+import PlaygroundNavLink from './PlaygroundNavLink.vue'
 
 installDefaultBlockComponents()
 
@@ -11,6 +12,7 @@ export default {
   extends: DefaultTheme,
   enhanceApp({ app }) {
     app.component('DemoFrame', DemoFrame)
+    app.component('PlaygroundNavLink', PlaygroundNavLink)
   },
   setup() {
     if (typeof document !== 'undefined') {

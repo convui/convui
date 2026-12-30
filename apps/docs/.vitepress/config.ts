@@ -10,8 +10,20 @@ import { resolve } from 'node:path'
  * - unified `pnpm dev` proxy → `/docs/`
  * - standalone `pnpm docs:dev` → `/`
  * - GitHub Pages (future) → project path via the same env
+ *
+ * `CONVUI_PLAYGROUND_URL` selects the Playground link (same-tab navigation):
+ * - unified `pnpm dev` → `/` (playground root; do not append `/docs/`)
+ * - standalone docs → `http://localhost:5173/` by default
+ * - production → set explicitly (absolute or site-relative)
  */
 const base = process.env.CONVUI_DOCS_BASE || '/'
+/**
+ * Playground href for the custom nav component (must NOT go through VitePress
+ * `nav.link` resolution — with `base: '/docs/'`, `link: '/'` becomes `/docs/`).
+ */
+const playgroundUrl =
+  process.env.CONVUI_PLAYGROUND_URL ||
+  (process.env.CONVUI_DOCS_BASE === '/docs/' ? '/' : 'http://localhost:5173/')
 
 export default defineConfig({
   title: 'Convui',
@@ -42,7 +54,8 @@ export default defineConfig({
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'Components', link: '/components/' },
       { text: 'Architecture', link: '/guide/architecture' },
-      { text: 'Playground', link: 'http://localhost:5173/' },
+      // Custom component avoids VitePress base-joining of `/` → `/docs/`.
+      { component: 'PlaygroundNavLink' },
       {
         text: 'GitHub',
         link: 'https://github.com/convui/convui',
@@ -82,7 +95,7 @@ export default defineConfig({
     },
     socialLinks: [{ icon: 'github', link: 'https://github.com/convui/convui' }],
     footer: {
-      message: 'Released under the MIT License. Local playground: http://localhost:5173/',
+      message: `Released under the MIT License. Playground: ${playgroundUrl}`,
       copyright: 'Convui',
     },
     search: {
@@ -90,6 +103,10 @@ export default defineConfig({
     },
   },
   vite: {
+    define: {
+      // Consumed by PlaygroundNavLink (client). Prefer explicit env; fallback above.
+      'import.meta.env.VITE_CONVUI_PLAYGROUND_URL': JSON.stringify(playgroundUrl),
+    },
     server: {
       port: 5174,
       strictPort: true,
