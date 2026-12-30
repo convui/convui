@@ -1,0 +1,43 @@
+/**
+ * @convui/ui — optional styled Vue components and semantic themes for convui
+ *
+ * Themes are opt-in via `.convui-theme` (see Conversation `theme` prop).
+ * Import styles:
+ *   import '@convui/ui/style.css'           // base + bundled theme tokens
+ *   import '@convui/ui/themes/default.css'  // light tokens only
+ *   import '@convui/ui/themes/dark.css'     // dark tokens only
+ */
+
+import './themes/default.css'
+import './themes/dark.css'
+import './styles/base.css'
+
+export const UI_PACKAGE = '@convui/ui' as const
+
+export { THEME_CLASS, THEME_VARIANTS, themeClassNames } from './theme'
+export type { ThemeName } from './theme'
+
+export { installDefaultBlockComponents } from './installDefaultBlockComponents'
+
+export { default as Conversation } from './components/Conversation.vue'
+export { default as MessageList } from './components/MessageList.vue'
+export { default as Message } from './components/Message.vue'
+export { default as Composer } from './components/Composer.vue'
+export { default as StreamingIndicator } from './components/StreamingIndicator.vue'
+export { default as ErrorState } from './components/ErrorState.vue'
+export { default as EmptyState } from './components/EmptyState.vue'
+
+export { default as TextBlock } from './blocks/TextBlock.vue'
+export { default as MarkdownBlock } from './blocks/MarkdownBlock.vue'
+export { default as StatsBlock } from './blocks/StatsBlock.vue'
+export { default as ListBlock } from './blocks/ListBlock.vue'
+export { default as TableBlock } from './blocks/TableBlock.vue'
+export { default as ProgressBlock } from './blocks/ProgressBlock.vue'
+export { default as ChecklistBlock } from './blocks/ChecklistBlock.vue'
+export { default as ActionsBlock } from './blocks/ActionsBlock.vue'
+export { default as ConfirmationBlock } from './blocks/ConfirmationBlock.vue'
+export { default as FallbackBlock } from './blocks/FallbackBlock.vue'
+export { default as CustomBlock } from './blocks/CustomBlock.vue'
+
+export { parseSafeMarkdown } from './utils/safeMarkdown'
+export type { MdBlock, MdInline } from './utils/safeMarkdown'

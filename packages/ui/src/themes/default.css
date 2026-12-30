@@ -1,0 +1,72 @@
+/**
+ * Default (light) semantic theme for @convui/ui.
+ * Opt-in: apply class `convui-theme` (and optionally `convui-theme--default`) on a root element.
+ * Brand Ardósia colors inspire defaults but are not the public theme API —
+ * consumers override these semantic tokens.
+ */
+.convui-theme,
+.convui-theme--default {
+  /* Color */
+  --convui-primary: #3c526d;
+  --convui-primary-foreground: #f2f1eb;
+  --convui-background: #f2f1eb;
+  --convui-surface: #ffffff;
+  --convui-foreground: #202a36;
+  --convui-muted: #52606d;
+  --convui-border: #c8ced6;
+  --convui-accent: #e6d699;
+  --convui-accent-foreground: #202a36;
+  --convui-success: #2f6f4e;
+  --convui-warning: #9a6b1f;
+  --convui-danger: #9b2c2c;
+  --convui-focus: #3c526d;
+
+  /* Typography */
+  --convui-font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --convui-font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, monospace;
+  --convui-font-size-sm: 0.875rem;
+  --convui-font-size-md: 1rem;
+  --convui-font-size-lg: 1.125rem;
+  --convui-line-height: 1.5;
+
+  /* Spacing */
+  --convui-space-1: 0.25rem;
+  --convui-space-2: 0.5rem;
+  --convui-space-3: 0.75rem;
+  --convui-space-4: 1rem;
+  --convui-space-5: 1.5rem;
+  --convui-space-6: 2rem;
+
+  /* Borders & radius */
+  --convui-radius-sm: 0.25rem;
+  --convui-radius-md: 0.5rem;
+  --convui-radius-lg: 0.75rem;
+  --convui-border-width: 1px;
+
+  /* Shadows */
+  --convui-shadow-sm: 0 1px 2px rgb(32 42 54 / 0.06);
+  --convui-shadow-md: 0 4px 12px rgb(32 42 54 / 0.08);
+
+  /* Motion */
+  --convui-duration-fast: 120ms;
+  --convui-duration-normal: 200ms;
+  --convui-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Sizing */
+  --convui-composer-min-height: 2.75rem;
+  --convui-message-max-width: 48rem;
+
+  color: var(--convui-foreground);
+  background: var(--convui-background);
+  font-family: var(--convui-font-sans);
+  font-size: var(--convui-font-size-md);
+  line-height: var(--convui-line-height);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .convui-theme,
+  .convui-theme--default {
+    --convui-duration-fast: 0ms;
+    --convui-duration-normal: 0ms;
+  }
+}

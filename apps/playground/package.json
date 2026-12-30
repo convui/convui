@@ -1,0 +1,26 @@
+{
+  "name": "@convui/playground",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Interactive playground for convui packages",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@convui/core": "workspace:*",
+    "@convui/protocol": "workspace:*",
+    "@convui/ui": "workspace:*",
+    "@convui/vue": "workspace:*",
+    "vue": "^3.5.17"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vue-tsc": "^2.2.10"
+  }
+}
