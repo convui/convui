@@ -116,6 +116,91 @@ describe('previewMessage helpers', () => {
     ).toBe('failed')
   })
 
+  it('does not blame the previous, completed reply when a second turn fails early', () => {
+    const turn1 = [
+      message({
+        id: 'u1',
+        role: 'user',
+        blocks: [{ id: 'b0', type: 'text', data: { content: 'Hi' } }],
+      }),
+      message({
+        id: 'a1',
+        role: 'assistant',
+        blocks: [{ id: 'b1', type: 'markdown', data: { content: 'Done' } }],
+      }),
+    ]
+    const completed = new Set(['a1'])
+    // Second send fails before message.start: [u1, a1(completed), u2].
+    const failedBeforeStart = [
+      ...turn1,
+      message({
+        id: 'u2',
+        role: 'user',
+        blocks: [{ id: 'b2', type: 'text', data: { content: 'More' } }],
+      }),
+    ]
+    expect(
+      failedAssistantMessageId(failedBeforeStart, new Error('HTTP 500'), false, {
+        completedMessageIds: completed,
+      }),
+    ).toBeNull()
+    expect(
+      resolveAssistantResponsePhase(turn1[1]!, {
+        isStreaming: false,
+        error: new Error('HTTP 500'),
+        completedMessageIds: completed,
+        failedMessageId: failedAssistantMessageId(failedBeforeStart, new Error('HTTP 500'), false, {
+          completedMessageIds: completed,
+        }),
+      }),
+    ).toBe('completed')
+
+    // Input validation fails without a new turn: the transcript ends with a1.
+    expect(
+      failedAssistantMessageId(turn1, new Error('Invalid message'), false, {
+        completedMessageIds: completed,
+      }),
+    ).toBeNull()
+    // Without completion data an earlier turn is still never blamed.
+    expect(failedAssistantMessageId(failedBeforeStart, new Error('HTTP 500'), false)).toBeNull()
+  })
+
+  it('attributes a mid-stream failure of the second turn to its own reply', () => {
+    const messages = [
+      message({
+        id: 'u1',
+        role: 'user',
+        blocks: [{ id: 'b0', type: 'text', data: { content: 'Hi' } }],
+      }),
+      message({
+        id: 'a1',
+        role: 'assistant',
+        blocks: [{ id: 'b1', type: 'markdown', data: { content: 'Done' } }],
+      }),
+      message({
+        id: 'u2',
+        role: 'user',
+        blocks: [{ id: 'b2', type: 'text', data: { content: 'More' } }],
+      }),
+      message({
+        id: 'a2',
+        role: 'assistant',
+        blocks: [{ id: 'b3', type: 'markdown', data: { content: 'Partial' } }],
+      }),
+    ]
+    expect(
+      failedAssistantMessageId(messages, new Error('boom'), false, {
+        completedMessageIds: new Set(['a1']),
+      }),
+    ).toBe('a2')
+    expect(
+      failedAssistantMessageId(messages, new Error('boom'), false, {
+        completedMessageIds: new Set(['a1']),
+        cancelledMessageIds: new Set(['a2']),
+      }),
+    ).toBeNull()
+  })
+
   it('treats errors without an assistant turn as conversation-level', () => {
     const messages = [
       message({

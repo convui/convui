@@ -164,6 +164,10 @@ const responseErrorMessageId = computed(() =>
     props.conversation.messages.value,
     props.conversation.error.value,
     props.conversation.isStreaming.value,
+    {
+      completedMessageIds: props.completedMessageIds,
+      cancelledMessageIds: props.cancelledMessageIds,
+    },
   ),
 )
 
