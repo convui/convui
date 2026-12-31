@@ -1,5 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useId, watch, type VNodeChild } from 'vue'
+import {
+  computed,
+  getCurrentInstance,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useId,
+  useSlots,
+  watch,
+  type VNodeChild,
+} from 'vue'
 
 import Icon from './Icon.vue'
 import IconButton from './IconButton.vue'
@@ -26,11 +37,15 @@ const props = withDefaults(
     compact?: boolean
     /** Validation or transport error; string is announced via `aria-describedby`. */
     error?: string | boolean
-    /** Show the Attach control in the toolbar (V2 default). */
+    /**
+     * Show the Attach control when the host provides real integration
+     * (`@attach` listener or `#attach` slot). Without a host hook the control
+     * is omitted so it is not presented as functional.
+     */
     showAttach?: boolean
     /**
      * Auto-grow ceiling in CSS rows (approx. line-height multiples).
-     * After the limit, the textarea scrolls internally.
+     * After the limit, the textarea scrolls internally. Values below 1 clamp to 1.
      */
     maxRows?: number
   }>(),
@@ -69,10 +84,30 @@ defineSlots<{
   'toolbar-extra'?: (props: Record<string, never>) => VNodeChild
 }>()
 
+const slots = useSlots()
 const draft = ref(props.modelValue)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const formRef = ref<HTMLElement | null>(null)
 const composing = ref(false)
 const focused = ref(false)
+let formResizeObserver: ResizeObserver | null = null
+
+const safeMaxRows = computed(() => {
+  const raw = props.maxRows
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 1) return 1
+  return Math.floor(raw)
+})
+
+/** Host wired `@attach` or provided an `#attach` slot. */
+const hasAttachIntegration = computed(() => {
+  if (slots.attach) return true
+  const raw = getCurrentInstance()?.vnode.props
+  return Boolean(raw && Object.prototype.hasOwnProperty.call(raw, 'onAttach'))
+})
+
+const showDefaultAttach = computed(
+  () => props.showAttach && hasAttachIntegration.value && !slots.attach,
+)
 
 watch(
   () => props.modelValue,
@@ -111,10 +146,10 @@ function resize() {
   el.style.height = 'auto'
   const styles = typeof window !== 'undefined' ? window.getComputedStyle(el) : null
   const lineHeight = styles ? Number.parseFloat(styles.lineHeight) || 26 : 26
-  const maxHeight = Math.max(lineHeight, props.maxRows * lineHeight)
+  const maxHeight = Math.max(lineHeight, safeMaxRows.value * lineHeight)
   const next = Math.min(el.scrollHeight, maxHeight)
   el.style.height = `${next}px`
-  el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden'
+  el.style.overflowY = el.scrollHeight > maxHeight + 0.5 ? 'auto' : 'hidden'
 }
 
 function onInput(event: Event) {
@@ -159,13 +194,40 @@ function onCompositionEnd() {
   composing.value = false
 }
 
+function onWindowResize() {
+  resize()
+}
+
 onMounted(() => {
   resize()
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', onWindowResize, { passive: true })
+  }
+  const form = formRef.value
+  if (form && typeof ResizeObserver !== 'undefined') {
+    formResizeObserver = new ResizeObserver(() => {
+      resize()
+    })
+    formResizeObserver.observe(form)
+  }
+})
+
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('resize', onWindowResize)
+  }
+  formResizeObserver?.disconnect()
+  formResizeObserver = null
+})
+
+watch(safeMaxRows, () => {
+  void nextTick(resize)
 })
 </script>
 
 <template>
   <form
+    ref="formRef"
     :class="rootClass"
     data-convui-composer
     :data-streaming="streaming ? 'true' : undefined"
@@ -187,6 +249,7 @@ onMounted(() => {
       :placeholder="placeholder"
       rows="1"
       aria-label="Message input"
+      :aria-invalid="hasError ? 'true' : undefined"
       :aria-describedby="errorText ? errorId : undefined"
       @input="onInput"
       @keydown="onKeydown"
@@ -204,13 +267,14 @@ onMounted(() => {
       <div class="convui-composer__toolbar-start">
         <slot name="attach">
           <button
-            v-if="showAttach"
+            v-if="showDefaultAttach"
             type="button"
             class="convui-composer__attach"
             :disabled="disabled || streaming"
             :aria-label="attachLabel"
             @click="onAttach"
           >
+            <!-- Figma Composer V2: Icons / System (15:445) -->
             <Icon name="system" size="sm" />
             <span class="convui-composer__attach-label">{{ attachLabel }}</span>
           </button>

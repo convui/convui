@@ -1088,10 +1088,82 @@ describe('AttachmentComposer', () => {
     expect(chips[0]!.attributes('data-status')).toBe('uploading')
     expect(chips[0]!.text()).toContain('Uploading · 45%')
     expect(chips[0]!.find('[role="progressbar"]').attributes('aria-valuenow')).toBe('45')
+    expect(
+      chips[0]!.find('.convui-attachment-composer__progress-bar').attributes('style'),
+    ).toContain('width: 45%')
     expect(chips[1]!.text()).toContain('Uploading…')
     expect(
       chips[1]!.find('.convui-attachment-composer__progress-bar--indeterminate').exists(),
     ).toBe(true)
+    expect(chips[1]!.find('[role="progressbar"]').attributes('aria-valuenow')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  test.each([
+    { progress: -10, label: 'Uploading · 0%', aria: '0', width: 'width: 0%' },
+    { progress: 150, label: 'Uploading · 100%', aria: '100', width: 'width: 100%' },
+    { progress: 0, label: 'Uploading · 0%', aria: '0', width: 'width: 0%' },
+    { progress: 100, label: 'Uploading · 100%', aria: '100', width: 'width: 100%' },
+  ])('clamps finite progress $progress to 0–100', ({ progress, label, aria, width }) => {
+    const wrapper = mount(AttachmentComposer, {
+      props: {
+        modelValue: [
+          {
+            id: 'clamp',
+            name: 'file.bin',
+            size: 1,
+            type: 'application/octet-stream',
+            status: 'uploading',
+            progress,
+          },
+        ],
+      },
+    })
+    const bar = wrapper.find('[role="progressbar"]')
+    expect(wrapper.text()).toContain(label)
+    expect(bar.attributes('aria-valuenow')).toBe(aria)
+    expect(wrapper.find('.convui-attachment-composer__progress-bar').attributes('style')).toContain(
+      width,
+    )
+    expect(wrapper.find('.convui-attachment-composer__progress-bar--indeterminate').exists()).toBe(
+      false,
+    )
+    wrapper.unmount()
+  })
+
+  test.each([undefined, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'treats non-finite progress %s as indeterminate',
+    (progress) => {
+      const wrapper = mount(AttachmentComposer, {
+        props: {
+          modelValue: [
+            {
+              id: 'indeterminate',
+              name: 'file.bin',
+              size: 1,
+              type: 'application/octet-stream',
+              status: 'uploading',
+              progress,
+            },
+          ],
+        },
+      })
+      const bar = wrapper.find('[role="progressbar"]')
+      expect(wrapper.text()).toContain('Uploading…')
+      expect(bar.attributes('aria-valuenow')).toBeUndefined()
+      expect(
+        wrapper.find('.convui-attachment-composer__progress-bar--indeterminate').exists(),
+      ).toBe(true)
+      const style = wrapper.find('.convui-attachment-composer__progress-bar').attributes('style')
+      expect(style ?? '').not.toMatch(/NaN|Infinity/i)
+      wrapper.unmount()
+    },
+  )
+
+  test('exposes openPicker without casting', () => {
+    const wrapper = mount(AttachmentComposer)
+    expect(typeof wrapper.vm.openPicker).toBe('function')
+    wrapper.vm.openPicker()
     wrapper.unmount()
   })
 

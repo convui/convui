@@ -17,7 +17,7 @@ import {
   type SuggestionItem,
   type ThemeName,
 } from '@convui/ui'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import ControlPanel from './components/ControlPanel.vue'
 import JsonInspector from './components/JsonInspector.vue'
@@ -56,7 +56,10 @@ const actionBusy = ref(false)
 const attachments = ref<AttachmentItem[]>([])
 const attachmentComposerRef = ref<{ openPicker: () => void } | null>(null)
 const floatingOpen = ref(false)
+const floatingUnread = ref(0)
 const composition = ref<'embedded' | 'floating' | 'fullscreen' | 'split' | 'inline'>('embedded')
+/** Host-side upload progress simulation (not a real backend). */
+const simulateUploadProgress = ref(true)
 
 const playgroundSuggestions: SuggestionItem[] = [
   { id: 's1', label: 'Show every block type' },
@@ -65,6 +68,81 @@ const playgroundSuggestions: SuggestionItem[] = [
 ]
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+const uploadTimers = new Map<string, ReturnType<typeof setInterval>>()
+
+function clearUploadTimer(id: string) {
+  const timer = uploadTimers.get(id)
+  if (timer !== undefined) {
+    clearInterval(timer)
+    uploadTimers.delete(id)
+  }
+}
+
+function clearAllUploadTimers() {
+  for (const id of [...uploadTimers.keys()]) clearUploadTimer(id)
+}
+
+function stopUploadSimulation() {
+  clearAllUploadTimers()
+}
+
+function simulateHostUpload(items: AttachmentItem[]) {
+  if (!simulateUploadProgress.value) return
+  for (const item of items) {
+    if (uploadTimers.has(item.id)) continue
+    const index = attachments.value.findIndex((entry) => entry.id === item.id)
+    if (index < 0) continue
+    // Explicit simulation: host invents progress for Playground UX only.
+    attachments.value[index] = {
+      ...attachments.value[index]!,
+      status: 'uploading',
+      progress: undefined,
+    }
+    let tick = 0
+    const timer = setInterval(() => {
+      tick += 1
+      const currentIndex = attachments.value.findIndex((entry) => entry.id === item.id)
+      if (currentIndex < 0) {
+        clearUploadTimer(item.id)
+        return
+      }
+      if (tick === 1) {
+        attachments.value[currentIndex] = {
+          ...attachments.value[currentIndex]!,
+          status: 'uploading',
+          progress: 12,
+        }
+        return
+      }
+      const prev = attachments.value[currentIndex]!
+      const nextProgress = Math.min(
+        100,
+        (typeof prev.progress === 'number' ? prev.progress : 0) + 22,
+      )
+      if (nextProgress >= 100) {
+        attachments.value[currentIndex] = {
+          ...prev,
+          status: 'ready',
+          progress: undefined,
+        }
+        clearUploadTimer(item.id)
+        pushLog(`upload simulation ready: ${prev.name}`)
+        return
+      }
+      attachments.value[currentIndex] = {
+        ...prev,
+        status: 'uploading',
+        progress: nextProgress,
+      }
+    }, 350)
+    uploadTimers.set(item.id, timer)
+  }
+}
+
+onBeforeUnmount(() => {
+  stopUploadSimulation()
+  if (toastTimer) clearTimeout(toastTimer)
+})
 
 function pushLog(entry: string) {
   const stamp = new Date().toLocaleTimeString()
@@ -155,6 +233,28 @@ watch([conversationHost, theme], () => {
   void syncThemeTarget()
 })
 
+watch(floatingOpen, (open) => {
+  if (open) floatingUnread.value = 0
+})
+
+/** Driven from the ConversationProvider slot; empty conversations stay at 0 unread. */
+const trackedMessageCount = ref(0)
+
+function syncTrackedMessageCount(length: number): string {
+  if (trackedMessageCount.value !== length) trackedMessageCount.value = length
+  return ''
+}
+
+watch(trackedMessageCount, (length, previous) => {
+  const prev = previous ?? 0
+  if (length === 0) {
+    floatingUnread.value = 0
+    return
+  }
+  if (composition.value !== 'floating' || floatingOpen.value) return
+  if (length > prev) floatingUnread.value += length - prev
+})
+
 type ConversationApi = {
   clear: () => void
   reset: () => void
@@ -184,6 +284,8 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
   conversation.clear()
   selectedMessageId.value = null
   pendingDelete.value = null
+  stopUploadSimulation()
+  attachments.value = []
   const prompts: Record<PlaygroundScenario, string> = {
     demo: 'Show me every block type.',
     error: 'Trigger the error scenario.',
@@ -198,6 +300,7 @@ async function onComposerSubmit(value: string, conversation: ConversationApi) {
   if (!value.trim() || conversation.isStreaming.value) return
   if (attachments.value.length) {
     pushLog(`attachments with send: ${attachments.value.map((a) => a.name).join(', ')}`)
+    stopUploadSimulation()
     attachments.value = []
   }
   await conversation.send(value)
@@ -210,6 +313,26 @@ function onComposerStop(conversation: ConversationApi) {
 
 function onComposerAttach() {
   attachmentComposerRef.value?.openPicker()
+}
+
+function onAttachmentsUpdate(items: AttachmentItem[]) {
+  const previousIds = new Set(attachments.value.map((item) => item.id))
+  attachments.value = items
+  for (const id of [...uploadTimers.keys()]) {
+    if (!items.some((item) => item.id === id)) clearUploadTimer(id)
+  }
+  const added = items.filter((item) => !previousIds.has(item.id))
+  if (added.length) simulateHostUpload(added)
+}
+
+function clearConversationSession(conversation: ConversationApi) {
+  conversation.clear()
+  selectedMessageId.value = null
+  pendingDelete.value = null
+  stopUploadSimulation()
+  attachments.value = []
+  floatingUnread.value = 0
+  pushLog('session cleared')
 }
 
 function onSuggestionSelect(item: SuggestionItem, conversation: ConversationApi) {
@@ -368,6 +491,10 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
       validation-mode="lenient"
     >
       <template #default="{ conversation }">
+        <!-- Keep floating unread in sync; empty conversations report 0. -->
+        <span class="visually-hidden" aria-hidden="true">{{
+          syncTrackedMessageCount(conversation.messages.value.length)
+        }}</span>
         <header class="playground__header">
           <div class="playground__brand">
             <img
@@ -453,6 +580,10 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
                     <option value="split">split</option>
                     <option value="inline">inline</option>
                   </select>
+                </label>
+                <label class="playground__composition-bar-check">
+                  <input v-model="simulateUploadProgress" type="checkbox" />
+                  simulate upload progress (host demo)
                 </label>
               </div>
 
@@ -552,10 +683,11 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
                       <template #attachments>
                         <AttachmentComposer
                           ref="attachmentComposerRef"
-                          v-model="attachments"
+                          :model-value="attachments"
                           embedded
                           hide-trigger
                           :disabled="conversation.isStreaming.value"
+                          @update:model-value="onAttachmentsUpdate"
                           @reject="onAttachmentReject"
                         />
                       </template>
@@ -568,7 +700,7 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
                   v-model:open="floatingOpen"
                   shape="icon"
                   placement="fixed-end"
-                  :unread-count="floatingOpen ? 0 : conversation.messages.value.length ? 0 : 1"
+                  :unread-count="floatingUnread"
                 />
               </div>
             </div>
@@ -583,14 +715,7 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
                 :action-log="actionLog"
                 @run-scenario="(s) => runScenario(s, conversation)"
                 @cancel="conversation.stop()"
-                @clear="
-                  () => {
-                    conversation.clear()
-                    selectedMessageId = null
-                    pendingDelete = null
-                    pushLog('session cleared')
-                  }
-                "
+                @clear="() => clearConversationSession(conversation)"
                 @clear-log="actionLog = []"
               />
             </section>
@@ -636,29 +761,50 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
   padding: 0.25rem 0.5rem;
 }
 
+.playground__composition-bar-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .playground__conversation-stage {
   position: relative;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
   min-height: 0;
+  width: 100%;
+  max-width: 100%;
   height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .playground__conversation-stage[data-composition='floating'] {
   min-height: 28rem;
+  align-items: stretch;
 }
 
 .playground__conversation-stage[data-composition='floating'] :deep(.convui-conversation) {
-  max-width: 32rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: min(32rem, 100%);
   margin-inline-start: auto;
+  margin-inline-end: 0;
   height: min(36rem, 70vh);
+  max-height: 100%;
+  overflow: hidden;
   box-shadow: var(--convui-shadow-floating);
 }
 
 .playground__conversation-stage[data-composition='fullscreen'] :deep(.convui-conversation) {
-  max-width: 40rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: min(40rem, 100%);
   margin-inline: auto;
   height: min(42rem, 78vh);
+  overflow: hidden;
 }
 
 .playground__conversation-stage[data-composition='split'] {
@@ -668,17 +814,56 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
   align-items: stretch;
 }
 
+.playground__conversation-stage[data-composition='split'] :deep(.convui-conversation) {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
 .playground__conversation-stage[data-composition='split']::after {
   content: 'Contextual preview';
   display: flex;
   align-items: flex-start;
   justify-content: center;
+  min-width: 0;
   padding: 1rem;
   border: 1px solid var(--convui-border);
   border-radius: var(--convui-radius-lg);
   background: var(--convui-surface);
   color: var(--convui-muted);
   font-size: 0.875rem;
+}
+
+@media (max-width: 767px) {
+  .playground__conversation-stage[data-composition='floating'] {
+    min-height: 22rem;
+  }
+
+  .playground__conversation-stage[data-composition='floating'] :deep(.convui-conversation) {
+    max-width: 100%;
+    margin-inline: 0;
+    height: min(28rem, 65vh);
+  }
+
+  .playground__conversation-stage[data-composition='split'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .playground__conversation-stage[data-composition='split']::after {
+    min-height: 6rem;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .playground-conv-header {

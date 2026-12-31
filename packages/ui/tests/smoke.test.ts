@@ -2,6 +2,7 @@ import { PROTOCOL_VERSION, type ActionItem, type Block, type Message } from '@co
 import { BlockComponentRegistry } from '@convui/vue'
 import { mount } from '@vue/test-utils'
 import { describe, expect, test } from 'vitest'
+import { nextTick, reactive, ref } from 'vue'
 
 import {
   ActionsBlock,
@@ -219,6 +220,48 @@ describe('Composer', () => {
     expect(wrapper.emitted('submit')?.[0]).toEqual(['composed'])
     wrapper.unmount()
   })
+
+  test('error sets aria-invalid on the textarea and links the description', () => {
+    const wrapper = mount(Composer, {
+      props: {
+        modelValue: 'draft',
+        error: 'Message could not be sent',
+        showAttach: false,
+      },
+    })
+    const input = wrapper.find('textarea')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    const describedBy = input.attributes('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    expect(wrapper.find(`#${describedBy}`).text()).toBe('Message could not be sent')
+    wrapper.unmount()
+  })
+
+  test('default Attach is omitted without host @attach integration', () => {
+    const without = mount(Composer, { props: { showAttach: true } })
+    expect(without.find('.convui-composer__attach').exists()).toBe(false)
+    without.unmount()
+
+    const withListener = mount(Composer, {
+      props: { showAttach: true },
+      attrs: { onAttach: () => undefined },
+    })
+    expect(withListener.find('.convui-composer__attach').exists()).toBe(true)
+    expect(withListener.find('.convui-composer__attach .convui-icon').exists()).toBe(true)
+    withListener.unmount()
+  })
+
+  test('maxRows below 1 clamps without throwing', async () => {
+    const wrapper = mount(Composer, {
+      props: { modelValue: 'a\nb\nc', maxRows: 0, showAttach: false },
+    })
+    await nextTick()
+    expect(wrapper.find('textarea').exists()).toBe(true)
+    await wrapper.setProps({ maxRows: Number.NaN })
+    await nextTick()
+    expect(wrapper.find('textarea').exists()).toBe(true)
+    wrapper.unmount()
+  })
 })
 
 describe('MessageList a11y', () => {
@@ -274,6 +317,189 @@ describe('MessageList a11y', () => {
     expect(items[0]!.classes()).not.toContain('convui-message-list__item--grouped')
     expect(items[1]!.classes()).toContain('convui-message-list__item--grouped')
     expect(items[2]!.classes()).not.toContain('convui-message-list__item--grouped')
+    wrapper.unmount()
+  })
+
+  function stubScrollMetrics(
+    el: HTMLElement,
+    metrics: {
+      scrollHeight: number
+      clientHeight: number
+      scrollTop: number
+    },
+  ) {
+    Object.defineProperty(el, 'scrollHeight', {
+      configurable: true,
+      get: () => metrics.scrollHeight,
+    })
+    Object.defineProperty(el, 'clientHeight', {
+      configurable: true,
+      get: () => metrics.clientHeight,
+    })
+    Object.defineProperty(el, 'scrollTop', {
+      configurable: true,
+      get: () => metrics.scrollTop,
+      set: (value: number) => {
+        metrics.scrollTop = value
+      },
+    })
+  }
+
+  test('in-place last-message growth scrolls while following', async () => {
+    const messages = reactive<Message[]>([
+      {
+        id: createId('msg'),
+        role: 'assistant',
+        protocolVersion: PROTOCOL_VERSION,
+        blocks: [{ id: createId('blk'), type: 'text', data: { content: 'Hi' } }],
+      },
+    ])
+    const metrics = { scrollHeight: 400, clientHeight: 200, scrollTop: 200 }
+    const wrapper = mount(MessageList, {
+      props: { messages, stickThreshold: 96 },
+      slots: {
+        message: `<template #message="{ message }"><div>{{ message.blocks[0].data.content }}</div></template>`,
+      },
+      attachTo: document.body,
+    })
+    const el = wrapper.find('[data-convui-message-list]').element as HTMLElement
+    stubScrollMetrics(el, metrics)
+    await nextTick()
+    await wrapper.vm.scrollToBottom()
+    expect(wrapper.vm.isFollowing()).toBe(true)
+    expect(metrics.scrollTop).toBe(400)
+
+    metrics.scrollHeight = 520
+    // Mutate through the reactive proxy (same block object identity).
+    const streamingBlock = messages[0]!.blocks[0]!
+    expect(streamingBlock.type).toBe('text')
+    if (streamingBlock.type === 'text') {
+      streamingBlock.data.content = 'Hi there, streaming more tokens into the same message object'
+    }
+    await nextTick()
+    await nextTick()
+    expect(metrics.scrollTop).toBe(520)
+    wrapper.unmount()
+  })
+
+  test('preserves position while reading history; resumes when near bottom', async () => {
+    const messages = reactive<Message[]>([
+      {
+        id: createId('msg'),
+        role: 'user',
+        protocolVersion: PROTOCOL_VERSION,
+        blocks: [{ id: createId('blk'), type: 'text', data: { content: 'one' } }],
+      },
+    ])
+    const metrics = { scrollHeight: 800, clientHeight: 200, scrollTop: 600 }
+    const wrapper = mount(MessageList, {
+      props: { messages, stickThreshold: 96 },
+      slots: {
+        message: `<template #message="{ message }"><div>{{ message.id }}</div></template>`,
+      },
+      attachTo: document.body,
+    })
+    const el = wrapper.find('[data-convui-message-list]').element as HTMLElement
+    stubScrollMetrics(el, metrics)
+    await nextTick()
+    await wrapper.vm.scrollToBottom()
+    expect(wrapper.vm.isFollowing()).toBe(true)
+
+    metrics.scrollTop = 0
+    await wrapper.trigger('scroll')
+    expect(wrapper.vm.isFollowing()).toBe(false)
+
+    const before = metrics.scrollTop
+    messages.push({
+      id: createId('msg'),
+      role: 'assistant',
+      protocolVersion: PROTOCOL_VERSION,
+      blocks: [{ id: createId('blk'), type: 'text', data: { content: 'two' } }],
+    })
+    metrics.scrollHeight = 1000
+    await nextTick()
+    await nextTick()
+    expect(metrics.scrollTop).toBe(before)
+
+    metrics.scrollTop = 900
+    await wrapper.trigger('scroll')
+    expect(wrapper.vm.isFollowing()).toBe(true)
+    messages[1]!.blocks[0]!.data = { content: 'two updated in place' }
+    metrics.scrollHeight = 1100
+    await nextTick()
+    await nextTick()
+    expect(metrics.scrollTop).toBe(1100)
+    wrapper.unmount()
+  })
+
+  test('autoScroll false does not follow growth', async () => {
+    const messages = reactive<Message[]>([
+      {
+        id: createId('msg'),
+        role: 'assistant',
+        protocolVersion: PROTOCOL_VERSION,
+        blocks: [{ id: createId('blk'), type: 'text', data: { content: 'a' } }],
+      },
+    ])
+    const metrics = { scrollHeight: 300, clientHeight: 200, scrollTop: 100 }
+    const wrapper = mount(MessageList, {
+      props: { messages, autoScroll: false },
+      slots: {
+        message: `<template #message="{ message }"><div>{{ message.id }}</div></template>`,
+      },
+      attachTo: document.body,
+    })
+    const el = wrapper.find('[data-convui-message-list]').element as HTMLElement
+    stubScrollMetrics(el, metrics)
+    await nextTick()
+    messages.push({
+      id: createId('msg'),
+      role: 'user',
+      protocolVersion: PROTOCOL_VERSION,
+      blocks: [{ id: createId('blk'), type: 'text', data: { content: 'b' } }],
+    })
+    metrics.scrollHeight = 500
+    await nextTick()
+    await nextTick()
+    expect(metrics.scrollTop).toBe(100)
+    await wrapper.vm.scrollToBottom()
+    expect(metrics.scrollTop).toBe(500)
+    wrapper.unmount()
+  })
+
+  test('immutable message replacement scrolls while following', async () => {
+    const first: Message = {
+      id: createId('msg'),
+      role: 'assistant',
+      protocolVersion: PROTOCOL_VERSION,
+      blocks: [{ id: createId('blk'), type: 'text', data: { content: 'a' } }],
+    }
+    const messages = ref<Message[]>([first])
+    const metrics = { scrollHeight: 300, clientHeight: 200, scrollTop: 100 }
+    const wrapper = mount(MessageList, {
+      props: { messages: messages.value, stickThreshold: 96 },
+      slots: {
+        message: `<template #message="{ message }"><div>{{ message.blocks[0].data.content }}</div></template>`,
+      },
+      attachTo: document.body,
+    })
+    const el = wrapper.find('[data-convui-message-list]').element as HTMLElement
+    stubScrollMetrics(el, metrics)
+    await nextTick()
+    await wrapper.vm.scrollToBottom()
+    expect(wrapper.vm.isFollowing()).toBe(true)
+
+    metrics.scrollHeight = 420
+    messages.value = [
+      {
+        ...first,
+        blocks: [{ id: first.blocks[0]!.id, type: 'text', data: { content: 'a then more' } }],
+      },
+    ]
+    await wrapper.setProps({ messages: messages.value })
+    await nextTick()
+    await nextTick()
+    expect(metrics.scrollTop).toBe(420)
     wrapper.unmount()
   })
 })

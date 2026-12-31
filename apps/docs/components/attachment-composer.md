@@ -167,9 +167,9 @@ control).
 
 | Field | Default chip UI | Notes |
 | --- | --- | --- |
-| `status` | Only `error` changes presentation (with `error` text) | `pending`, `uploading`, `ready` are for the host / `item` slot. No default upload progress UI in this phase. |
+| `status` | Drives chip chrome (`pending`, `uploading`, `ready`, `error`) | Host-owned lifecycle; no network upload inside the component |
 | `error` | Shown under the name when `status === 'error'` | |
-| `progress` | Not rendered by the default chip | Host-controlled 0–100 for composition via the `item` slot. AttachmentItem V2 (Conversation V2) will add a visual treatment later. |
+| `progress` | Determinate bar + `%` when finite 0–100 (clamped); indeterminate otherwise | Shared normalization for label, bar width, and `aria-valuenow`. `undefined`, `NaN`, and `Infinity` never emit invalid ARIA or `width: NaN%`. |
 
 `AttachmentItem`: `id`, `name`, `size`, `type`, optional `file`, `previewUrl`,
 `status` (`pending` \| `uploading` \| `ready` \| `error`), `error`, optional `progress`.
@@ -182,6 +182,12 @@ control).
 | `add` | `AttachmentItem[]` |
 | `remove` | `id: string` |
 | `reject` | `{ code, message, files }` |
+
+### Exposed
+
+| Method | Returns | Description |
+| --- | --- | --- |
+| `openPicker()` | `void` | Opens the hidden file input (no-op when `disabled`) |
 
 ### Slots
 

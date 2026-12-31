@@ -24,6 +24,7 @@
 | F04 Conversation | Conversation presentation components (MessageBubble, MessageActions, AttachmentComposer, Suggestions, ExecutionState, ChatLauncher) & VitePress docs | Done (F04.1 on main) |
 | F04.1 | Stabilization: AttachmentComposer contracts/a11y, MessageActions menu, docs maturity, VitePress layout | Done |
 | F04.2 | Conversation V2 alignment: Composer V2, shell compositions, Message/MessageList, attachments, Playground, docs | Implemented (pending independent review) |
+| F04.2.1 | Targeted review fixes: MessageList scroll, attachment progress, Exposed APIs, Composer a11y, docs/playground | Implemented (pending independent review) |
 
 ### Generated UI declarations (evaluated in F04 Primitives)
 

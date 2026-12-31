@@ -111,7 +111,18 @@ export type MessageListSlots = {
    */
   default?: (props: { message?: Message }) => VNodeChild
 }
-export declare const MessageList: ConvuiComponent<MessageListProps, {}, MessageListSlots>
+export type MessageListExposed = {
+  /** Force scroll to the latest message (ignores stick-to-bottom pause). */
+  scrollToBottom: () => Promise<void>
+  /** Whether the list is currently pinned near the bottom. */
+  isFollowing: () => boolean
+}
+export declare const MessageList: ConvuiComponent<
+  MessageListProps,
+  {},
+  MessageListSlots,
+  MessageListExposed
+>
 
 export type MessageProps = {
   message: Message
@@ -141,7 +152,12 @@ export type ComposerProps = {
   streaming?: boolean
   compact?: boolean
   error?: string | boolean
+  /**
+   * When true, shows Attach only if the host provides `@attach` or `#attach`.
+   * Without host integration the control is omitted.
+   */
   showAttach?: boolean
+  /** Auto-grow ceiling in rows; values below 1 clamp to 1. */
   maxRows?: number
 }
 export type ComposerEmits = {
@@ -537,10 +553,15 @@ export type AttachmentComposerSlots = {
   default?: EmptySlot
   item?: (props: { item: AttachmentItem; remove: () => void }) => VNodeChild
 }
+export type AttachmentComposerExposed = {
+  /** Opens the hidden file input (no-op when disabled). */
+  openPicker: () => void
+}
 export declare const AttachmentComposer: ConvuiComponent<
   AttachmentComposerProps,
   AttachmentComposerEmits,
-  AttachmentComposerSlots
+  AttachmentComposerSlots,
+  AttachmentComposerExposed
 >
 
 export type SuggestionsProps = {

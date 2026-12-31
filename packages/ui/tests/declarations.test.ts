@@ -192,7 +192,26 @@ type ExposedMatch<Sfc, Decl, Keys extends PropertyKey> = {
 export type ExposedContract = Assert<
   | ExposedMatch<typeof MenuSfc, typeof D.Menu, keyof D.MenuExposed>
   | ExposedMatch<typeof TooltipSfc, typeof D.Tooltip, keyof D.TooltipExposed>
+  | ExposedMatch<
+      typeof AttachmentComposerSfc,
+      typeof D.AttachmentComposer,
+      keyof D.AttachmentComposerExposed
+    >
+  | ExposedMatch<typeof MessageListSfc, typeof D.MessageList, keyof D.MessageListExposed>
 >
+
+/**
+ * Template-ref usage must see the exposed methods on the declared components
+ * without casts. These assignments fail typecheck if Exposed drifts.
+ */
+declare const attachmentComposerRef: InstanceType<typeof D.AttachmentComposer>
+declare const messageListRef: InstanceType<typeof D.MessageList>
+const _exposedAttachmentOpenPicker: () => void = () => attachmentComposerRef.openPicker()
+const _exposedMessageListScroll: () => Promise<void> = () => messageListRef.scrollToBottom()
+const _exposedMessageListFollowing: () => boolean = () => messageListRef.isFollowing()
+void _exposedAttachmentOpenPicker
+void _exposedMessageListScroll
+void _exposedMessageListFollowing
 
 /** Declared value exports, one entry per `export declare` in public.d.ts. */
 const declaredValueExports: Record<keyof typeof D, true> = {

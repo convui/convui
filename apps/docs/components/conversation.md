@@ -148,6 +148,29 @@ None.
 | `--convui-shadow-floating` | Floating composition elevation |
 | `--convui-radius-lg` | Shell corner radius |
 
+## MessageList
+
+`MessageList` owns the internal scroll region. Auto-scroll follows the stream
+while the user is near the bottom, including **in-place** growth of the last
+message during streaming. Scrolling up pauses follow until the user returns
+near the bottom. Set `autoScroll={false}` to opt out.
+
+### MessageList props
+
+| Prop | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `messages` | `readonly Message[]` | `[]` | Protocol messages |
+| `labelledBy` | `string` | — | `aria-labelledby` |
+| `autoScroll` | `boolean` | `true` | Stick to bottom while following |
+| `stickThreshold` | `number` | `96` | Distance from bottom (px) that counts as following |
+
+### MessageList exposed
+
+| Method | Returns | Description |
+| --- | --- | --- |
+| `scrollToBottom()` | `Promise<void>` | Force scroll to the latest message |
+| `isFollowing()` | `boolean` | Whether the list is pinned near the bottom |
+
 ## Accessibility
 
 - Keep a single internal scroll region for the message list; avoid page scroll

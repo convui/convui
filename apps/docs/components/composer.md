@@ -12,9 +12,9 @@ import { initialValues } from '../.vitepress/theme/playground'
 const empty = ref('')
 const ready = ref('Summarize the latest sprint')
 const multiline = ref('Line one\nLine two\nLine three with more detail for the wrap.')
+const focusDraft = ref('')
 const last = ref('')
 const stopped = ref(0)
-const attachments = ref([])
 
 const controls = [
   { prop: 'modelValue', type: 'text', default: 'Summarize the latest sprint' },
@@ -28,6 +28,94 @@ const controls = [
   { prop: 'error', type: 'text', default: '' },
 ]
 const values = ref(initialValues(controls))
+
+/** Independent Light / Dark attachment drafts for the composition demos. */
+const composeAttachments = ref({ default: [], dark: [] })
+const composeAttachmentRef = ref({ default: null, dark: null })
+
+const progressDemo = ref({
+  default: [
+    {
+      id: 'prog-det',
+      name: 'report-q4.pdf',
+      size: 420_000,
+      type: 'application/pdf',
+      status: 'uploading',
+      progress: 45,
+    },
+  ],
+  dark: [
+    {
+      id: 'prog-indet',
+      name: 'notes.txt',
+      size: 12_288,
+      type: 'text/plain',
+      status: 'uploading',
+    },
+  ],
+})
+
+const multiDemo = ref({
+  default: [
+    {
+      id: 'm1',
+      name: 'report-q4.pdf',
+      size: 420_000,
+      type: 'application/pdf',
+      status: 'ready',
+    },
+    {
+      id: 'm2',
+      name: 'notes.txt',
+      size: 12_288,
+      type: 'text/plain',
+      status: 'ready',
+    },
+  ],
+  dark: [
+    {
+      id: 'm3',
+      name: 'report-q4.pdf',
+      size: 420_000,
+      type: 'application/pdf',
+      status: 'ready',
+    },
+    {
+      id: 'm4',
+      name: 'notes.txt',
+      size: 12_288,
+      type: 'text/plain',
+      status: 'ready',
+    },
+  ],
+})
+
+const errorAttach = ref({
+  default: [
+    {
+      id: 'err1',
+      name: 'report-q4.pdf',
+      size: 420_000,
+      type: 'application/pdf',
+      status: 'error',
+      error: 'Upload failed · Retry',
+    },
+  ],
+  dark: [
+    {
+      id: 'err2',
+      name: 'report-q4.pdf',
+      size: 420_000,
+      type: 'application/pdf',
+      status: 'error',
+      error: 'Upload failed · Retry',
+    },
+  ],
+})
+
+function openComposePicker(theme) {
+  composeAttachmentRef.value[theme]?.openPicker()
+}
 </script>
 
 **Figma:** [Composer V2](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=85-336)
@@ -40,11 +128,16 @@ const values = ref(initialValues(controls))
   </template>
 </PropsPlayground>
 
+The default Attach control appears only when the host provides `@attach` or an
+`#attach` slot (`showAttach` alone is not enough).
+
 ## States
 
 <ThemeCompare direction="column">
   <p class="convui-demo__meta">Empty</p>
   <Composer v-model="empty" @submit="(v) => { last = v }" />
+  <p class="convui-demo__meta">Focus</p>
+  <Composer v-model="focusDraft" placeholder="Ask anything…" @submit="(v) => { last = v }" />
   <p class="convui-demo__meta">Typing / ready</p>
   <Composer v-model="ready" @submit="(v) => { last = v }" />
   <p class="convui-demo__meta">Multiline</p>
@@ -64,15 +157,57 @@ const values = ref(initialValues(controls))
 ## Attachment composition
 
 Compose [AttachmentComposer](./attachment-composer) in the `attachments` slot.
-Use `embedded` + `hide-trigger` when Composer owns the Attach control.
+Use `embedded` + `hide-trigger` and wire `@attach` to `openPicker()` so the
+toolbar Attach control opens the real file picker.
 
-<ThemeCompare direction="column">
-  <Composer v-model="ready" @attach="() => {}">
+<ThemeCompare direction="column" v-slot="{ theme }">
+  <p class="convui-demo__meta">Interactive ({{ theme }})</p>
+  <Composer
+    v-model="ready"
+    @attach="() => openComposePicker(theme)"
+    @submit="(v) => { last = v }"
+  >
     <template v-slot:attachments>
-      <AttachmentComposer v-model="attachments" embedded hide-trigger />
+      <AttachmentComposer
+        :ref="(el) => { composeAttachmentRef[theme] = el }"
+        v-model="composeAttachments[theme]"
+        embedded
+        hide-trigger
+      />
+    </template>
+  </Composer>
+  <p class="convui-demo__meta" role="status">
+    Attached: {{ composeAttachments[theme].map((f) => f.name).join(', ') || '—' }}
+  </p>
+
+  <p class="convui-demo__meta">Multiple attachments</p>
+  <Composer model-value="Summarize these files" @attach="() => openComposePicker(theme)">
+    <template v-slot:attachments>
+      <AttachmentComposer v-model="multiDemo[theme]" embedded hide-trigger />
+    </template>
+  </Composer>
+
+  <p class="convui-demo__meta">Upload progress (host-controlled)</p>
+  <Composer model-value="" @attach="() => openComposePicker(theme)">
+    <template v-slot:attachments>
+      <AttachmentComposer v-model="progressDemo[theme]" embedded hide-trigger />
+    </template>
+  </Composer>
+
+  <p class="convui-demo__meta">Attachment error</p>
+  <Composer
+    model-value="Retry this draft"
+    error="This attachment could not be uploaded."
+    @attach="() => openComposePicker(theme)"
+  >
+    <template v-slot:attachments>
+      <AttachmentComposer v-model="errorAttach[theme]" embedded hide-trigger />
     </template>
   </Composer>
 </ThemeCompare>
+
+Light and Dark use independent `v-model` lists. Progress specimens show determinate
+(45%) in Light and indeterminate in Dark. Remove chips with the chip dismiss control.
 
 Send stays muted while the draft is empty or whitespace-only. After a valid
 submit the draft clears. While `streaming` is true, the primary control is Stop
@@ -84,11 +219,11 @@ and Enter does not submit.
 <script setup lang="ts">
 import { ref } from 'vue'
 import { AttachmentComposer, Composer } from '@convui/ui'
-import type { AttachmentItem } from '@convui/ui'
+import type { AttachmentComposerExposed, AttachmentItem } from '@convui/ui'
 
 const draft = ref('')
 const attachments = ref<AttachmentItem[]>([])
-const attachmentRef = ref<{ openPicker: () => void } | null>(null)
+const attachmentRef = ref<AttachmentComposerExposed | null>(null)
 const streaming = ref(false)
 
 function send(value: string) {
@@ -97,6 +232,10 @@ function send(value: string) {
 
 function stop() {
   streaming.value = false
+}
+
+function onAttach() {
+  attachmentRef.value?.openPicker()
 }
 </script>
 
@@ -107,7 +246,7 @@ function stop() {
     placeholder="Ask anything…"
     @submit="send"
     @stop="stop"
-    @attach="() => attachmentRef?.openPicker()"
+    @attach="onAttach"
   >
     <template #attachments>
       <AttachmentComposer
@@ -139,8 +278,8 @@ does not submit on Enter. The host owns persistence and transport behavior.
 | `streaming` | `boolean` | `false` | Host-driven; swaps Send for Stop |
 | `compact` | `boolean` | `false` | Narrower shell |
 | `error` | `string \| boolean` | `false` | Invalid border; string is announced |
-| `showAttach` | `boolean` | `true` | Shows the Attach control |
-| `maxRows` | `number` | `8` | Auto-grow ceiling before internal scroll |
+| `showAttach` | `boolean` | `true` | Shows Attach when a host `@attach` / `#attach` is present |
+| `maxRows` | `number` | `8` | Auto-grow ceiling; values `< 1` clamp to `1` |
 
 ### Emits
 
@@ -175,10 +314,12 @@ does not submit on Enter. The host owns persistence and transport behavior.
 
 ## Accessibility
 
-- The textarea has a hidden label and `aria-label="Message input"`.
+- The textarea has a hidden label, `aria-label="Message input"`, and `aria-invalid`
+  when `error` is set. Error strings use `aria-describedby` and `role="alert"`.
 - Enter submits; Shift+Enter inserts a newline; IME composition is respected.
 - Send / Stop use IconButton accessible names (`sendLabel` / `stopLabel`).
-- Error strings are linked with `aria-describedby` and `role="alert"`.
+- Attach uses the Figma **Icons / System** glyph (`system`) with `attachLabel`.
+- The default Attach control is omitted unless the host provides `@attach` or `#attach`.
 - Preserve draft value and focus while a host operation is in progress.
 - Do not use `disabled` alone for streaming; set `streaming` so Stop remains available.
 

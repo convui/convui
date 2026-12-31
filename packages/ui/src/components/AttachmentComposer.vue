@@ -334,13 +334,38 @@ function extensionLabel(item: AttachmentItem): string {
   return 'FILE'
 }
 
+/**
+ * Normalize host upload progress for label text, bar width, and ARIA.
+ * Finite values are clamped to 0–100 (determinate). undefined, NaN,
+ * Infinity, and non-numbers are indeterminate (`null`).
+ */
+function normalizeUploadProgress(progress: unknown): number | null {
+  if (typeof progress !== 'number' || !Number.isFinite(progress)) return null
+  return Math.max(0, Math.min(100, progress))
+}
+
+function progressAriaValue(progress: unknown): number | undefined {
+  const normalized = normalizeUploadProgress(progress)
+  return normalized === null ? undefined : Math.round(normalized)
+}
+
+function progressBarWidth(progress: unknown): string | undefined {
+  const normalized = normalizeUploadProgress(progress)
+  return normalized === null ? undefined : `${normalized}%`
+}
+
+function isIndeterminateProgress(progress: unknown): boolean {
+  return normalizeUploadProgress(progress) === null
+}
+
 function statusMeta(item: AttachmentItem): string {
   if (item.status === 'error') {
     return item.error?.trim() || 'Upload failed · Retry'
   }
   if (item.status === 'uploading') {
-    if (typeof item.progress === 'number' && Number.isFinite(item.progress)) {
-      return `Uploading · ${Math.max(0, Math.min(100, Math.round(item.progress)))}%`
+    const normalized = normalizeUploadProgress(item.progress)
+    if (normalized !== null) {
+      return `Uploading · ${Math.round(normalized)}%`
     }
     return 'Uploading…'
   }
@@ -403,9 +428,7 @@ defineExpose({
               v-if="item.status === 'uploading'"
               class="convui-attachment-composer__progress"
               role="progressbar"
-              :aria-valuenow="
-                typeof item.progress === 'number' ? Math.round(item.progress) : undefined
-              "
+              :aria-valuenow="progressAriaValue(item.progress)"
               aria-valuemin="0"
               aria-valuemax="100"
               :aria-label="`Upload progress for ${item.name}`"
@@ -414,11 +437,11 @@ defineExpose({
                 class="convui-attachment-composer__progress-bar"
                 :class="{
                   'convui-attachment-composer__progress-bar--indeterminate':
-                    typeof item.progress !== 'number',
+                    isIndeterminateProgress(item.progress),
                 }"
                 :style="
-                  typeof item.progress === 'number'
-                    ? { width: `${Math.max(0, Math.min(100, item.progress))}%` }
+                  progressBarWidth(item.progress)
+                    ? { width: progressBarWidth(item.progress) }
                     : undefined
                 "
               />
