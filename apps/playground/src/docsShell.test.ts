@@ -23,7 +23,7 @@ function block(css: string, selector: string): Map<string, string> {
     .split(',')
     .map((part) => part.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('\\s*,\\s*')
-  const pattern = new RegExp(`(^|\\})\\s*${escaped}\\s*\\{`)
+  const pattern = new RegExp(`(^|[};])\\s*${escaped}\\s*\\{`)
   const match = pattern.exec(source)
   if (!match) throw new Error(`Rule ${selector} not found`)
   const open = source.indexOf('{', match.index + match[0].length - 1)
@@ -124,12 +124,17 @@ const primitives = block(
   read('packages/ui/src/themes/primitives.css'),
   '.convui-theme, .convui-theme--default, .convui-theme--dark',
 )
+// Light semantic roles of the default theme (`.convui-theme` sits on <html>).
+const semantic = block(
+  read('packages/ui/src/themes/default.css'),
+  '.convui-theme, .convui-theme--default',
+)
 const light = block(customCss, ':root')
 const darkOverrides = block(customCss, '.dark')
 
 const scopes = {
-  light: new Map([...primitives, ...light]),
-  dark: new Map([...primitives, ...light, ...darkOverrides]),
+  light: new Map([...primitives, ...semantic, ...light]),
+  dark: new Map([...primitives, ...semantic, ...light, ...darkOverrides]),
 }
 
 describe('docs shell palette (custom.css)', () => {

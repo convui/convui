@@ -36,7 +36,7 @@
   --vp-c-text-1: var(--convui-color-graphite-900); /* --convui-foreground */
   --vp-c-text-2: var(--convui-color-graphite-600); /* --convui-muted */
   /* ≥ 4.5:1 on every shell background (hints, search keys, captions). */
-  --vp-c-text-3: var(--convui-color-graphite-550); /* --convui-disabled-foreground */
+  --vp-c-text-3: var(--convui-disabled-foreground);
   --vp-c-border: var(--convui-color-graphite-100); /* --convui-border */
   --vp-c-divider: var(--convui-color-graphite-100);
 }
