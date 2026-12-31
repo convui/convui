@@ -688,6 +688,302 @@ describe('AttachmentComposer', () => {
     expect(revoke).toHaveBeenCalledWith('blob:owned')
   })
 
+  describe('object URL lifecycle (R12)', () => {
+    function stubObjectUrls(sequence: string[]) {
+      const create = vi.fn(() => {
+        const next = sequence.shift()
+        if (!next) throw new Error('unexpected createObjectURL call')
+        return next
+      })
+      const revoke = vi.fn()
+      Object.defineProperty(URL, 'createObjectURL', {
+        configurable: true,
+        writable: true,
+        value: create,
+      })
+      Object.defineProperty(URL, 'revokeObjectURL', {
+        configurable: true,
+        writable: true,
+        value: revoke,
+      })
+      return { create, revoke }
+    }
+
+    test('accepted remove revokes the composer-owned image preview URL once', async () => {
+      const { revoke } = stubObjectUrls(['blob:img-accepted-a', 'blob:img-accepted-b'])
+      const model = ref<AttachmentItem[]>([])
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            return () =>
+              h(AttachmentComposer, {
+                modelValue: model.value,
+                'onUpdate:modelValue': (next: AttachmentItem[]) => {
+                  model.value = next
+                },
+              })
+          },
+        }),
+      )
+      const composer = wrapper.findComponent(AttachmentComposer)
+      const input = composer.find('input[type="file"]')
+      setInputFiles(input.element as HTMLInputElement, [
+        makeFile('alpha.png', 'image/png'),
+        makeFile('beta.jpeg', 'image/jpeg'),
+      ])
+      await input.trigger('change')
+      model.value = composer.emitted('update:modelValue')!.at(-1)![0] as AttachmentItem[]
+      await nextTick()
+      expect(model.value.map((item) => item.previewUrl)).toEqual([
+        'blob:img-accepted-a',
+        'blob:img-accepted-b',
+      ])
+      expect(composer.findAll('img.convui-attachment-composer__thumb')).toHaveLength(2)
+
+      await composer.find('button[aria-label="Remove attachment"]').trigger('click')
+      await nextTick()
+      expect(model.value).toHaveLength(1)
+      expect(model.value[0]!.previewUrl).toBe('blob:img-accepted-b')
+      expect(revoke).toHaveBeenCalledTimes(1)
+      expect(revoke).toHaveBeenCalledWith('blob:img-accepted-a')
+      expect(revoke).not.toHaveBeenCalledWith('blob:img-accepted-b')
+      wrapper.unmount()
+    })
+
+    test('rejected controlled remove keeps the image preview URL alive', async () => {
+      const { revoke } = stubObjectUrls(['blob:img-keep'])
+      const model = ref<AttachmentItem[]>([])
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            return () =>
+              h(AttachmentComposer, {
+                modelValue: model.value,
+                'onUpdate:modelValue': (next: AttachmentItem[]) => {
+                  // Host rejects every remove by keeping the previous list.
+                  if (next.length < model.value.length) return
+                  model.value = next
+                },
+              })
+          },
+        }),
+      )
+      const composer = wrapper.findComponent(AttachmentComposer)
+      const input = composer.find('input[type="file"]')
+      setInputFiles(input.element as HTMLInputElement, [makeFile('keep.webp', 'image/webp')])
+      await input.trigger('change')
+      model.value = composer.emitted('update:modelValue')!.at(-1)![0] as AttachmentItem[]
+      await nextTick()
+      expect(composer.find('img.convui-attachment-composer__thumb').attributes('src')).toBe(
+        'blob:img-keep',
+      )
+
+      await composer.find('button[aria-label="Remove attachment"]').trigger('click')
+      await nextTick()
+      expect(composer.emitted('remove')?.[0]).toEqual([model.value[0]!.id])
+      expect(model.value).toHaveLength(1)
+      expect(model.value[0]!.previewUrl).toBe('blob:img-keep')
+      expect(revoke).not.toHaveBeenCalled()
+      expect(composer.find('img.convui-attachment-composer__thumb').attributes('src')).toBe(
+        'blob:img-keep',
+      )
+      wrapper.unmount()
+    })
+
+    test('rejected controlled add revokes provisional image object URLs', async () => {
+      const { revoke } = stubObjectUrls(['blob:img-rejected-add'])
+      const frozen: AttachmentItem[] = []
+      const wrapper = mount(AttachmentComposer, {
+        props: { modelValue: frozen },
+      })
+      const input = wrapper.find('input[type="file"]')
+      setInputFiles(input.element as HTMLInputElement, [makeFile('nope.gif', 'image/gif')])
+      await input.trigger('change')
+      expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toHaveLength(1)
+      expect(
+        (wrapper.emitted('update:modelValue')![0]![0] as AttachmentItem[])[0]!.previewUrl,
+      ).toBe('blob:img-rejected-add')
+      expect(wrapper.findAll('.convui-attachment-composer__chip')).toHaveLength(0)
+      await nextTick()
+      expect(revoke).toHaveBeenCalledTimes(1)
+      expect(revoke).toHaveBeenCalledWith('blob:img-rejected-add')
+      wrapper.unmount()
+      // Unmount must not double-revoke the already-orphaned URL.
+      expect(revoke).toHaveBeenCalledTimes(1)
+    })
+
+    test('host-supplied external previewUrl is never revoked', async () => {
+      const revoke = vi.fn()
+      Object.defineProperty(URL, 'revokeObjectURL', {
+        configurable: true,
+        writable: true,
+        value: revoke,
+      })
+      const external: AttachmentItem = {
+        id: 'ext-1',
+        name: 'remote.png',
+        size: 12,
+        type: 'image/png',
+        previewUrl: 'https://cdn.example/remote.png',
+        status: 'ready',
+      }
+      const model = ref<AttachmentItem[]>([external])
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            return () =>
+              h(AttachmentComposer, {
+                modelValue: model.value,
+                'onUpdate:modelValue': (next: AttachmentItem[]) => {
+                  model.value = next
+                },
+              })
+          },
+        }),
+      )
+      const composer = wrapper.findComponent(AttachmentComposer)
+      expect(composer.find('img.convui-attachment-composer__thumb').attributes('src')).toBe(
+        'https://cdn.example/remote.png',
+      )
+      await composer.find('button[aria-label="Remove attachment"]').trigger('click')
+      await nextTick()
+      expect(model.value).toEqual([])
+      expect(revoke).not.toHaveBeenCalled()
+      wrapper.unmount()
+      expect(revoke).not.toHaveBeenCalled()
+    })
+
+    test('disabled blocks default remove without revoking the image preview', async () => {
+      const { revoke } = stubObjectUrls(['blob:img-disabled-default'])
+      const model = ref<AttachmentItem[]>([])
+      const disabled = ref(false)
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            return () =>
+              h(AttachmentComposer, {
+                modelValue: model.value,
+                disabled: disabled.value,
+                'onUpdate:modelValue': (next: AttachmentItem[]) => {
+                  model.value = next
+                },
+              })
+          },
+        }),
+      )
+      const composer = wrapper.findComponent(AttachmentComposer)
+      const input = composer.find('input[type="file"]')
+      setInputFiles(input.element as HTMLInputElement, [makeFile('locked.png', 'image/png')])
+      await input.trigger('change')
+      model.value = composer.emitted('update:modelValue')!.at(-1)![0] as AttachmentItem[]
+      await nextTick()
+
+      disabled.value = true
+      await nextTick()
+      const removeBtn = composer.find('button[aria-label="Remove attachment"]')
+      expect((removeBtn.element as HTMLButtonElement).disabled).toBe(true)
+      await removeBtn.trigger('click')
+      await nextTick()
+      expect(composer.emitted('remove')).toBeUndefined()
+      expect(model.value).toHaveLength(1)
+      expect(model.value[0]!.previewUrl).toBe('blob:img-disabled-default')
+      expect(revoke).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
+
+    test('disabled slot remove is a no-op and keeps the image preview URL', async () => {
+      const { revoke } = stubObjectUrls(['blob:img-disabled-slot'])
+      const model = ref<AttachmentItem[]>([])
+      const disabled = ref(false)
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            return () =>
+              h(
+                AttachmentComposer,
+                {
+                  modelValue: model.value,
+                  disabled: disabled.value,
+                  'onUpdate:modelValue': (next: AttachmentItem[]) => {
+                    model.value = next
+                  },
+                },
+                {
+                  item: ({ item, remove }: { item: AttachmentItem; remove: () => void }) =>
+                    h('div', { class: 'custom-chip' }, [
+                      h('span', item.name),
+                      h(
+                        'button',
+                        { type: 'button', class: 'slot-remove', onClick: () => remove() },
+                        ['slot-remove'],
+                      ),
+                    ]),
+                },
+              )
+          },
+        }),
+      )
+      const composer = wrapper.findComponent(AttachmentComposer)
+      const input = composer.find('input[type="file"]')
+      setInputFiles(input.element as HTMLInputElement, [makeFile('slot.png', 'image/png')])
+      await input.trigger('change')
+      model.value = composer.emitted('update:modelValue')!.at(-1)![0] as AttachmentItem[]
+      await nextTick()
+
+      disabled.value = true
+      await nextTick()
+      await composer.find('button.slot-remove').trigger('click')
+      await nextTick()
+      expect(composer.emitted('remove')).toBeUndefined()
+      expect(model.value).toHaveLength(1)
+      expect(model.value[0]!.previewUrl).toBe('blob:img-disabled-slot')
+      expect(revoke).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
+
+    test('unmount revokes distinct owned image URLs and skips externals', async () => {
+      const { revoke } = stubObjectUrls(['blob:img-unmount-a', 'blob:img-unmount-b'])
+      const model = ref<AttachmentItem[]>([])
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            return () =>
+              h(AttachmentComposer, {
+                modelValue: model.value,
+                'onUpdate:modelValue': (next: AttachmentItem[]) => {
+                  model.value = next
+                },
+              })
+          },
+        }),
+      )
+      const composer = wrapper.findComponent(AttachmentComposer)
+      const input = composer.find('input[type="file"]')
+      setInputFiles(input.element as HTMLInputElement, [
+        makeFile('a.png', 'image/png'),
+        makeFile('b.jpeg', 'image/jpeg'),
+      ])
+      await input.trigger('change')
+      const added = composer.emitted('update:modelValue')!.at(-1)![0] as AttachmentItem[]
+      model.value = [
+        ...added,
+        {
+          id: 'ext',
+          name: 'ext.png',
+          size: 1,
+          type: 'image/png',
+          previewUrl: 'https://cdn.example/ext.png',
+        },
+      ]
+      await nextTick()
+      wrapper.unmount()
+      expect(revoke).toHaveBeenCalledTimes(2)
+      expect(revoke).toHaveBeenCalledWith('blob:img-unmount-a')
+      expect(revoke).toHaveBeenCalledWith('blob:img-unmount-b')
+      expect(revoke).not.toHaveBeenCalledWith('https://cdn.example/ext.png')
+    })
+  })
+
   test('disabled rejects new files and blocks the picker', async () => {
     const wrapper = mount(AttachmentComposer, {
       props: { disabled: true, dragAndDrop: true },

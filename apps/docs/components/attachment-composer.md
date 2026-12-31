@@ -31,9 +31,9 @@ master
 chip upload affordances as final.
 
 Does **not** upload. The host owns upload, progress and server authorization. Object URLs
-are created only for `image/png`, `image/jpeg`, `image/gif` and `image/webp`, and revoked
-on remove or unmount for URLs the composer created (host-supplied `previewUrl` values are
-never revoked).
+are created only for `image/png`, `image/jpeg`, `image/gif` and `image/webp`. Composer-owned
+URLs are revoked only after the item leaves the effective list (accepted remove) or on
+unmount. Host-supplied `previewUrl` values are never revoked.
 
 ## Playground
 
@@ -142,6 +142,22 @@ function onReject(payload: {
 - **Uncontrolled:** omit `modelValue`. Selection, remove and drag-and-drop update an internal list and still emit the same events.
 - **Switching:** controlled → uncontrolled seeds the internal list from the last host value. Uncontrolled → controlled adopts the host `modelValue` as the sole source of truth.
 
+#### Controlled acceptance cycle (object URLs)
+
+Prefer **synchronous** acceptance: assign the new array inside the `update:modelValue`
+handler (or in the same tick). Composer-owned preview URLs stay live only when they appear
+on the effective `items` after that update. After each emit the composer reconciles on the
+next tick and revokes owned URLs that never landed in (or left) the effective list — so a
+host that rejects an add does not leak blob URLs, and a host that rejects a remove keeps
+the existing preview.
+
+Hosts that accept **asynchronously** (for example after `await` validation) must supply
+their own `previewUrl` on accepted items (or recreate one). Provisional composer-owned
+URLs may already have been revoked when the delayed `modelValue` update arrives.
+
+The `item` slot `remove()` callback respects `disabled` (same as the default remove
+control).
+
 #### `AttachmentItem` status and progress
 
 | Field | Default chip UI | Notes |
@@ -167,7 +183,7 @@ function onReject(payload: {
 | Slot | Props | Content |
 | --- | --- | --- |
 | `default` | — | Extra content above the chip list |
-| `item` | `{ item, remove }` | Replaces a chip |
+| `item` | `{ item, remove }` | Replaces a chip. `remove()` is a no-op while `disabled` is true. |
 
 ## Tokens
 
@@ -196,4 +212,4 @@ function onReject(payload: {
   selects and lists files.
 - Prefer a tight `accept` and `maxFileSize` for the product policy; handle `reject` visibly.
 - Do not rely on object URLs beyond the session; revoke is already handled for previews the
-  composer created.
+  composer created (see Controlled acceptance cycle above).

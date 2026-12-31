@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId, watch, type VNodeChild } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch, type VNodeChild } from 'vue'
 
 import type { AttachmentItem } from '../conversationTypes'
 import Button from './Button.vue'
@@ -110,6 +110,20 @@ function revokeOwned(url: string | undefined) {
   ownedUrls.delete(url)
 }
 
+/**
+ * Revoke composer-owned object URLs that are no longer referenced by the
+ * effective item list. Host-supplied `previewUrl` values are never tracked in
+ * `ownedUrls`, so they are never revoked here.
+ */
+function revokeOrphanedOwnedUrls() {
+  const live = new Set(
+    items.value.map((item) => item.previewUrl).filter((url): url is string => Boolean(url)),
+  )
+  for (const url of [...ownedUrls]) {
+    if (!live.has(url)) revokeOwned(url)
+  }
+}
+
 function previewFor(file: File): string | undefined {
   if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return undefined
   if (!PREVIEWABLE.has(file.type)) return undefined
@@ -136,11 +150,27 @@ function effectiveCapacity(): number {
   return Math.max(0, props.maxFiles)
 }
 
+/**
+ * Commit the next draft list.
+ *
+ * Controlled acceptance cycle:
+ * - Prefer synchronous host acceptance: update `modelValue` inside the
+ *   `update:modelValue` handler (or the same tick). Composer-owned preview
+ *   URLs stay live only when they appear on the effective `items` after that.
+ * - After emit, a `nextTick` reconcile revokes owned URLs that never landed in
+ *   (or left) the effective list — covering host-rejected adds and removes.
+ * - Asynchronous hosts that defer accepting an add must supply their own
+ *   `previewUrl` (or recreate one); provisional composer URLs may already be
+ *   revoked when the delayed update arrives.
+ */
 function commit(next: AttachmentItem[]) {
   if (!isControlled.value) {
     internalItems.value = next
   }
   emit('update:modelValue', next)
+  void nextTick(() => {
+    revokeOrphanedOwnedUrls()
+  })
 }
 
 function processFiles(fileList: FileList | File[]) {
@@ -223,8 +253,10 @@ function onInputChange(event: Event) {
 }
 
 function removeItem(id: string) {
-  const current = items.value.find((item) => item.id === id)
-  if (current?.previewUrl) revokeOwned(current.previewUrl)
+  if (props.disabled) return
+  // Do not revoke here. Owned URLs are revoked only after the item leaves the
+  // effective `items` list (accepted remove / unmount). Rejected controlled
+  // removes keep the preview intact.
   commit(items.value.filter((item) => item.id !== id))
   emit('remove', id)
 }
@@ -267,19 +299,16 @@ watch(
   },
 )
 
-watch(items, (next, prev) => {
-  if (!prev?.length) return
-  const nextUrls = new Set(
-    next.map((item) => item.previewUrl).filter((url): url is string => Boolean(url)),
-  )
-  for (const item of prev) {
-    if (item.previewUrl && !nextUrls.has(item.previewUrl)) revokeOwned(item.previewUrl)
-  }
-})
+watch(
+  items,
+  () => {
+    revokeOrphanedOwnedUrls()
+  },
+  { flush: 'post' },
+)
 
 onBeforeUnmount(() => {
-  for (const url of ownedUrls) URL.revokeObjectURL(url)
-  ownedUrls.clear()
+  for (const url of [...ownedUrls]) revokeOwned(url)
 })
 
 function showPreview(item: AttachmentItem): boolean {
