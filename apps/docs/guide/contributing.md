@@ -20,7 +20,7 @@ for approved-but-not-yet-implemented components.
 
 ## 2. Configure a playground
 
-Reuse `ThemeCompare`, `PropsPlayground`, `DemoFrame`, `TokenSwatches` and
+Reuse `ThemeCompare`, `PropsPlayground`, `TokenSwatches` and
 `CopyValue` from `apps/docs/.vitepress/theme/`.
 
 - Render the real component from `@convui/ui`.

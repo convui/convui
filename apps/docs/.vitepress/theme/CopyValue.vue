@@ -2,8 +2,12 @@
 import { IconButton } from '@convui/ui'
 import { onBeforeUnmount, ref } from 'vue'
 
+import { useCopyAnnouncer } from './copyAnnouncer'
+
 const props = defineProps<{ value: string; label: string }>()
 const status = ref('')
+// Inside a token table the table owns the single live region (copyAnnouncer.ts).
+const announce = useCopyAnnouncer()
 let timer: ReturnType<typeof setTimeout>
 
 async function copy() {
@@ -14,6 +18,7 @@ async function copy() {
   } catch {
     status.value = 'Copy unavailable'
   }
+  announce?.(`${status.value}: ${props.value}`)
   timer = setTimeout(() => (status.value = ''), 1800)
 }
 
@@ -29,6 +34,11 @@ onBeforeUnmount(() => clearTimeout(timer))
       size="sm"
       @click="copy"
     />
-    <span class="convui-copy-value__status" role="status">{{ status }}</span>
+    <span
+      class="convui-copy-value__status"
+      :role="announce ? undefined : 'status'"
+      :aria-hidden="announce ? 'true' : undefined"
+      >{{ status }}</span
+    >
   </span>
 </template>

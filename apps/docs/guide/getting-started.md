@@ -152,4 +152,4 @@ Sensitive actions must use the bound `invocationId` from `pending_confirmation` 
 - [Protocol](./protocol) — blocks and events
 - [Components](/components/) — visual primitives and conversation UI
 - [Theming](./theming) — semantic tokens and light/dark
-- [Playground](http://localhost:5173/) — interactive demo (via `pnpm dev`)
+- [Playground](./playground) — interactive demo: run `pnpm dev`, then use **Playground** in the top navigation

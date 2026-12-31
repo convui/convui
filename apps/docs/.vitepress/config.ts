@@ -1,5 +1,6 @@
 import { defineConfig, postcssIsolateStyles } from 'vitepress'
 import { resolve } from 'node:path'
+import { themeClassNames } from '../../../packages/ui/src/theme'
 
 /**
  * Overlapping guides are canonical under `apps/docs/guide/`.
@@ -150,8 +151,8 @@ export default defineConfig({
       })
     if (catalog) page.frontmatter.pageClass = 'convui-catalog'
   },
-  // Dead internal links fail the build (F02.1). External remotes may 404 offline.
-  ignoreDeadLinks: [/^https?:\/\/localhost/, /^https?:\/\/127\.0\.0\.1/],
+  // Dead internal links fail the build (F02.1). VitePress also reports localhost
+  // links as dead, which keeps dev-only URLs out of the published docs.
   head: [
     [
       'link',
@@ -160,8 +161,28 @@ export default defineConfig({
         href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap',
       },
     ],
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    // VitePress does not prefix `head` URLs with `base`.
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
+    [
+      'link',
+      {
+        rel: 'icon',
+        type: 'image/svg+xml',
+        href: `${base}favicon-dark.svg`,
+        media: '(prefers-color-scheme: dark)',
+      },
+    ],
   ],
+  /**
+   * The VitePress shell palette (`theme/custom.css`) reads the Ardósia primitives,
+   * which `@convui/ui` scopes to `.convui-theme`. Put the class on `<html>` in the
+   * static HTML so pages are styled before hydration (the theme `setup()` adds it
+   * in dev, where there is no SSR).
+   */
+  transformHtml(code) {
+    const classes = themeClassNames('default')
+    return code.replace(/<html(?![^>]*\bclass=)([^>]*)>/, `<html$1 class="${classes}">`)
+  },
   themeConfig: {
     siteTitle: false,
     logo: {
@@ -221,7 +242,7 @@ export default defineConfig({
     },
     // GitHub is a top-level nav link (Figma header); no duplicate social icon.
     footer: {
-      message: `Released under the MIT License. Playground: ${playgroundUrl}`,
+      message: 'Released under the MIT License.',
       copyright: 'Convui',
     },
     search: {
