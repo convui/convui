@@ -49,8 +49,9 @@ const checks = [
   ],
   [
     'vue-themed.ts',
-    async ({ createThemedConversation }) => {
-      assert.equal(typeof createThemedConversation, 'function')
+    async ({ ThemedConversation }) => {
+      assert.equal(ThemedConversation?.name, 'ThemedConversation')
+      assert.equal(typeof ThemedConversation.setup, 'function', 'calls useConversation in setup')
     },
   ],
 ]

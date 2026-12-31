@@ -124,6 +124,18 @@ const transformAction = defineAction({
   },
 })
 const transformPayload: InferActionPayload<typeof transformAction> = { cents: 5 }
+
+// Exact payload types (an assignment alone would also accept wider types).
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+type Expect<T extends true> = T
+type _PayloadChecks = [
+  Expect<Equal<InferActionPayload<typeof transformAction>, { cents: number }>>,
+  Expect<Equal<InferActionPayload<typeof untypedAction>, unknown>>,
+  Expect<Equal<InferBlockPayload<typeof blockReg>, { title: string; price: number }>>,
+]
+const _payloadChecks: _PayloadChecks = [true, true, true]
+void _payloadChecks
 const untypedAction = defineAction({
   handler: (req) => {
     const raw: unknown = req.payload
@@ -187,16 +199,20 @@ const ProductCard = defineComponent({
   setup: () => () => h('div'),
 })
 
+// Isolated component registry passed as the 4th argument: the process-wide
+// default is never touched.
 const components = createBlockComponentRegistry()
 registerBlock(
   'product-card',
   {
     component: ProductCard,
-    schema: productSchema,
+    schema: blockReg.schema,
+    meta: { label: 'Product card' },
+    interactive: false,
   },
   engine.getBlockRegistry(),
+  components,
 )
-components.register('product-card', ProductCard)
 
 // R1: provider slot props are typed.
 const providerSlots: ConversationProviderSlots = {

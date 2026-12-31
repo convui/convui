@@ -1,13 +1,24 @@
 import type { ActionItem, Block, Message } from '@convui/protocol'
-import { defineComponent, h, type PropType } from 'vue'
+import { defineComponent, h, type PropType, type SlotsType, type VNodeChild } from 'vue'
 
 import {
   getBlockHostState,
   type BlockHostStates,
   type BlockInteraction,
   type MessageInteraction,
+  type RejectedBlockInteraction,
 } from '../interaction'
 import { BlockRenderer } from './BlockRenderer'
+
+/** Slots exposed by {@link MessageRenderer}. */
+export type MessageRendererSlots = {
+  /** Replaces the whole message rendering. */
+  default?: (props: { message: Message }) => VNodeChild
+  /** Replaces the role header. */
+  header?: (props: { message: Message; role: Message['role'] }) => VNodeChild
+  /** Replaces the rendering of each block. */
+  block?: (props: { block: Block; message: Message }) => VNodeChild
+}
 
 export const MessageRenderer = defineComponent({
   name: 'MessageRenderer',
@@ -27,7 +38,13 @@ export const MessageRenderer = defineComponent({
     confirm: (_block: Block) => true,
     cancel: (_block: Block) => true,
     interaction: (_interaction: MessageInteraction, _block: Block) => true,
+    /** A custom block emitted a malformed interaction; it was dropped. */
+    interactionRejected: (
+      _rejected: RejectedBlockInteraction & { messageId: string },
+      _block: Block,
+    ) => true,
   },
+  slots: Object as SlotsType<MessageRendererSlots>,
   setup(props, { emit, slots }) {
     return () => {
       const message = props.message
@@ -60,6 +77,8 @@ export const MessageRenderer = defineComponent({
           onCancel: () => emit('cancel', block),
           onInteraction: (interaction: BlockInteraction) =>
             emit('interaction', { ...interaction, messageId: message.id }, block),
+          onInteractionRejected: (rejected: RejectedBlockInteraction) =>
+            emit('interactionRejected', { ...rejected, messageId: message.id }, block),
         })
       })
 

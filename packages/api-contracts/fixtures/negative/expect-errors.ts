@@ -13,7 +13,12 @@ import {
   type TypedActionRequest,
 } from '@convui/core'
 import { isBlockType, type Block } from '@convui/protocol'
-import type { UseConversationOptions } from '@convui/vue'
+import {
+  useConversation,
+  useConversationContext,
+  type UseConversationOptions,
+  type UseConversationReturn,
+} from '@convui/vue'
 import {
   Button,
   Composer,
@@ -56,8 +61,13 @@ if (isBlockType(block, 'text')) {
 defineAction({
   payloadSchema: z.object({ orderId: z.string() }),
   handler: (req) => {
+    // Non-null assertion: only the missing field can make this line an error
+    // (`?.` would fail anyway, because the payload itself is optional).
     // @ts-expect-error payload field does not exist on this schema
-    const _n: number = req.payload?.quantity
+    const _n: string = req.payload!.quantity
+    // The declared field is typed: this line must compile.
+    const _orderId: string = req.payload!.orderId
+    void _orderId
     return { actionId: req.actionId, status: 'ok' }
   },
 })
@@ -89,8 +99,9 @@ defineAction({
 
 defineAction({
   handler: (req) => {
+    // Non-null assertion: only an `unknown` payload can make this line an error.
     // @ts-expect-error no schema: payload is unknown
-    const _id: string = req.payload.orderId
+    const _id: string = req.payload!.orderId
     return { actionId: req.actionId, status: 'ok' }
   },
 })
@@ -153,6 +164,21 @@ const _opts: UseConversationOptions = {
   engine,
   transport: new MockTransport({ delayMs: 0 }),
 }
+
+// @ts-expect-error useConversation needs a transport or an engine
+useConversation({})
+
+declare const conversation: UseConversationReturn
+// @ts-expect-error status is readonly: change it through the engine methods
+conversation.status.value = 'idle'
+// @ts-expect-error messages is readonly
+conversation.messages.value = []
+// The read side stays typed.
+const _status: ConversationStatus = conversation.status.value
+void _status
+
+// @ts-expect-error the optional context may be undefined
+void useConversationContext({ optional: true }).status
 
 // @ts-expect-error invalid theme name
 const _theme: ConversationProps = { theme: 'neon' }

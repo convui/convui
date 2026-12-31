@@ -14,7 +14,7 @@ import {
   type VNodeChild,
 } from 'vue'
 
-import { useConversation } from '../composables/useConversation'
+import { assertValidationMode, useConversation } from '../composables/useConversation'
 import {
   actionRegistryKey,
   blockComponentsKey,
@@ -56,6 +56,7 @@ export function resolveConversationProviderOptions(
   if (hasEngine && hasTransport) {
     throw new Error('ConversationProvider: pass either `engine` or `transport`, not both')
   }
+  assertValidationMode(config.validationMode, 'ConversationProvider')
 
   const shared = {
     validationMode: config.validationMode,
@@ -88,6 +89,9 @@ export const ConversationProvider = defineComponent({
     validationMode: {
       type: String as PropType<ValidationMode>,
       default: undefined,
+      // A typo must not downgrade validation; setup also throws on it.
+      validator: (value: unknown) =>
+        value === undefined || value === 'strict' || value === 'lenient',
     },
     blockRegistry: {
       type: Object as PropType<BlockRegistry>,
@@ -112,6 +116,8 @@ export const ConversationProvider = defineComponent({
 
     // Configuration is bound once at setup. Report later changes instead of
     // silently ignoring them (remount the provider, e.g. with `:key`, to rebind).
+    // Changes are compared by identity: create transports, engines and
+    // registries once (in setup or a module), never inline in the template.
     watch(
       [
         () => props.engine,
@@ -124,7 +130,7 @@ export const ConversationProvider = defineComponent({
       ],
       () => {
         throw new Error(
-          'ConversationProvider: configuration props cannot change after mount; remount the provider (for example with a `key`) to bind a new conversation',
+          'ConversationProvider: configuration props (engine, transport, validationMode, blockRegistry, actionRegistry, blockComponents, conversationId) cannot change after mount; they are compared by identity, so create them once instead of inline in the template, and remount the provider (for example with a `key`) to bind a new conversation',
         )
       },
     )

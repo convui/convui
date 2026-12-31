@@ -1,24 +1,18 @@
 import type { Message } from '@convui/protocol'
-import { computed, isRef, type ComputedRef, type Ref } from 'vue'
+import { computed, toValue, type ComputedRef } from 'vue'
 
 import { useConversationContext } from './useConversationContext'
 import type { MessageSource } from '../types'
 
-function resolveSource(source: MessageSource): string | Message | undefined | null {
-  if (isRef(source)) {
-    return (source as Ref<string | Message | undefined | null>).value
-  }
-  return source
-}
-
 /**
  * Reactive message lookup from conversation context, or pass a message through.
+ * `source` may be a message, an id, a ref, or a getter such as `() => props.id`.
  */
 export function useMessage(source: MessageSource): ComputedRef<Message | undefined> {
   const ctx = useConversationContext({ optional: true })
 
   return computed(() => {
-    const value = resolveSource(source)
+    const value = toValue(source)
     if (value == null) {
       return undefined
     }

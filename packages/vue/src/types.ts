@@ -8,8 +8,8 @@ import type {
   Transport,
   ValidationMode,
 } from '@convui/core'
-import type { ActionRequest, ActionResult, Message } from '@convui/protocol'
-import type { Component, Ref, ShallowRef } from 'vue'
+import type { ActionRequest, ActionResult, Block, Message } from '@convui/protocol'
+import type { Component, MaybeRefOrGetter, Ref, ShallowRef } from 'vue'
 
 import type { BlockComponentRegistry } from './registry/block-components'
 
@@ -41,11 +41,16 @@ export type UseConversationOptions =
       transport?: undefined
     })
 
+/**
+ * Reactive bindings of one conversation. The state refs are **read-only**: they
+ * mirror the engine, so change the conversation through the methods (`send`,
+ * `stop`, `clear`, …), never by assigning `.value`.
+ */
 export type UseConversationReturn = {
-  messages: ShallowRef<readonly Message[]>
-  status: Ref<ConversationStatus>
-  isStreaming: Ref<boolean>
-  error: Ref<Error | null>
+  messages: Readonly<ShallowRef<readonly Message[]>>
+  status: Readonly<Ref<ConversationStatus>>
+  isStreaming: Readonly<Ref<boolean>>
+  error: Readonly<Ref<Error | null>>
   send: (input: string | Message) => Promise<void>
   stop: () => void
   retry: () => Promise<void>
@@ -59,14 +64,47 @@ export type UseConversationReturn = {
   actionRegistry: ActionRegistry
   blockComponents: BlockComponentRegistry
   /** Latest snapshot from the engine (updated with each change). */
-  snapshot: ShallowRef<ConversationSnapshot>
+  snapshot: Readonly<ShallowRef<ConversationSnapshot>>
 }
 
 export type ConversationContext = UseConversationReturn
 
-export type RegisterBlockOptions = {
+/** Zod schema accepted by the core `BlockRegistry`. */
+export type BlockSchema = NonNullable<BlockRegistration['schema']>
+
+/**
+ * Options of `registerBlock`. `TSchema` keeps the concrete schema type (for
+ * example `defineBlock(...).schema`).
+ */
+export type RegisterBlockOptions<TSchema extends BlockSchema = BlockSchema> = {
+  /**
+   * Vue component rendering the block. It receives the props it declares among
+   * `block` and `hostState` (see `BlockComponentProps`).
+   */
   component: Component
-  schema?: BlockRegistration['schema']
+  /** Payload schema stored on the core `BlockRegistry` when one is passed. */
+  schema?: TSchema
+  /** Host metadata stored with the core registration. */
+  meta?: BlockRegistration['meta']
+  /**
+   * The component reports user intents through `interaction` and keeps its
+   * `action` / `confirm` / `cancel` local. Inferred from its declared `emits`
+   * when omitted; required for async components (`defineAsyncComponent`).
+   */
+  interactive?: boolean
 }
 
-export type MessageSource = string | Message | Ref<string | Message | undefined | null>
+/**
+ * Props a block component may declare. `BlockRenderer` passes `block` and, for
+ * custom blocks, the host-owned `hostState` of that block id.
+ */
+export type BlockComponentProps<
+  TBlock extends Block = Block,
+  THostState extends object = object,
+> = {
+  block: TBlock
+  hostState?: THostState
+}
+
+/** A message, its id, or a ref / getter returning either. */
+export type MessageSource = MaybeRefOrGetter<string | Message | undefined | null>

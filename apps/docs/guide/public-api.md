@@ -68,11 +68,25 @@ Core does **not** depend on Vue, DOM, or any AI SDK.
 
 ## `@convui/vue`
 
-**Stable:** `useConversation`, `useConversationContext`, `useMessage`, `useBlockRegistry`, `useActionRegistry`, `ConversationProvider`, `BlockRenderer`, `MessageRenderer`, `registerBlock`, `createBlockComponentRegistry`, injection keys.
+**Stable:** `VUE_PACKAGE`, `useConversation`, `useConversationContext`, `useMessage`, `useBlockRegistry`, `useActionRegistry`, `ConversationProvider`, `BlockRenderer`, `MessageRenderer`, `registerBlock`, `createBlockComponentRegistry`, `getDefaultBlockComponentRegistry`, `BlockComponentRegistry`.
 
-`UseConversationOptions` is a discriminated union: pass **either** `transport` **or** `engine`, not both. `ConversationProvider` enforces the same rule at runtime (both or neither throws) and exports `ConversationProviderSlots` for its typed default slot.
+**Stable types:** `UseConversationOptions`, `UseConversationReturn`, `ConversationContext`, `UseConversationContextOptions`, `UseBlockRegistryOptions`, `UseBlockRegistryReturn`, `UseActionRegistryOptions`, `RegisterBlockOptions`, `BlockSchema`, `BlockComponentProps`, `BlockComponentOptions`, `BlockComponentEntry`, `MessageSource`, `ConversationProviderSlots`, `MessageRendererSlots`, `BlockRendererSlots`.
 
-**Implemented (pending review, F06.1):** `BlockInteraction`, `BlockInteractionDraft`, `MessageInteraction`, `BlockHostStates`, `createBlockInteraction`, `getBlockHostState`; the `interaction` emit and `hostState` / `blockStates` props of `BlockRenderer` and `MessageRenderer`.
+**Advanced (injection keys):** `conversationContextKey`, `blockRegistryKey`, `actionRegistryKey`, `blockComponentsKey`. They are global symbols (`Symbol.for('convui.…')`), so a provider and a consumer still meet if a bundle ends up with two copies of the package; keep a single copy anyway, because the default component registry is per copy.
+
+`UseConversationOptions` is a discriminated union: pass **either** `transport` **or** `engine`, not both. `ConversationProvider` enforces the same rule at runtime (both or neither throws) and exports `ConversationProviderSlots` for its typed default slot. `useConversation` must run inside `setup()` or an active `effectScope()`, and the state refs it returns (`messages`, `status`, `isStreaming`, `error`, `snapshot`) are read-only.
+
+**Implemented (pending review, F06.1):** `BlockInteraction`, `BlockInteractionDraft`, `MessageInteraction`, `RejectedBlockInteraction`, `BlockHostStates`, `createBlockInteraction`, `getBlockHostState`; the `interaction` and `interaction-rejected` emits and the `hostState` / `blockStates` props of `BlockRenderer` and `MessageRenderer`; the `interactive` option of `registerBlock`.
+
+Breaking changes after F06.1.1 (`@convui/vue` 0.0.x):
+
+| Before | Now |
+| --- | --- |
+| `useConversation` outside `setup()` / an effect scope subscribed and leaked | Throws |
+| `messages` / `status` / `isStreaming` / `error` / `snapshot` were writable refs | Read-only (`Readonly<Ref>`); use the engine methods |
+| `validationMode` outside `strict` / `lenient` behaved as lenient | Throws (`useConversation` and `ConversationProvider`) |
+| `registerBlock(key, { component }, registry)` replaced a schema registered on `registry` | Keeps it; only `meta` is updated when given |
+| `useBlockRegistry` / `useActionRegistry` / `BlockRenderer` preferred the conversation registries over a nearer `provide` | The nearest provided registry wins |
 
 ## `@convui/ui`
 

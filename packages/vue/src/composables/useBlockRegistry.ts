@@ -1,5 +1,5 @@
 import { BlockRegistry } from '@convui/core'
-import { inject, provide } from 'vue'
+import { inject, provide, warn } from 'vue'
 
 import { blockComponentsKey, blockRegistryKey } from '../context'
 import {
@@ -7,7 +7,7 @@ import {
   registerBlock as registerBlockImpl,
   type BlockComponentRegistry,
 } from '../registry/block-components'
-import type { RegisterBlockOptions } from '../types'
+import type { BlockSchema, RegisterBlockOptions } from '../types'
 import { useConversationContext } from './useConversationContext'
 
 export type UseBlockRegistryOptions = {
@@ -20,11 +20,20 @@ export type UseBlockRegistryOptions = {
 export type UseBlockRegistryReturn = {
   blockRegistry: BlockRegistry
   blockComponents: BlockComponentRegistry
-  registerBlock: (key: string, options: RegisterBlockOptions) => void
+  registerBlock: <TSchema extends BlockSchema = BlockSchema>(
+    key: string,
+    options: RegisterBlockOptions<TSchema>,
+  ) => void
 }
 
 /**
  * Access or create a BlockRegistry and Vue BlockComponentRegistry.
+ *
+ * Resolution follows Vue's nearest-provider rule: `options.registry`, then the
+ * nearest provided registry (a `ConversationProvider` or a
+ * `useBlockRegistry({ provide: true })` ancestor), then the conversation
+ * context. Without any of them a new `BlockRegistry` is created, which no
+ * engine reads; a development warning reports it.
  */
 export function useBlockRegistry(options: UseBlockRegistryOptions = {}): UseBlockRegistryReturn {
   const conversation = useConversationContext({ optional: true })
@@ -32,22 +41,28 @@ export function useBlockRegistry(options: UseBlockRegistryOptions = {}): UseBloc
   const injectedRegistry = inject(blockRegistryKey, undefined)
   const injectedComponents = inject(blockComponentsKey, undefined)
 
-  const blockRegistry =
-    options.registry ?? conversation?.blockRegistry ?? injectedRegistry ?? new BlockRegistry()
+  let blockRegistry = options.registry ?? injectedRegistry ?? conversation?.blockRegistry
+  if (!blockRegistry) {
+    warn(
+      'useBlockRegistry(): no registry option or provider; schemas go to a new BlockRegistry that no engine reads',
+    )
+    blockRegistry = new BlockRegistry()
+  }
 
   const blockComponents =
-    conversation?.blockComponents ?? injectedComponents ?? getDefaultBlockComponentRegistry()
+    injectedComponents ?? conversation?.blockComponents ?? getDefaultBlockComponentRegistry()
 
   if (options.provide) {
     provide(blockRegistryKey, blockRegistry)
     provide(blockComponentsKey, blockComponents)
   }
 
+  const registry = blockRegistry
   return {
-    blockRegistry,
+    blockRegistry: registry,
     blockComponents,
-    registerBlock: (key: string, opts: RegisterBlockOptions) => {
-      registerBlockImpl(key, opts, blockRegistry, blockComponents)
+    registerBlock: (key, opts) => {
+      registerBlockImpl(key, opts, registry, blockComponents)
     },
   }
 }

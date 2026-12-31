@@ -20,6 +20,22 @@ function firstVueBlock(markdownPath: string): string {
   return match[1]
 }
 
+/** Every fenced block of `lang` in a guide, in order. */
+function codeBlocks(markdownPath: string, lang: 'vue' | 'ts'): string[] {
+  const source = readFileSync(join(repoRoot, markdownPath), 'utf8')
+  return [...source.matchAll(new RegExp('```' + lang + '\\n([\\s\\S]*?)```', 'g'))].map(
+    (match) => match[1]!,
+  )
+}
+
+/** Fixture text, without the lint directive that only the copy carries. */
+function fixture(path: string): string {
+  return readFileSync(join(here, '..', path), 'utf8').replace(
+    /^\/\* eslint-disable [^\n]*\*\/\n/,
+    '',
+  )
+}
+
 /** F06.1 — generative pages, with the `data.name` / skeleton kind each documents. */
 const GENERATIVE_PAGES = [
   ['entity-card', 'entity-card', 'EntityCard'],
@@ -77,6 +93,34 @@ describe('guide Vue examples are compiled fixtures', () => {
   test.each(GENERATIVE_PAGES)('F06 generative: %s usage example', (page, _kind, component) => {
     const copy = readFileSync(join(here, '..', `fixtures/docs/Docs${component}Example.vue`), 'utf8')
     expect(copy).toBe(firstVueBlock(`apps/docs/components/${page}.md`))
+  })
+
+  test('every Vue example of vue-integration.md is a compiled fixture', () => {
+    expect(codeBlocks('apps/docs/guide/vue-integration.md', 'vue')).toEqual([
+      fixture('fixtures/docs/DocsVueIntegrationMinimalExample.vue'),
+      fixture('fixtures/docs/DocsVueIntegrationComposableExample.vue'),
+      fixture('fixtures/docs/DocsVueIntegrationProviderExample.vue'),
+    ])
+  })
+
+  test('vue-integration.md effectScope example is a compiled fixture', () => {
+    expect(codeBlocks('apps/docs/guide/vue-integration.md', 'ts')[0]).toBe(
+      fixture('fixtures/docs/DocsVueIntegrationScopeExample.ts'),
+    )
+  })
+
+  test('custom-blocks.md TypeScript steps compile together as one fixture', () => {
+    expect(codeBlocks('apps/docs/guide/custom-blocks.md', 'ts').join('\n')).toBe(
+      fixture('fixtures/docs/DocsCustomBlocksExample.ts'),
+    )
+  })
+
+  test.each([
+    [1, 'fixtures/docs/DocsTypescriptActionsExample.ts'],
+    [2, 'fixtures/docs/DocsTypescriptBlocksExample.ts'],
+    [3, 'fixtures/docs/DocsTypescriptVueExample.ts'],
+  ])('typescript.md TypeScript block %i matches %s', (index, path) => {
+    expect(codeBlocks('apps/docs/guide/typescript.md', 'ts')[index]).toBe(fixture(path))
   })
 
   test('message interaction example', () => {

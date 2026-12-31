@@ -36,22 +36,31 @@ export type MessageInteraction = BlockInteraction & {
  * Host-owned presentation state, keyed by block id within one message. It is a
  * separate channel from `block.data` on purpose: stream payloads cannot set it.
  */
-export type BlockHostStates = Readonly<Record<string, object>>
+export type BlockHostStates<TState extends object = object> = Readonly<Record<string, TState>>
 
 /**
  * Own-property lookup: block ids come from the stream, so an id such as
  * `constructor` must not resolve to something inherited from `Object`.
  */
-export function getBlockHostState(
-  states: BlockHostStates | undefined,
+export function getBlockHostState<TState extends object = object>(
+  states: BlockHostStates<TState> | undefined,
   blockId: string,
-): object | undefined {
+): TState | undefined {
   return states && Object.hasOwn(states, blockId) ? states[blockId] : undefined
+}
+
+/** Identity of a draft that `BlockRenderer` dropped (its content is not forwarded). */
+export type RejectedBlockInteraction = {
+  blockId: string
+  name: string
 }
 
 /**
  * Validate a component draft and attach the block identity. Returns `null` when
  * the draft is malformed or its payload is not bounded, plain JSON data.
+ *
+ * The payload is copied after inspection, so later changes to the component's
+ * object (or a reactive proxy) cannot alter what the host received.
  */
 export function createBlockInteraction(
   block: CustomBlock,
@@ -71,5 +80,8 @@ export function createBlockInteraction(
     maxBytes: PROTOCOL_LIMITS.maxActionPayloadBytes,
     path: 'payload',
   })
-  return inspection.ok ? { ...identity, payload } : null
+  if (!inspection.ok) return null
+  // Plain JSON was just verified, so a JSON round trip is a faithful deep copy
+  // (structuredClone would reject reactive proxies).
+  return { ...identity, payload: JSON.parse(JSON.stringify(payload)) as unknown }
 }

@@ -13,10 +13,34 @@ import {
   type StreamEvent,
   validateStreamEvent,
 } from '@convui/protocol'
+import { readdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { z } from 'zod'
 
+const require = createRequire(import.meta.url)
+
+/** Compiled JavaScript files of a package's dist directory. */
+function distFiles(pkg: string): string[] {
+  const dist = join(dirname(require.resolve(`${pkg}/package.json`)), 'dist')
+  return readdirSync(dist, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.js'))
+    .map((file) => join(dist, file))
+}
+
 describe('core without Vue', () => {
+  test.each([['@convui/protocol'], ['@convui/core']])('%s dist never imports vue', (pkg) => {
+    const files = distFiles(pkg)
+    expect(files.length).toBeGreaterThan(0)
+    for (const file of files) {
+      const source = readFileSync(file, 'utf8')
+      expect(source, file).not.toMatch(
+        /(?:from\s*|import\s*\(\s*|require\(\s*)['"](?:vue|@vue\/[^'"]+|@convui\/vue)['"]/,
+      )
+    }
+  })
+
   test('ConversationEngine + MockTransport works with no vue import', async () => {
     const engine = new ConversationEngine({
       transport: new MockTransport({ delayMs: 0, scenario: 'success' }),

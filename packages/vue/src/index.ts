@@ -29,12 +29,16 @@ export type {
   UseConversationReturn,
   ConversationContext,
   RegisterBlockOptions,
+  BlockSchema,
+  BlockComponentProps,
   MessageSource,
 } from './types'
 
 // --- Stable: components ------------------------------------------------------
 export { BlockRenderer } from './components/BlockRenderer'
+export type { BlockRendererSlots } from './components/BlockRenderer'
 export { MessageRenderer } from './components/MessageRenderer'
+export type { MessageRendererSlots } from './components/MessageRenderer'
 export { ConversationProvider } from './components/ConversationProvider'
 export type { ConversationProviderSlots } from './components/ConversationProvider'
 
@@ -45,6 +49,7 @@ export type {
   BlockInteraction,
   BlockInteractionDraft,
   MessageInteraction,
+  RejectedBlockInteraction,
 } from './interaction'
 
 // --- Stable: Vue block component registry ------------------------------------
@@ -54,6 +59,7 @@ export {
   getDefaultBlockComponentRegistry,
   registerBlock,
 } from './registry/block-components'
+export type { BlockComponentEntry, BlockComponentOptions } from './registry/block-components'
 
 // --- Injection keys (stable for advanced hosts) ------------------------------
 export {

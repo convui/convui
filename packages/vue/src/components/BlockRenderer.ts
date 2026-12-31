@@ -14,13 +14,38 @@ import type {
   TextBlock,
 } from '@convui/protocol'
 import { isReservedBlockTypeName } from '@convui/protocol'
-import { defineComponent, h, inject, warn, type Component, type PropType, type VNode } from 'vue'
+import {
+  defineComponent,
+  h,
+  inject,
+  useId,
+  warn,
+  type Component,
+  type PropType,
+  type SlotsType,
+  type VNode,
+  type VNodeChild,
+} from 'vue'
 
 import { blockComponentsKey } from '../context'
-import { createBlockInteraction, type BlockInteraction } from '../interaction'
-import { getDefaultBlockComponentRegistry } from '../registry/block-components'
+import {
+  createBlockInteraction,
+  type BlockInteraction,
+  type RejectedBlockInteraction,
+} from '../interaction'
+import {
+  getDefaultBlockComponentRegistry,
+  isAsyncComponent,
+  type BlockComponentEntry,
+} from '../registry/block-components'
 import { useConversationContext } from '../composables/useConversationContext'
 import type { BlockComponentRegistry } from '../registry/block-components'
+
+/** Slots exposed by {@link BlockRenderer}. */
+export type BlockRendererSlots = {
+  /** Replaces the built-in rendering when no component is registered for the block. */
+  default?: (props: { block: Block }) => VNodeChild
+}
 
 /**
  * Resolve a Vue component for a block without letting custom names collide with
@@ -30,22 +55,71 @@ import type { BlockComponentRegistry } from '../registry/block-components'
 function resolveBlockComponent(
   block: Block,
   components: BlockComponentRegistry,
-): ReturnType<BlockComponentRegistry['get']> {
+): BlockComponentEntry | undefined {
   if (block.type === 'custom') {
     const name = (block as CustomBlock).data.name
     if (isReservedBlockTypeName(name)) {
-      return components.get('custom')
+      return components.getEntry('custom')
     }
-    return components.get(name) ?? components.get('custom')
+    return components.getEntry(name) ?? components.getEntry('custom')
   }
-  return components.get(block.type)
+  return components.getEntry(block.type)
 }
 
-/** True when a component declares `name` in its runtime `emits` / `props` option. */
-function declares(component: Component, option: 'emits' | 'props', name: string): boolean {
-  const declared: unknown = Reflect.get(component, option)
-  if (Array.isArray(declared)) return declared.includes(name)
-  return typeof declared === 'object' && declared !== null && Object.hasOwn(declared, name)
+type DeclarationOption = 'emits' | 'props'
+
+/**
+ * Runtime `emits` / `props` declarations of a component, including those
+ * inherited through `extends` and `mixins`. `undefined` when nothing declares
+ * the option (the component then receives everything as attrs / listeners).
+ */
+function declaredNames(
+  component: unknown,
+  option: DeclarationOption,
+  seen = new Set<unknown>(),
+): Set<string> | undefined {
+  if ((typeof component !== 'object' && typeof component !== 'function') || component === null) {
+    return undefined
+  }
+  if (seen.has(component)) return undefined
+  seen.add(component)
+
+  let names: Set<string> | undefined
+  const add = (list: Iterable<string>) => {
+    names ??= new Set()
+    for (const name of list) names.add(name)
+  }
+  const own: unknown = Reflect.get(component, option)
+  if (Array.isArray(own)) add(own.filter((n): n is string => typeof n === 'string'))
+  else if (typeof own === 'object' && own !== null) add(Object.keys(own))
+
+  const parents = [Reflect.get(component, 'extends'), ...arrayOf(Reflect.get(component, 'mixins'))]
+  for (const parent of parents) {
+    const inherited = declaredNames(parent, option, seen)
+    if (inherited) add(inherited)
+  }
+  return names
+}
+
+function arrayOf(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
+/** True when the component declares `name` (own, `extends` or `mixins`). */
+function declares(component: Component, option: DeclarationOption, name: string): boolean {
+  return declaredNames(component, option)?.has(name) ?? false
+}
+
+/**
+ * True when passing `name` reaches the component as a prop / emit listener:
+ * it declares it, or declares nothing of that kind (attrs-based and functional
+ * components), or it is an async wrapper, which forwards everything to the
+ * loaded component.
+ */
+function accepts(component: Component, option: DeclarationOption, name: string): boolean {
+  if (isAsyncComponent(component)) return true
+  const names = declaredNames(component, option)
+  return names === undefined || names.has(name)
 }
 
 function renderText(block: TextBlock): VNode {
@@ -63,7 +137,8 @@ function renderFallback(block: FallbackBlock): VNode {
     {
       'data-block-type': 'fallback',
       'data-block-id': block.id,
-      role: 'alert',
+      // Not `alert`: every fallback of a reloaded transcript would be announced.
+      role: 'status',
     },
     [
       h('span', { 'data-fallback-reason': true }, block.data.reason),
@@ -100,7 +175,7 @@ function renderTable(block: TableBlock): VNode {
       h(
         'tr',
         {},
-        block.data.columns.map((col, i) => h('th', { key: i }, col)),
+        block.data.columns.map((col, i) => h('th', { key: i, scope: 'col' }, col)),
       ),
     ),
     h(
@@ -118,17 +193,23 @@ function renderTable(block: TableBlock): VNode {
 }
 
 function renderProgress(block: ProgressBlock): VNode {
+  const { value, indeterminate } = block.data
+  const label = block.data.label || undefined
   return h(
     'div',
     {
       'data-block-type': 'progress',
       'data-block-id': block.id,
       role: 'progressbar',
-      'aria-valuenow': block.data.indeterminate ? undefined : block.data.value,
+      // Text content does not name a progressbar: the label must be explicit.
+      'aria-label': label ?? 'Progress',
+      'aria-valuenow': indeterminate ? undefined : value,
       'aria-valuemin': 0,
       'aria-valuemax': 100,
+      'aria-valuetext': indeterminate ? 'In progress' : `${value}%`,
+      'data-indeterminate': indeterminate ? 'true' : undefined,
     },
-    block.data.label ?? String(block.data.value),
+    label ?? (indeterminate ? 'In progress' : `${value}%`),
   )
 }
 
@@ -136,13 +217,17 @@ function renderChecklist(block: ChecklistBlock): VNode {
   return h(
     'ul',
     { 'data-block-type': 'checklist', 'data-block-id': block.id },
-    block.data.items.map((item) =>
-      h(
-        'li',
-        { key: item.id, 'data-checked': item.checked === true ? 'true' : 'false' },
-        item.label,
-      ),
-    ),
+    block.data.items.map((item) => {
+      const checked = item.checked === true
+      // A read-only native checkbox states the item's state to assistive tech.
+      return h('li', { key: item.id, 'data-checked': checked ? 'true' : 'false' }, [
+        h('label', {}, [
+          h('input', { type: 'checkbox', checked, disabled: true, 'data-checklist-state': true }),
+          ' ',
+          item.label,
+        ]),
+      ])
+    }),
   )
 }
 
@@ -158,6 +243,8 @@ function renderActions(block: ActionsBlock, emitAction: (item: ActionItem) => vo
           type: 'button',
           'data-action-id': item.id,
           'data-variant': item.variant,
+          // UI hint only: the host ActionRegistry enforces confirmation.
+          'data-requires-confirmation': item.requiresConfirmation ? 'true' : undefined,
           onClick: () => emitAction(item),
         },
         item.label,
@@ -170,29 +257,41 @@ function renderConfirmation(
   block: ConfirmationBlock,
   emitConfirm: () => void,
   emitCancel: () => void,
+  titleId: string,
 ): VNode {
-  return h('div', { 'data-block-type': 'confirmation', 'data-block-id': block.id }, [
-    h('div', { 'data-confirmation-title': true }, block.data.title),
-    block.data.message ? h('div', { 'data-confirmation-message': true }, block.data.message) : null,
-    h(
-      'button',
-      {
-        type: 'button',
-        'data-confirmation-confirm': true,
-        onClick: emitConfirm,
-      },
-      block.data.confirmLabel ?? 'Confirm',
-    ),
-    h(
-      'button',
-      {
-        type: 'button',
-        'data-confirmation-cancel': true,
-        onClick: emitCancel,
-      },
-      block.data.cancelLabel ?? 'Cancel',
-    ),
-  ])
+  return h(
+    'div',
+    {
+      'data-block-type': 'confirmation',
+      'data-block-id': block.id,
+      role: 'group',
+      'aria-labelledby': titleId,
+    },
+    [
+      h('div', { id: titleId, 'data-confirmation-title': true }, block.data.title),
+      block.data.message
+        ? h('div', { 'data-confirmation-message': true }, block.data.message)
+        : null,
+      h(
+        'button',
+        {
+          type: 'button',
+          'data-confirmation-confirm': true,
+          onClick: emitConfirm,
+        },
+        block.data.confirmLabel ?? 'Confirm',
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          'data-confirmation-cancel': true,
+          onClick: emitCancel,
+        },
+        block.data.cancelLabel ?? 'Cancel',
+      ),
+    ],
+  )
 }
 
 function renderCustomFallback(block: CustomBlock): VNode {
@@ -212,6 +311,7 @@ function renderBuiltIn(
   emitAction: (item: ActionItem) => void,
   emitConfirm: () => void,
   emitCancel: () => void,
+  titleId: string,
 ): VNode {
   switch (block.type) {
     case 'text':
@@ -233,14 +333,27 @@ function renderBuiltIn(
     case 'actions':
       return renderActions(block, emitAction)
     case 'confirmation':
-      return renderConfirmation(block, emitConfirm, emitCancel)
+      return renderConfirmation(block, emitConfirm, emitCancel, titleId)
     case 'custom':
       return renderCustomFallback(block)
     default: {
       const _exhaustive: never = block
-      return h('div', { 'data-block-type': 'unknown' }, String((_exhaustive as Block).type))
+      const unknown = _exhaustive as Block
+      return h(
+        'div',
+        { 'data-block-type': 'unknown', 'data-block-id': unknown.id },
+        String(unknown.type),
+      )
     }
   }
+}
+
+const warnedComponents = new WeakSet<object>()
+
+function warnOnce(component: Component, message: string): void {
+  if (warnedComponents.has(component)) return
+  warnedComponents.add(component)
+  warn(message)
 }
 
 export const BlockRenderer = defineComponent({
@@ -265,42 +378,75 @@ export const BlockRenderer = defineComponent({
     cancel: () => true,
     /** Validated UI intent from a custom block, with the block identity attached. */
     interaction: (_interaction: BlockInteraction) => true,
+    /** A custom block emitted a malformed interaction; it was dropped. */
+    interactionRejected: (_rejected: RejectedBlockInteraction) => true,
   },
+  slots: Object as SlotsType<BlockRendererSlots>,
   setup(props, { emit, slots }) {
     const conversation = useConversationContext({ optional: true })
     const injectedComponents = inject(blockComponentsKey, undefined)
+    const titleId = `convui-confirmation-${useId()}`
 
+    // Nearest provided registry first (a ConversationProvider provides its own).
     const resolveComponents = () =>
-      conversation?.blockComponents ?? injectedComponents ?? getDefaultBlockComponentRegistry()
+      injectedComponents ?? conversation?.blockComponents ?? getDefaultBlockComponentRegistry()
 
     return () => {
       const block = props.block
-      const components = resolveComponents()
-      const Custom = resolveBlockComponent(block, components)
+      const entry = resolveBlockComponent(block, resolveComponents())
 
-      // Components that declare `interaction` own their event vocabulary: a local
-      // `cancel` (upload) or `confirm` (time slot) must not reach the host as the
-      // answer to a ConfirmationBlock, so only the interaction is forwarded.
-      if (Custom && block.type === 'custom' && declares(Custom, 'emits', 'interaction')) {
-        return h(Custom, {
-          block,
-          ...(props.hostState !== undefined && declares(Custom, 'props', 'hostState')
+      if (entry) {
+        const Custom = entry.component
+        const blockProp = accepts(Custom, 'props', 'block') ? { block } : {}
+        if (!blockProp.block) {
+          warnOnce(
+            Custom,
+            'BlockRenderer: a registered block component does not declare a `block` prop',
+          )
+        }
+        const hostState =
+          block.type === 'custom' &&
+          props.hostState !== undefined &&
+          (isAsyncComponent(Custom) || declares(Custom, 'props', 'hostState'))
             ? { hostState: props.hostState }
-            : {}),
-          onInteraction: (draft: unknown) => {
-            const interaction = createBlockInteraction(block, draft)
-            if (interaction) emit('interaction', interaction)
-            else warn(`BlockRenderer: dropped a malformed interaction from "${block.data.name}"`)
-          },
-        })
-      }
+            : {}
 
-      if (Custom) {
+        // Interactive components own their event vocabulary: a local `cancel`
+        // (upload) or `confirm` (time slot) must not reach the host as the answer
+        // to a ConfirmationBlock, so only the interaction is forwarded. The
+        // registration flag wins; otherwise the declared emits decide (an async
+        // wrapper declares none, so it must be registered with `interactive`).
+        const interactive =
+          block.type === 'custom' &&
+          (entry.interactive ??
+            (!isAsyncComponent(Custom) && declares(Custom, 'emits', 'interaction')))
+
+        if (interactive) {
+          return h(Custom, {
+            ...blockProp,
+            ...hostState,
+            onInteraction: (draft: unknown) => {
+              const interaction = createBlockInteraction(block, draft)
+              if (interaction) {
+                emit('interaction', interaction)
+                return
+              }
+              warn(`BlockRenderer: dropped a malformed interaction from "${block.data.name}"`)
+              emit('interactionRejected', { blockId: block.id, name: block.data.name })
+            },
+          })
+        }
+
+        // Legacy vocabulary. Listeners the component does not declare are left
+        // out, so they never fall through to DOM events of its root element.
         return h(Custom, {
-          block,
-          onAction: (item: ActionItem) => emit('action', item),
-          onConfirm: () => emit('confirm'),
-          onCancel: () => emit('cancel'),
+          ...blockProp,
+          ...hostState,
+          ...(accepts(Custom, 'emits', 'action')
+            ? { onAction: (item: ActionItem) => emit('action', item) }
+            : {}),
+          ...(accepts(Custom, 'emits', 'confirm') ? { onConfirm: () => emit('confirm') } : {}),
+          ...(accepts(Custom, 'emits', 'cancel') ? { onCancel: () => emit('cancel') } : {}),
         })
       }
 
@@ -313,6 +459,7 @@ export const BlockRenderer = defineComponent({
         (item) => emit('action', item),
         () => emit('confirm'),
         () => emit('cancel'),
+        titleId,
       )
     }
   },

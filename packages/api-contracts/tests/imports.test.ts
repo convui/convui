@@ -1,9 +1,20 @@
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, test } from 'vitest'
 
 const require = createRequire(import.meta.url)
+
+type ConditionalEntry = { types?: string; import?: string }
+
+function readPackage(pkg: string): {
+  dir: string
+  json: { exports?: Record<string, string | ConditionalEntry> }
+} {
+  const pkgJsonPath = require.resolve(`${pkg}/package.json`)
+  return { dir: dirname(pkgJsonPath), json: require(pkgJsonPath) }
+}
 
 function resolveExport(pkg: string, subpath = '.'): string {
   const pkgJsonPath = require.resolve(`${pkg}/package.json`)
@@ -31,6 +42,34 @@ describe('package entrypoint resolution (dist)', () => {
     (pkg) => {
       const resolved = resolveExport(pkg)
       expect(resolved.replace(/\\/g, '/')).toMatch(/\/dist\/index\.js$/)
+      expect(existsSync(resolved)).toBe(true)
+    },
+  )
+
+  test.each([['@convui/protocol'], ['@convui/core'], ['@convui/vue'], ['@convui/ui']] as const)(
+    '%s root export lists `types` first and both files exist',
+    (pkg) => {
+      const { dir, json } = readPackage(pkg)
+      const entry = json.exports?.['.']
+      expect(typeof entry).toBe('object')
+      const conditions = entry as ConditionalEntry
+      expect(Object.keys(conditions)[0]).toBe('types')
+      expect(conditions.types).toMatch(/\.d\.ts$/)
+      expect(existsSync(join(dir, conditions.types!))).toBe(true)
+      expect(existsSync(join(dir, conditions.import!))).toBe(true)
+    },
+  )
+
+  test('bare specifiers resolve through `exports` to the same dist modules', async () => {
+    const byName = await import('@convui/vue')
+    const byPath = await import(pathToFileURL(resolveExport('@convui/vue')).href)
+    expect(byName.useConversation).toBe(byPath.useConversation)
+  })
+
+  test.each([['@convui/vue/src/index'], ['@convui/vue/dist/index.js'], ['@convui/core/src/index']])(
+    'deep import %s is blocked by the exports map',
+    async (specifier) => {
+      await expect(import(/* @vite-ignore */ specifier)).rejects.toThrow()
     },
   )
 
