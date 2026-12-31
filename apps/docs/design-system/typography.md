@@ -1,8 +1,11 @@
 # Typography
 
 Convui Organic is the default UI face (SIL OFL 1.1, variable 100–800 plus static
-weights 100–800, Latin with accents). IBM Plex Mono is used for code. Loading the fonts
-is optional: without `fonts.css` the system fallbacks apply.
+weights 100–800, Latin with accents). Import `@convui/ui/fonts.css` (or
+`fonts-static.css`) to load it: `@convui/ui` and `style.css` do not load fonts, and without
+the font stylesheet the system fallbacks apply. IBM Plex Mono is preferred for code but is
+not bundled: it applies only when the host installs or loads it, otherwise the system
+monospace stack is used.
 
 <div class="convui-demo convui-theme convui-theme--default vp-raw">
   <div class="convui-type-specimen">

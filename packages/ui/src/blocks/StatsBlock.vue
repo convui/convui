@@ -11,7 +11,8 @@ defineProps<{
     <div v-for="(item, index) in block.data.items" :key="index" class="convui-block-stats__item">
       <dt class="convui-block-stats__label">{{ item.label }}</dt>
       <dd class="convui-block-stats__value">{{ item.value }}</dd>
-      <p v-if="item.hint" class="convui-block-stats__hint">{{ item.hint }}</p>
+      <!-- A second description of the term: only dt / dd are valid inside a dl group. -->
+      <dd v-if="item.hint" class="convui-block-stats__hint">{{ item.hint }}</dd>
     </div>
   </dl>
 </template>

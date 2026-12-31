@@ -132,7 +132,7 @@ default count line.
 
 ### Emits and slots
 
-None. Uses [Icon](./icon) chevron on each row.
+None. Uses an [Icon](./icon) chevron on each row that links somewhere.
 
 ## Tokens
 
@@ -144,7 +144,11 @@ None. Uses [Icon](./icon) chevron on each row.
 ## Accessibility
 
 - List semantics via `ul` / `li`.
-- Unsafe or missing URLs render as plain text titles (not clickable).
+- Unsafe or missing URLs render as plain text titles (not clickable) and have no
+  chevron.
+- Links open in a new tab and say so to screen readers ("opens in a new tab").
+- Each linked item shows its real host name next to the title: the title is written by
+  the model, the host is where the link goes.
 
 ## Usage guidelines
 
@@ -154,7 +158,8 @@ None. Uses [Icon](./icon) chevron on each row.
 ## Limitations and security
 
 - `javascript:`, `data:`, relative, and other non-http(s) URLs are **never**
-  linked.
+  linked, and neither are URLs with credentials (`https://bank.example@evil.example/`,
+  where the user info hides the real host).
 - Item and string budgets follow generative Zod schemas.
 - Does not fetch or preview remote content.
 

@@ -17,8 +17,6 @@ import { Button, TextField } from '@convui/ui'
   </div>
 </div>
 
-| `--convui-space-6` | `2rem` (32px) |
-
 ## Control heights
 
 Use `--convui-control-height` for a standard target and `--convui-control-height-sm` for compact controls. Keep targets separate enough to avoid accidental activation. Set form rows to a shared gap and align grouped actions with the field edge.

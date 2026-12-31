@@ -28,6 +28,12 @@ const props = withDefaults(
     embedded?: boolean
     /** Hide the built-in Attach button (Composer toolbar owns the trigger). */
     hideTrigger?: boolean
+    /** Accessible name of the attachment list. */
+    listLabel?: string
+    /** Verb of each chip's remove button; the file name is appended ("Remove report.pdf"). */
+    removeLabel?: string
+    /** Hint next to the Attach button when drag and drop is enabled. */
+    dropHint?: string
   }>(),
   {
     modelValue: undefined,
@@ -41,6 +47,9 @@ const props = withDefaults(
     inputLabel: 'Choose files to attach',
     embedded: false,
     hideTrigger: false,
+    listLabel: 'Attachments',
+    removeLabel: 'Remove',
+    dropHint: 'or drop files here',
   },
 )
 
@@ -63,6 +72,7 @@ defineSlots<{
 }>()
 
 const inputRef = ref<HTMLInputElement | null>(null)
+const rootRef = ref<HTMLElement | null>(null)
 const inputId = useId()
 const dragging = ref(false)
 const ownedUrls = new Set<string>()
@@ -263,11 +273,37 @@ function onInputChange(event: Event) {
 
 function removeItem(id: string) {
   if (props.disabled) return
+  const index = items.value.findIndex((item) => item.id === id)
+  const hadFocus =
+    typeof document !== 'undefined' &&
+    (rootRef.value
+      ?.querySelectorAll('.convui-attachment-composer__chip')
+      [index]?.contains(document.activeElement) ??
+      false)
   // Do not revoke here. Owned URLs are revoked only after the item leaves the
   // effective `items` list (accepted remove / unmount). Rejected controlled
   // removes keep the preview intact.
   commit(items.value.filter((item) => item.id !== id))
   emit('remove', id)
+  if (hadFocus) void nextTick(() => focusAfterRemove(index))
+}
+
+/**
+ * The removed chip took the focused button with it: move focus to the chip now at
+ * that position (or the previous one), else to the Attach button.
+ */
+function focusAfterRemove(index: number) {
+  const root = rootRef.value
+  if (!root || (document.activeElement && root.contains(document.activeElement))) return
+  const buttons = [
+    ...root.querySelectorAll<HTMLButtonElement>(
+      '.convui-attachment-composer__chip button:not(:disabled)',
+    ),
+  ]
+  const target =
+    buttons[Math.min(index, buttons.length - 1)] ??
+    root.querySelector<HTMLButtonElement>('.convui-attachment-composer__actions button')
+  target?.focus()
 }
 
 function onDragEnter(event: DragEvent) {
@@ -360,7 +396,7 @@ function isIndeterminateProgress(progress: unknown): boolean {
 
 function statusMeta(item: AttachmentItem): string {
   if (item.status === 'error') {
-    return item.error?.trim() || 'Upload failed · Retry'
+    return item.error?.trim() || 'Upload failed'
   }
   if (item.status === 'uploading') {
     const normalized = normalizeUploadProgress(item.progress)
@@ -380,6 +416,7 @@ defineExpose({
 
 <template>
   <div
+    ref="rootRef"
     class="convui-attachment-composer"
     :class="{
       'convui-attachment-composer--disabled': disabled,
@@ -397,7 +434,7 @@ defineExpose({
       <slot />
     </div>
 
-    <ul v-if="items.length" class="convui-attachment-composer__list" aria-label="Attachments">
+    <ul v-if="items.length" class="convui-attachment-composer__list" :aria-label="listLabel">
       <li
         v-for="item in items"
         :key="item.id"
@@ -448,7 +485,7 @@ defineExpose({
             </span>
           </span>
           <IconButton
-            label="Remove attachment"
+            :label="`${removeLabel} ${item.name}`"
             icon="close"
             size="sm"
             variant="ghost"
@@ -483,7 +520,7 @@ defineExpose({
         {{ attachLabel }}
       </Button>
       <span v-if="dragAndDrop && !embedded" class="convui-attachment-composer__hint">
-        or drop files here
+        {{ dropHint }}
       </span>
     </div>
   </div>

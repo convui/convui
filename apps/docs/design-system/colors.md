@@ -25,15 +25,26 @@ import { Button, StatusBadge, TextField } from '@convui/ui'
 `--convui-border` is for decorative separators and outlines (cards, menus, the
 Selection row). `--convui-control-border` is the outline of interactive controls
 (TextField, checkbox and radio controls, outline IconButton, secondary Button). Its
-contrast is checked against both theme surfaces (see [Contrast](./accessibility#contrast)).
+contrast is checked against both theme surfaces and the subtle hover fill (see
+[Contrast](./accessibility#contrast)). The Composer follows the Figma Conversation V2
+specimen and keeps the decorative `--convui-border` outline.
+
+`--convui-focus` and `--convui-message-outgoing-background` are aliases of
+`--convui-primary`: overriding the primary color moves both.
 
 ### Feedback
 
-<TokenSwatches :tokens="['success', 'success-surface', 'warning', 'warning-surface', 'danger', 'danger-surface', 'danger-hover']" :pairs="{ danger: 'danger-foreground', 'danger-hover': 'danger-foreground', 'success-surface': 'success', 'warning-surface': 'warning', 'danger-surface': 'danger' }" />
+<TokenSwatches :tokens="['success', 'success-surface', 'warning', 'warning-surface', 'danger', 'danger-surface', 'danger-hover', 'danger-pressed']" :pairs="{ success: 'success-foreground', warning: 'warning-foreground', danger: 'danger-foreground', 'danger-hover': 'danger-foreground', 'danger-pressed': 'danger-foreground', 'success-surface': 'success', 'warning-surface': 'warning', 'danger-surface': 'danger' }" />
 
 
-Use `--convui-danger-foreground` for text and icons on a solid danger fill. Feedback
+Use `--convui-danger-foreground`, `--convui-success-foreground` and
+`--convui-warning-foreground` for text and icons on a solid feedback fill. Feedback
 surfaces (`*-surface`) carry the matching feedback color as text.
+
+`--convui-danger-hover` and `--convui-danger-pressed` are explicit palette steps (no
+`color-mix`): in Light both darken the red; in Dark hover lightens and pressed darkens,
+like the primary action. The Figma library has no destructive button, so these values are
+a code decision pending a Figma specimen.
 
 ### Conversation
 
@@ -59,13 +70,13 @@ The Figma action matrix:
 | Default | Semantic role (`primary`, `surface`, …) |
 | Hover | `action-subtle-hover` on subtle controls, `action-solid-hover` on solid ones, `danger-hover` on destructive ones |
 | Pressed | `action-subtle-pressed`, `action-solid-pressed`, `danger-pressed` |
-| Focus-visible | `--convui-focus` at `--convui-focus-ring-width` (2px); never removed without a replacement |
+| Focus-visible | `--convui-focus` at `--convui-focus-ring-width` (2px): an inner border on fields and outline controls (TextField keeps the Figma 1px focus border, ≥ 3:1 on the field), plus an outer ring with a 2px gap on solid fills (primary and danger Button, solid IconButton) and on fields in an error state. Never removed without a replacement; forced-colors mode draws it as a `Highlight` outline |
 | Disabled | `disabled-surface` + `disabled-foreground`, plus `cursor: not-allowed` |
 | Loading | `aria-busy="true"`, `loading-foreground`, a spinner or skeleton (see [Motion](./motion)) |
-| Selected | `selected-surface` / `selected-foreground`, with `selected-indicator` for checks and marks |
+| Selected | `selected-indicator` for checks, dots and marks. `selected-surface` / `selected-foreground` are reserved for selected rows and are not read by the bundled components yet (validate their contrast before you use them) |
 | Invalid | `invalid-border` + `invalid-foreground` message, optional `invalid-surface` |
 
-The disabled foreground and fill maintain 4.68:1 contrast in each bundled theme. Disabled controls use a softer boundary and remain outside keyboard navigation when rendered as native disabled inputs or buttons.
+The disabled foreground and fill keep at least 4.5:1 contrast in each bundled theme (checked by the token tests). Disabled controls use a softer boundary and remain outside keyboard navigation when rendered as native disabled inputs or buttons.
 
 ## Palette
 

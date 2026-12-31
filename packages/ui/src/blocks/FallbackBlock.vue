@@ -27,7 +27,6 @@ const detail = computed(() => {
     class="convui-block convui-block-fallback"
     :data-block-id="block.id"
     data-block-type="fallback"
-    role="alert"
   >
     <span
       class="convui-block-fallback__reason"

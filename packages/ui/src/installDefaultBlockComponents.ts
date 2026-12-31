@@ -29,11 +29,17 @@ const DEFAULT_BLOCKS = [
 
 /**
  * Register styled UI block components on a Vue BlockComponentRegistry.
- * Pass a dedicated registry for isolation, or omit to use the shared default.
+ *
+ * Pass a dedicated registry (`createBlockComponentRegistry()`) for isolation. Omitting
+ * it mutates the **process-wide** default registry: fine for a single client-side app,
+ * but on a server (SSR) that registry is shared by every request, so always pass a
+ * registry there. The argument stays optional for compatibility; a future major
+ * version may make it required (unlike `registerGenerativeBlocks`, which already is).
  *
  * Custom blocks resolve as:
  * 1. `registerBlock(data.name, …)` for named components (e.g. product-card)
- * 2. else the default `'custom'` entry (JSON preview via CustomBlock)
+ * 2. else the default `'custom'` entry (CustomBlock: a neutral "can't be displayed"
+ *    notice; its JSON preview is a `showPreview` development option)
  * 3. else headless built-in in `@convui/vue` BlockRenderer
  *
  * Host schemas for custom payloads are registered separately on

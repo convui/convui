@@ -8,7 +8,8 @@
  *   3. Component tokens — optional hooks read by component styles with a
  *      semantic fallback, e.g. `var(--convui-button-danger-background, var(--convui-danger))`.
  *
- * Every hex value used by the bundled themes lives here exactly once. Components
+ * Every hex value used by the bundled themes lives here exactly once, and each scale is
+ * ordered by lightness (a higher step is never lighter than a lower one). Components
  * must not read primitives directly: use semantic tokens so themes stay swappable.
  *
  * Scoped to theme roots (never `:root`), so several themes can coexist in one
@@ -35,12 +36,12 @@
   --convui-color-graphite-300: #b7c2cd;
   --convui-color-graphite-325: #b8c0c5;
   --convui-color-graphite-350: #a6b2bd;
-  /* Control borders (F04 Primitives proposal, pending visual approval). */
-  --convui-color-graphite-400: #7a8794;
-  --convui-color-graphite-450: #7d8e9f;
+  /* Control borders (approved: ≥ 3:1 on the surfaces a control sits on). */
+  --convui-color-graphite-375: #8c9cad;
+  --convui-color-graphite-425: #6f7d8c;
   --convui-color-graphite-475: #687686;
+  --convui-color-graphite-490: #566575;
   --convui-color-graphite-500: #526273;
-  --convui-color-graphite-550: #566575;
   --convui-color-graphite-600: #52606d;
   --convui-color-graphite-700: #485462;
   --convui-color-graphite-750: #394554;
@@ -48,6 +49,9 @@
   --convui-color-graphite-825: #354352;
   --convui-color-graphite-850: #2a3645;
   --convui-color-graphite-900: #202a36;
+  /* Elevation ink (shadows only). */
+  --convui-color-graphite-950: #13171f;
+  --convui-color-black: #000000;
 
   /* Sand — paper and gold accent */
   --convui-color-sand-50: #f2f1eb;
@@ -67,9 +71,13 @@
   --convui-color-amber-700: #785716;
   --convui-color-amber-900: #453c26;
 
-  /* Feedback — red */
+  /* Feedback — red (200/400 and 800/850 are the destructive hover/pressed steps). */
   --convui-color-red-50: #f8e7e5;
+  --convui-color-red-200: #f7bdb8;
   --convui-color-red-300: #f4a7a1;
+  --convui-color-red-400: #e48780;
   --convui-color-red-700: #9b3e39;
+  --convui-color-red-800: #87352f;
+  --convui-color-red-850: #7a2f2a;
   --convui-color-red-900: #492d30;
 }

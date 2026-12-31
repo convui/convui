@@ -130,7 +130,7 @@ Detail is shown when present (typical for approved).
 | `hostState` | Shows |
 | --- | --- |
 | `pending` + `invocationId` | Approve / Reject |
-| `executing` + `invocationId` | Approve loading, Reject disabled |
+| `executing` + `invocationId` | Approve loading, Reject unavailable (`aria-disabled`, keeps focus) |
 | `approved` / `rejected` | Result and Done / Revise |
 | `error` | `message` as an alert and Revise |
 | omitted or without a valid `invocationId`, payload `pending` | Approve / Reject disabled |
@@ -244,6 +244,23 @@ confirm or cancel an invocation.
 | `data` | `ApprovalPayload` | — | Standalone when `block` is omitted |
 | `hostState` | `ApprovalHostState` | — | State derived from `ActionRegistry`; never read from the payload |
 
+`ApprovalHostState` with `pending` / `executing` and an `invocationId` may also carry
+host-written consent text (`ConsentHostText`): `summary` (what will run), and
+`approveLabel` / `rejectLabel`. When present, `summary` is shown above the model's
+message and the labels replace the payload labels on the decision buttons. Without
+them the payload labels are used, as before.
+
+```ts
+const hostState: ApprovalHostState = {
+  status: 'pending',
+  invocationId: pending.invocationId,
+  // From your ActionRegistry entry, never from the model payload:
+  summary: 'Delete 3 customer records',
+  approveLabel: 'Delete records',
+  rejectLabel: 'Keep records',
+}
+```
+
 `ApprovalPayload`: `state` (`pending` \| `approved` \| `rejected`), `title`,
 optional `message`, `detail` (`code` + `meta`), result messages, button labels
 (`approveLabel`, `rejectLabel`, `doneLabel`, `reviseLabel`), `actionId`
@@ -299,6 +316,12 @@ None. Uses [Button](./button) and [Icon](./icon).
 - `actionId` is a UI hint, not authorization.
 - Privileged operations require server-side checks.
 - AI-generated confirmation is not user consent.
+- **Everything in the payload is written by the model**: title, message, `detail` and
+  the button labels. A manipulated model can label Approve as "Cancel" or describe a
+  different action than the pending invocation. The click always answers the real
+  invocation, so pass the host's own `summary`, `approveLabel` and `rejectLabel` in
+  `hostState` for any action with consequences; the model text is then only a
+  complement.
 
 ## Loading
 

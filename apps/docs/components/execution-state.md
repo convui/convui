@@ -221,7 +221,8 @@ function onRetry(): void {
 
 - Root is `role="status"` with `aria-live="polite"` (off while `streaming` to avoid noisy
   token updates).
-- `aria-busy` is set for `processing` and `streaming`.
+- No `aria-busy`: it would keep the `processing` label from being announced. While
+  `streaming` the region is `aria-live="off"` instead.
 - Cancel and retry are real buttons; the host must perform the authorized side effects.
 
 ## Usage guidelines

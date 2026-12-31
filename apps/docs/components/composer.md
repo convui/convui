@@ -98,7 +98,7 @@ const errorAttach = ref({
       size: 420_000,
       type: 'application/pdf',
       status: 'error',
-      error: 'Upload failed · Retry',
+      error: 'Upload failed',
     },
   ],
   dark: [
@@ -108,7 +108,7 @@ const errorAttach = ref({
       size: 420_000,
       type: 'application/pdf',
       status: 'error',
-      error: 'Upload failed · Retry',
+      error: 'Upload failed',
     },
   ],
 })
@@ -280,13 +280,15 @@ does not submit on Enter. The host owns persistence and transport behavior.
 | `error` | `string \| boolean` | `false` | Invalid border; string is announced |
 | `showAttach` | `boolean` | `true` | Shows Attach when a host `@attach` / `#attach` is present |
 | `maxRows` | `number` | `8` | Auto-grow ceiling; values `< 1` clamp to `1` |
+| `inputLabel` | `string` | `'Message'` | Accessible name of the textarea (visually hidden `<label>`) |
+| `clearOnSubmit` | `boolean` | `true` | Clear the draft after `submit`; `false` keeps it until the host clears `v-model` |
 
 ### Emits
 
 | Event | Payload | Notes |
 | --- | --- | --- |
 | `update:modelValue` | `(value: string)` | Draft changes |
-| `submit` | `(value: string)` | Trimmed text; clears the draft |
+| `submit` | `(value: string)` | Trimmed text; clears the draft unless `clearOnSubmit` is `false` |
 | `stop` | `()` | Interrupt while `streaming` |
 | `attach` | `()` | Attach control activated |
 
@@ -305,17 +307,23 @@ does not submit on Enter. The host owns persistence and transport behavior.
 | Token | Use |
 | --- | --- |
 | `--convui-surface` | Composer shell |
-| `--convui-border` | Shell outline |
+| `--convui-border` | Shell outline (decorative token, as in the Figma V2 specimen 85:108) |
 | `--convui-primary`, `--convui-primary-foreground` | Send / Stop IconButton |
 | `--convui-disabled-surface`, `--convui-disabled-border` | Disabled / empty send |
-| `--convui-focus`, `--convui-focus-ring-width` | Focus ring |
+| `--convui-focus`, `--convui-focus-ring-width` | Focus: 2px border (Figma 85:128); outer ring with a 2px gap in the error state |
 | `--convui-invalid-border`, `--convui-invalid-foreground` | Error state |
 | `--convui-radius-lg`, `--convui-space-3` | Geometry |
 
 ## Accessibility
 
-- The textarea has a hidden label, `aria-label="Message input"`, and `aria-invalid`
-  when `error` is set. Error strings use `aria-describedby` and `role="alert"`.
+- The textarea is named by a visually hidden `<label>` (`inputLabel`, default
+  "Message") and gets `aria-invalid` when `error` is set. Error strings use
+  `aria-describedby` and `role="alert"`.
+- Send and Stop are one button that changes icon, name and action, so focus is never
+  lost when streaming starts or ends. When that button becomes disabled while focused
+  (empty draft after sending, streaming ended), focus moves to the textarea.
+- The Attach control appears for `@attach` and `@attach.once` listeners or an
+  `#attach` slot.
 - Enter submits; Shift+Enter inserts a newline; IME composition is respected.
 - Send / Stop use IconButton accessible names (`sendLabel` / `stopLabel`).
 - Attach uses the Figma **Icons / System** glyph (`system`) with `attachLabel`.
@@ -327,7 +335,9 @@ does not submit on Enter. The host owns persistence and transport behavior.
 
 - Drive `streaming` from the conversation engine; do not invent progress.
 - Wire `@attach` to `AttachmentComposer.openPicker()` when using `hide-trigger`.
-- Preserve the draft on failed submissions; surface failures with `error`.
+- Preserve the draft on failed submissions: set `clear-on-submit="false"`, clear
+  `v-model` yourself when the host accepts the message, and surface failures with
+  `error` (the text stays in place).
 - Keep Attach and Send discoverable on touch layouts (40 px IconButton).
 - Composer is a composition surface, not a styled TextField alone.
 

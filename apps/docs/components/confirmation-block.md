@@ -106,8 +106,31 @@ the block reference.
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `block` | `ConfirmationBlock` (`@convui/protocol`) | required | Requires `actionId` + `title`; optional message and labels |
+| `hostState` | `ConfirmationHostState` | — | Host-owned state; inside `Message` it is also read from `block-states` by block id |
 
 Default button labels when omitted: `Confirm` / `Cancel`.
+
+### Host state
+
+`ConfirmationHostState` comes from the host (the pending invocation in your engine),
+never from the payload:
+
+| `hostState.status` | Shows |
+| --- | --- |
+| omitted | Confirm / Cancel with the payload labels (previous behavior) |
+| `pending` | Confirm / Cancel; optional host `summary`, `confirmLabel`, `cancelLabel` replace the model text on the buttons |
+| `executing` | Confirm loading, Cancel unavailable; clicks are ignored and focus is kept |
+| `confirmed` / `cancelled` | Buttons removed; `message` (or "Confirmed." / "Cancelled.") as a status |
+| `error` | Buttons removed; `message` as an alert |
+
+```vue
+<Message
+  :message="message"
+  :block-states="{
+    [block.id]: { status: 'pending', summary: 'Deletes the workspace', confirmLabel: 'Delete' },
+  }"
+/>
+```
 
 ### Emits
 
@@ -132,6 +155,7 @@ None.
 
 - Root is `role="group"` labeled with `data.title`.
 - Confirm / cancel are native buttons with accessible names from labels.
+- The outcome uses `role="status"`; a host error uses `role="alert"`.
 
 ## Usage guidelines
 
@@ -142,6 +166,9 @@ None.
 ## Limitations and security
 
 - The block does not call the engine; hosts must wire emits.
+- The title, message and labels of the payload are written by the model and can
+  misdescribe the pending action. Pass the host's own `summary` and labels in
+  `hostState` for consequential actions: the buttons then ignore the model labels.
 - Privileged operations still require server-side authorization.
 - No skeleton prop — use [Skeleton](./skeleton) if the confirmation UI is deferred.
 

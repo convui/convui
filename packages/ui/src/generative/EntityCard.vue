@@ -80,6 +80,6 @@ const kindIcon = computed(() => (payload.value?.kind === 'service' ? 'system' : 
         </Button>
       </div>
     </template>
-    <p v-else class="convui-gblock__fallback" role="status">Unable to display entity card.</p>
+    <p v-else class="convui-gblock__fallback">Unable to display entity card.</p>
   </article>
 </template>

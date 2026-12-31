@@ -323,9 +323,18 @@ describe('Approval trust boundary', () => {
         hostState: { status: 'executing', invocationId: 'inv_1' },
       },
     })
-    expect(wrapper.findAll('button').every((b) => b.attributes('disabled') !== undefined)).toBe(
-      true,
-    )
+    // Blocked without the native `disabled` attribute, so a focused button keeps focus
+    // (review U-M2): loading / aria-disabled, and clicks emit nothing.
+    expect(
+      wrapper
+        .findAll('button')
+        .every(
+          (b) => b.attributes('disabled') !== undefined || b.attributes('aria-disabled') === 'true',
+        ),
+    ).toBe(true)
+    for (const button of wrapper.findAll('button')) await button.trigger('click')
+    expect(wrapper.emitted('approve')).toBeUndefined()
+    expect(wrapper.emitted('reject')).toBeUndefined()
     await wrapper.setProps({ hostState: { status: 'error', message: 'Denied' } })
     expect(wrapper.find('[role="alert"]').text()).toBe('Denied')
     expect(wrapper.find('[data-approval-approve]').exists()).toBe(false)
@@ -432,7 +441,7 @@ describe('Schedule', () => {
       await grid.trigger('keydown', { key })
       await nextTick()
     }
-    expect(grid.findAll('[tabindex="0"]').map((c) => c.attributes('aria-label'))).toEqual([
+    expect(grid.findAll('[tabindex="0"]').map((c) => c.attributes('data-schedule-id'))).toEqual([
       '2027-01-04',
     ])
     await press('ArrowRight') // 5 is unavailable

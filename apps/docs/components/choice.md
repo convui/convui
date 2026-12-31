@@ -197,6 +197,13 @@ function onSelected(ids: string[]): void {
 | --- | --- | --- | --- |
 | `block` | `CustomBlock` | — | Prefer in streams |
 | `data` | `ChoicePayload` | — | Standalone when `block` is omitted |
+| `hostState` | `ChoiceHostState` | — | `{ selected: string[] }`: the user's answer as recorded by the host (also via `Message` `block-states`) |
+
+With `hostState`, the host's `selected` decides what is checked and what Continue
+commits (unknown ids are ignored; single mode keeps the first). The payload
+`selected` is then only the model's suggested starting value, so the host can tell the
+user's answer apart from a model pre-selection. Without `hostState` the block stays
+controlled by the payload, as before.
 
 `ChoicePayload`: `title`, optional `description`, `mode` (`single` \|
 `multiple`), `options[]` (max 32; optional `description` indented under the

@@ -70,6 +70,24 @@ const invocationId = computed((): string | undefined => {
 
 const canDecide = computed(() => invocationId.value !== undefined && !executing.value)
 
+/**
+ * Host-written consent text for the bound invocation. The decision buttons and the
+ * summary come from here when the host provides them, never from the model payload.
+ */
+const hostText = computed(() => {
+  const host = props.hostState
+  if (invocationId.value === undefined) return undefined
+  if (host?.status !== 'pending' && host?.status !== 'executing') return undefined
+  return { summary: host.summary, approveLabel: host.approveLabel, rejectLabel: host.rejectLabel }
+})
+
+const approveLabel = computed(
+  () => hostText.value?.approveLabel ?? payload.value?.approveLabel ?? 'Approve',
+)
+const rejectLabel = computed(
+  () => hostText.value?.rejectLabel ?? payload.value?.rejectLabel ?? 'Reject',
+)
+
 /** Pending, bound or not. An unbound request keeps the layout with both decisions disabled. */
 const showsDecision = computed(
   () => view.value === 'pending' && props.hostState?.status !== 'error',
@@ -162,9 +180,18 @@ function onRevise() {
         <h3 class="convui-gblock-approval__title">{{ payload.title }}</h3>
       </div>
 
+      <p v-if="hostText?.summary" class="convui-gblock-approval__summary" data-approval-summary>
+        {{ hostText.summary }}
+      </p>
+
       <p v-if="payload.message" class="convui-gblock-approval__message">{{ payload.message }}</p>
 
-      <div v-if="payload.detail" class="convui-gblock-approval__detail" role="group">
+      <div
+        v-if="payload.detail"
+        class="convui-gblock-approval__detail"
+        role="group"
+        aria-label="Details"
+      >
         <code class="convui-gblock-approval__detail-code">{{ payload.detail.code }}</code>
         <span v-if="detailMetaText" class="convui-gblock-approval__detail-meta">{{
           detailMetaText
@@ -196,20 +223,21 @@ function onRevise() {
           icon-start="check"
           data-approval-approve
           :state="executing ? 'loading' : 'default'"
-          :disabled="!canDecide"
+          :disabled="!canDecide && !executing"
           @click="decide('approve')"
         >
-          {{ payload.approveLabel ?? 'Approve' }}
+          {{ approveLabel }}
         </Button>
         <Button
           variant="secondary"
           size="md"
           icon-start="close"
           data-approval-reject
-          :disabled="!canDecide"
+          :disabled="!canDecide && !executing"
+          :aria-disabled="executing ? 'true' : undefined"
           @click="decide('reject')"
         >
-          {{ payload.rejectLabel ?? 'Reject' }}
+          {{ rejectLabel }}
         </Button>
       </div>
       <div v-else class="convui-gblock-approval__actions">
@@ -227,6 +255,6 @@ function onRevise() {
         </Button>
       </div>
     </template>
-    <p v-else class="convui-gblock__fallback" role="status">Unable to display approval.</p>
+    <p v-else class="convui-gblock__fallback">Unable to display approval.</p>
   </div>
 </template>

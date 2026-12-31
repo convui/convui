@@ -209,6 +209,11 @@ const block: CustomBlock = {
 | --- | --- | --- | --- |
 | `block` | `CustomBlock` | — | Prefer in streams |
 | `data` | `SchedulePayload` | — | Standalone when `block` is omitted |
+| `hostState` | `ScheduleHostState` | — | `{ date?, timeId? }`: the user's slot as recorded by the host (also via `Message` `block-states`) |
+
+With `hostState`, its `date` and `timeId` decide the selected day and time (an
+unavailable or unknown value selects nothing) and what Confirm reports; the payload
+`selected` flags are then only the model's suggestion.
 
 `SchedulePayload` (calendar mode when `monthLabel` and/or `days` are present):
 
@@ -258,14 +263,16 @@ No slots. Confirm uses [Button](./button) with `icon-start="check"`. List mode u
 ## Accessibility
 
 - The calendar is a `grid` of weeks with column headers; days are `gridcell`
-  with `aria-selected`. It is one tab stop: arrow keys move by day and week, Home
+  with `aria-selected`, named by their label and the month label ("14 May 2026"),
+  or by the ISO date when there is no `monthLabel`. It is one tab stop: arrow keys move by day and week, Home
   and End go to the edges of the week, Enter or Space selects.
 - Times are a horizontal `listbox`, also one tab stop: arrow keys, Home and End
   move between enabled times.
 - Empty leading cells stay in the grid (`visibility: hidden`) and are not
   focusable.
 - Unavailable days are `disabled`.
-- List mode uses `ul` / `li`. Empty and invalid states use `role="status"`.
+- List mode uses `ul` / `li`. Empty and invalid states are static text (not live
+  regions), so historical messages do not announce them again.
 
 ## Usage guidelines
 

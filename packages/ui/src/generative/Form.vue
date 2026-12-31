@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ActionItem, CustomBlock } from '@convui/protocol'
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 import Button from '../components/Button.vue'
 import Icon from '../components/Icon.vue'
@@ -141,9 +141,29 @@ watch([payload, () => props.hostState, () => props.block?.id], sync, {
   deep: true,
 })
 
-const isSubmitted = computed(() =>
-  props.hostState ? props.hostState.status === 'submitted' : payload.value?.state === 'submitted',
+/** Only the host can confirm a submission. */
+const isSubmitted = computed(() => props.hostState?.status === 'submitted')
+
+/**
+ * A `submitted` state written by the model proves nothing: without host state it is
+ * shown as reported by the assistant and not verified, never as a success.
+ */
+const isUnverifiedSubmission = computed(
+  () => !props.hostState && payload.value?.state === 'submitted',
 )
+const isClosed = computed(() => isSubmitted.value || isUnverifiedSubmission.value)
+
+const rootRef = ref<HTMLElement | null>(null)
+const outcomeRef = ref<HTMLElement | null>(null)
+
+/** The form is replaced by its outcome: keep keyboard focus from falling to the body. */
+watch(isClosed, (closed) => {
+  if (!closed || typeof document === 'undefined') return
+  const hadFocus = rootRef.value?.contains(document.activeElement) ?? false
+  void nextTick(() => {
+    if (hadFocus || document.activeElement === document.body) outcomeRef.value?.focus()
+  })
+})
 const submitting = computed(() => awaitingAnswer.value || props.hostState?.status === 'submitting')
 
 const formError = computed(() => {
@@ -166,12 +186,11 @@ const hasBlockingError = computed(
   () => payload.value?.fields.some((f) => !f.disabled && fieldError(f.id)) ?? false,
 )
 
-const submitDisabled = computed(
-  () => isSubmitted.value || submitting.value || hasBlockingError.value,
-)
+const submitDisabled = computed(() => isClosed.value || submitting.value || hasBlockingError.value)
 
 const displayState = computed(() => {
   if (!payload.value) return undefined
+  if (isUnverifiedSubmission.value) return 'unverified'
   return props.hostState?.status ?? payload.value.state ?? 'ready'
 })
 
@@ -211,9 +230,9 @@ function onCancel() {
   emit('interaction', { intent: 'cancel' })
 }
 
+/** Done closes a finished form. It is not a cancellation, so `cancel` is not emitted. */
 function onDone() {
   emit('done')
-  emit('cancel')
   emit('action', {
     id: 'done',
     label: payload.value?.doneLabel ?? 'Done',
@@ -225,6 +244,7 @@ function onDone() {
 
 <template>
   <div
+    ref="rootRef"
     class="convui-block convui-gblock convui-gblock-form"
     :data-block-id="block?.id"
     data-block-type="custom"
@@ -237,14 +257,27 @@ function onDone() {
         {{ payload.description }}
       </p>
 
-      <div v-if="isSubmitted" class="convui-gblock-form__success" role="status">
+      <div
+        v-if="isSubmitted"
+        ref="outcomeRef"
+        class="convui-gblock-form__success"
+        role="status"
+        tabindex="-1"
+      >
         <Icon name="check" size="md" />
-        <span>{{
-          (hostState ? hostState.message : payload.successMessage) ?? 'Submitted successfully.'
-        }}</span>
+        <span>{{ (hostState ? hostState.message : undefined) ?? 'Submitted successfully.' }}</span>
       </div>
+      <p
+        v-else-if="isUnverifiedSubmission"
+        ref="outcomeRef"
+        class="convui-gblock-form__unverified"
+        role="status"
+        tabindex="-1"
+      >
+        Reported as submitted by the assistant. Not verified by this app.
+      </p>
 
-      <div v-if="isSubmitted" class="convui-gblock-form__actions">
+      <div v-if="isClosed" class="convui-gblock-form__actions">
         <Button type="button" variant="secondary" size="md" @click="onDone">
           {{ payload.doneLabel ?? 'Done' }}
         </Button>
@@ -259,7 +292,8 @@ function onDone() {
           :type="field.type ?? 'text'"
           :name="field.id"
           :required="field.required"
-          :disabled="field.disabled || submitting"
+          :disabled="field.disabled"
+          :readonly="submitting"
           :maxlength="FORM_VALUE_MAX"
           :error="fieldError(field.id)"
           :state="fieldError(field.id) ? 'error' : values[field.id] ? 'filled' : 'empty'"
@@ -271,7 +305,7 @@ function onDone() {
             variant="primary"
             size="md"
             icon-start="send"
-            :disabled="submitDisabled"
+            :disabled="isClosed || hasBlockingError"
             :state="submitting ? 'loading' : 'default'"
           >
             {{ payload.submitLabel ?? 'Submit' }}
@@ -280,7 +314,7 @@ function onDone() {
             type="button"
             variant="secondary"
             size="md"
-            :disabled="submitting"
+            :aria-disabled="submitting ? 'true' : undefined"
             @click="onCancel"
           >
             {{ payload.cancelLabel ?? 'Cancel' }}
@@ -288,6 +322,6 @@ function onDone() {
         </div>
       </form>
     </template>
-    <p v-else class="convui-gblock__fallback" role="status">Unable to display form.</p>
+    <p v-else class="convui-gblock__fallback">Unable to display form.</p>
   </div>
 </template>

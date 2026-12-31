@@ -165,12 +165,23 @@ progress — those are component or host states (Button loading, Attachment
   envelope (`SHORT` / `MEDIUM` / id and array caps in `generativeSchemas`).
 - A payload that breaks its own references (repeated ids, an unknown selection, an
   invalid date) is rejected as a whole and shows the fallback.
-- `state: 'approved'` in a payload is shown as unverified. Only `hostState` can
-  present an approval as the user's decision.
+- `state: 'approved'` in an Approval payload and `state: 'submitted'` in a Form
+  payload are shown as unverified. Only `hostState` can present an approval as the
+  user's decision or a form as submitted.
+- The model writes everything a consent screen shows: title, message, detail and
+  button labels. It can label Approve as "Cancel" or describe a different action than
+  the pending invocation. Give Approval (and the protocol ConfirmationBlock) the host's
+  own `summary` and labels in `hostState`; the decision buttons then ignore the payload
+  labels.
+- Choice and Schedule accept `hostState` for the user's answer, so a model
+  pre-selection is never mistaken for the user's choice.
 - Emits (`action`, `submit`, `approve`, …) are UI intents only. Hosts must
   bind them to `ActionRegistry` / engine APIs; AI-generated approval is **not**
   user consent.
 - [References](/components/references) allows only absolute `http:` / `https:`
-  URLs (`rel="noopener noreferrer"`); other schemes are dropped.
+  URLs without credentials (`rel="noopener noreferrer"`) and shows each link's real
+  host; other URLs are not linked.
+- An unregistered generative name falls back to [CustomBlock](/components/custom-block),
+  which shows a neutral notice, never the raw payload (unless `showPreview`).
 - Never execute model-supplied JavaScript from payloads.
 - Privileged operations still require server-side authorization.

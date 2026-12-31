@@ -59,8 +59,40 @@ describe('MarkdownBlock', () => {
       data: { content: '## Editorial demo\n\nNext line.' },
     }
     const wrapper = mount(MarkdownBlock, { props: { block } })
-    expect(wrapper.find('h2').text()).toBe('Editorial demo')
+    // Demoted two levels inside a message (review U-B5): `##` renders as h4.
+    expect(wrapper.find('h4').text()).toBe('Editorial demo')
+    expect(wrapper.find('h4').classes()).toContain('convui-block-markdown__heading--h2')
+    expect(wrapper.find('h1, h2').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('##')
     wrapper.unmount()
+  })
+})
+
+describe('parseSafeMarkdown — review U-B11', () => {
+  test('italic may contain bold: *a **b** c*', () => {
+    expect(parseSafeMarkdown('*a **b** c*')).toEqual([
+      {
+        type: 'paragraph',
+        children: [
+          {
+            type: 'italic',
+            children: [
+              { type: 'text', value: 'a ' },
+              { type: 'bold', children: [{ type: 'text', value: 'b' }] },
+              { type: 'text', value: ' c' },
+            ],
+          },
+        ],
+      },
+    ])
+  })
+
+  test('unmatched delimiters stay literal text', () => {
+    const source = '**' + '*a'.repeat(2000) + ' `open'
+    const [paragraph] = parseSafeMarkdown(source)
+    expect(paragraph?.type).toBe('paragraph')
+    // Every character survives; nothing is interpreted as HTML.
+    const flat = JSON.stringify(paragraph)
+    expect(flat).toContain('`open')
   })
 })

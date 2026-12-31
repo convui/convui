@@ -113,7 +113,8 @@ describe('Schedule calendar', () => {
     expect(wrapper.attributes('data-schedule-mode')).toBe('calendar')
     expect(wrapper.text()).toContain('January 2027')
     expect(wrapper.text()).toContain('10:30 · Tue, Jan 12')
-    await wrapper.find('[aria-label="2027-01-11"]').trigger('click')
+    // Day names are readable ("11 January 2027"), not the raw ISO date (review U-B3).
+    await wrapper.find('[aria-label="11 January 2027"]').trigger('click')
     expect(wrapper.emitted('select-date')?.[0]?.[0]).toBe('2027-01-11')
     await wrapper.findAll('.convui-gblock-schedule__time')[0]!.trigger('click')
     expect(wrapper.emitted('select-time')?.[0]?.[0]).toBe('t1')
@@ -225,10 +226,14 @@ describe('Form', () => {
       },
     })
     expect(submitted.find('form').exists()).toBe(false)
-    expect(submitted.text()).toContain('Request sent.')
+    // A model-written `submitted` is not a success (review U-M6).
+    expect(submitted.text()).not.toContain('Request sent.')
+    expect(submitted.text()).toContain('Reported as submitted by the assistant')
+    expect(submitted.attributes('data-form-state')).toBe('unverified')
     await submitted.find('button').trigger('click')
     expect(submitted.emitted('done')).toHaveLength(1)
-    expect(submitted.emitted('cancel')).toHaveLength(1)
+    // Done is not a cancellation (review U-B14).
+    expect(submitted.emitted('cancel')).toBeUndefined()
     submitted.unmount()
   })
 
@@ -528,7 +533,8 @@ describe('GenerativeBlockSkeleton', () => {
       expect(wrapper.attributes('data-convui-generative-block-skeleton')).toBeDefined()
       expect(wrapper.attributes('data-kind')).toBe(kind)
       expect(wrapper.attributes('role')).toBe('status')
-      expect(wrapper.attributes('aria-busy')).toBe('true')
+      expect(wrapper.attributes('aria-busy')).toBeUndefined()
+      expect(wrapper.find('.convui-sr-only').text()).toBe(`Loading ${kind}`)
       expect(wrapper.findAll('[role="status"]')).toHaveLength(1)
       expect(wrapper.find('.convui-gbs__bone').exists()).toBe(true)
       wrapper.unmount()

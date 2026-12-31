@@ -99,7 +99,6 @@ const liveMode = computed(() => (props.state === 'streaming' ? 'off' : 'polite')
     :data-state="state"
     role="status"
     :aria-live="liveMode"
-    :aria-busy="state === 'processing' || state === 'streaming' ? 'true' : undefined"
   >
     <div class="convui-execution-state__header">
       <span class="convui-execution-state__icon" aria-hidden="true">

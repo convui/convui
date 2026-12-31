@@ -67,7 +67,7 @@ The controls are 32, 40 and 48 px. The icons are 16, 20 and 24 px. Use the large
 
 ## States
 
-Point at, press or tab to a Default sample to see hover, pressed and keyboard focus. The focus border grows inward, keeping the button dimensions stable.
+Point at, press or tab to a Default sample to see hover, pressed and keyboard focus. The focus border grows inward, keeping the button dimensions stable. The solid kind also draws an outer focus ring with a gap, because its focus border has the same color as the fill.
 
 <ThemeCompare direction="column">
   <div class="convui-icon-states">
@@ -156,7 +156,7 @@ None declared. Native events (`click`, `focus`, …) fall through to the `<butto
 | `--convui-primary`, `--convui-primary-foreground` | Solid fill and icon |
 | `--convui-action-subtle-hover`, `--convui-action-subtle-pressed` | Ghost / outline hover and pressed |
 | `--convui-action-solid-hover`, `--convui-action-solid-pressed` | Solid hover and pressed |
-| `--convui-focus`, `--convui-focus-ring-width` | Focus border |
+| `--convui-focus`, `--convui-focus-ring-width` | Focus border; outer focus ring on `solid` |
 | `--convui-disabled-foreground`, `--convui-disabled-border`, `--convui-disabled-surface` | Disabled |
 | `--convui-radius-md` | Corner radius (8px) |
 
@@ -168,7 +168,8 @@ None declared. Native events (`click`, `focus`, …) fall through to the `<butto
   activate; disabled buttons leave the tab order.
 - Target size: 32px meets WCAG 2.2 target size minimum (24px); prefer `lg` (48px) on touch
   layouts.
-- States are not shown by color alone: focus adds a 2px border, disabled changes the icon
+- States are not shown by color alone: focus adds a 2px border (and, on `solid`, an outer
+  ring with a 2px gap, so the indicator contrasts with the page), disabled changes the icon
   ink and removes the pointer cursor.
 - Use `pressed` (rendered as `aria-pressed`) only for real toggle buttons, and
   `has-popup` / `expanded` / `controls` when the button opens a [Menu](./menu).

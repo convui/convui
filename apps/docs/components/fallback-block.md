@@ -90,7 +90,8 @@ None.
 
 ## Accessibility
 
-- Root uses `role="alert"` so assistive tech is notified of the failure surface.
+- Static text, not a live region: fallbacks also appear when history loads, where an
+  alert per unsupported block would interrupt the user for old content.
 - Keep `reason` / `message` human-readable; avoid dumping raw JSON errors into the UI.
 
 ## Usage guidelines

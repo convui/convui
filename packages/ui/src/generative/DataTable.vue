@@ -106,7 +106,12 @@ function onNext() {
         aria-hidden="true"
       />
 
-      <div class="convui-gblock-data-table__wrap">
+      <div
+        class="convui-gblock-data-table__wrap convui-scroll-region"
+        role="region"
+        :aria-label="payload.caption ?? payload.title ?? 'Table'"
+        tabindex="0"
+      >
         <TableGrid
           class="convui-gblock-data-table__table"
           :columns="payload.columns"
@@ -133,6 +138,6 @@ function onNext() {
         </Button>
       </div>
     </template>
-    <p v-else class="convui-gblock__fallback" role="status">Unable to display table.</p>
+    <p v-else class="convui-gblock__fallback">Unable to display table.</p>
   </div>
 </template>

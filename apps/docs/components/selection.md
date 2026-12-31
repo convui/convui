@@ -63,6 +63,14 @@ back to its value instead of drifting with the native toggle.
 with the form. For a radio group, give every option the same `name` and derive each
 `modelValue` from the selected value.
 
+`modelValue` is a boolean per option. When the user checks one radio, the browser
+unchecks its siblings natively, but those siblings do **not** emit
+`update:modelValue` (no `change` event fires for an unchecked radio). Keep the group
+state in the parent, as in the example below, so every option's `modelValue` is
+recomputed from the one selected value; otherwise a sibling keeps its checked class.
+There is no RadioGroup component; [Choice](./choice) shows the pattern for a full
+group.
+
 <ThemeCompare direction="column">
   <form class="convui-demo__stack" @submit.prevent="onSubmit">
     <Selection v-model="updates" label="Product updates" name="updates" value="yes" />

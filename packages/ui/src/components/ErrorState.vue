@@ -22,11 +22,14 @@ const detail = computed(() => {
 </script>
 
 <template>
-  <div class="convui-error" role="alert" data-convui-error>
-    <slot>
-      <p class="convui-error__title">{{ title }}</p>
-      <p v-if="detail" class="convui-error__message">{{ detail }}</p>
-    </slot>
+  <div class="convui-error" data-convui-error>
+    <!-- Only the message is the alert: the retry / action buttons stay outside it. -->
+    <div class="convui-error__content" role="alert">
+      <slot>
+        <p class="convui-error__title">{{ title }}</p>
+        <p v-if="detail" class="convui-error__message">{{ detail }}</p>
+      </slot>
+    </div>
 
     <div v-if="$slots.retry || $slots.actions" class="convui-error__actions">
       <slot name="retry">

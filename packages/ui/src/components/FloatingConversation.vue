@@ -22,6 +22,13 @@ const props = withDefaults(
     closeLabel?: string
     /** Id for the panel (`aria-controls`); auto-generated when omitted. */
     panelId?: string
+    /** Accessible name of the panel region. */
+    panelLabel?: string
+    /**
+     * When the launcher opens the panel, move focus into it: the first text field
+     * (usually the Composer), else the panel itself. Default true.
+     */
+    focusOnOpen?: boolean
   }>(),
   {
     modelValue: undefined,
@@ -35,6 +42,8 @@ const props = withDefaults(
     launcherLabel: 'Chat with us',
     closeLabel: 'Close chat',
     panelId: undefined,
+    panelLabel: 'Conversation',
+    focusOnOpen: true,
   },
 )
 
@@ -64,6 +73,7 @@ const internalOpen = ref(props.defaultOpen)
 const isOpen = computed(() => (isControlled.value ? Boolean(props.modelValue) : internalOpen.value))
 
 const rootRef = ref<HTMLElement | null>(null)
+const panelRef = ref<HTMLElement | null>(null)
 
 const rootClass = computed(() => [
   'convui-floating-conversation',
@@ -83,8 +93,18 @@ function setOpen(next: boolean) {
   else emit('close')
 }
 
+function focusPanel() {
+  const panel = panelRef.value
+  if (!panel) return
+  const field = panel.querySelector('textarea:not(:disabled), input:not(:disabled)')
+  if (field instanceof HTMLElement) field.focus()
+  else panel.focus()
+}
+
 function onLauncherUpdate(open: boolean) {
+  const wasOpen = isOpen.value
   setOpen(open)
+  if (open && !wasOpen && isOpen.value && props.focusOnOpen) void nextTick(focusPanel)
 }
 
 function focusLauncher() {
@@ -92,17 +112,26 @@ function focusLauncher() {
   if (button instanceof HTMLElement) button.focus()
 }
 
-function closeFromDismiss() {
+/**
+ * Keyboard dismissal returns focus to the launcher; a pointer dismissal leaves focus
+ * where the user clicked.
+ */
+function closeFromDismiss(restoreFocus: boolean) {
   if (!isOpen.value) return
   setOpen(false)
-  void nextTick(() => focusLauncher())
+  if (restoreFocus) void nextTick(() => focusLauncher())
 }
 
 function onDocumentKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
   if (!props.closeOnEscape || !isOpen.value) return
+  // Another component (Menu, Tooltip, an IME composition) already handled this Escape.
+  if (event.defaultPrevented || event.isComposing) return
+  // Only an Escape pressed inside the widget closes it, never one from the host page.
+  const active = typeof document === 'undefined' ? null : document.activeElement
+  if (!active || !rootRef.value?.contains(active)) return
   event.preventDefault()
-  closeFromDismiss()
+  closeFromDismiss(true)
 }
 
 function onPointerDownOutside(event: PointerEvent) {
@@ -110,7 +139,7 @@ function onPointerDownOutside(event: PointerEvent) {
   const target = event.target
   if (!(target instanceof Node)) return
   if (rootRef.value?.contains(target)) return
-  closeFromDismiss()
+  closeFromDismiss(false)
 }
 
 function bindDocumentListeners() {
@@ -147,7 +176,15 @@ onBeforeUnmount(() => {
     :data-placement="placement"
     :data-open="isOpen ? 'true' : 'false'"
   >
-    <div v-show="isOpen" :id="resolvedPanelId" class="convui-floating-conversation__panel">
+    <div
+      v-show="isOpen"
+      :id="resolvedPanelId"
+      ref="panelRef"
+      class="convui-floating-conversation__panel"
+      role="region"
+      :aria-label="panelLabel"
+      tabindex="-1"
+    >
       <Conversation composition="floating" :theme="theme">
         <template v-if="$slots.header" #header>
           <slot name="header" />
@@ -171,7 +208,7 @@ onBeforeUnmount(() => {
         placement="inline"
         :open="isOpen"
         :unread-count="unreadCount"
-        :disabled="disabled"
+        :disabled="disabled && !isOpen"
         :controls="resolvedPanelId"
         :label="launcherLabel"
         :close-label="closeLabel"

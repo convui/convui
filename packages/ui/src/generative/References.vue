@@ -23,13 +23,17 @@ const payload = computed((): ReferencesPayload | null => {
   return null
 })
 
-/** Allow only http(s) absolute URLs; reject javascript:, data:, relative, etc. */
-function safeHref(url: string | undefined): string | null {
+/**
+ * Allow only http(s) absolute URLs without credentials; reject javascript:, data:,
+ * relative URLs and `https://bank.example@evil.example/` (user info hides the host).
+ */
+function safeLink(url: string | undefined): { href: string; host: string } | null {
   if (!url) return null
   try {
     const parsed = new URL(url)
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
-    return parsed.href
+    if (parsed.username || parsed.password) return null
+    return { href: parsed.href, host: parsed.hostname }
   } catch {
     return null
   }
@@ -38,13 +42,18 @@ function safeHref(url: string | undefined): string | null {
 const items = computed(() => {
   const data = payload.value
   if (!data) return []
-  return data.items.map((item, index) => ({
-    key: item.id ?? String(index),
-    index: index + 1,
-    title: item.title,
-    meta: item.source ?? item.description,
-    href: safeHref(item.url),
-  }))
+  return data.items.map((item, index) => {
+    const link = safeLink(item.url)
+    return {
+      key: item.id ?? String(index),
+      index: index + 1,
+      title: item.title,
+      meta: item.source ?? item.description,
+      href: link?.href ?? null,
+      // The real destination is always shown: the title is written by the model.
+      host: link?.host ?? null,
+    }
+  })
 })
 
 const helperText = computed(() => {
@@ -80,17 +89,24 @@ const helperText = computed(() => {
               rel="noopener noreferrer"
             >
               <span class="convui-gblock-references__item-title">{{ item.title }}</span>
+              <span class="convui-sr-only"> (opens in a new tab)</span>
             </a>
             <span v-else class="convui-gblock-references__item-title">{{ item.title }}</span>
-            <p v-if="item.meta" class="convui-gblock-references__meta">{{ item.meta }}</p>
+            <p v-if="item.host || item.meta" class="convui-gblock-references__meta">
+              <span v-if="item.host" class="convui-gblock-references__host" data-reference-host>{{
+                item.host
+              }}</span>
+              <span v-if="item.host && item.meta" aria-hidden="true"> · </span>
+              <span v-if="item.meta">{{ item.meta }}</span>
+            </p>
           </div>
-          <span class="convui-gblock-references__chevron" aria-hidden="true">
+          <span v-if="item.href" class="convui-gblock-references__chevron" aria-hidden="true">
             <Icon name="chevron-right" size="sm" />
           </span>
         </li>
       </ul>
-      <p v-else class="convui-gblock__fallback" role="status">No references.</p>
+      <p v-else class="convui-gblock__fallback">No references.</p>
     </template>
-    <p v-else class="convui-gblock__fallback" role="status">Unable to display references.</p>
+    <p v-else class="convui-gblock__fallback">Unable to display references.</p>
   </div>
 </template>

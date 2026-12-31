@@ -106,7 +106,7 @@ None.
 | --- | --- |
 | `--convui-foreground` | Body and heading ink |
 | `--convui-font-size-body` / `--convui-line-height-body` | Paragraphs |
-| `--convui-font-size-xl` / `--convui-font-size-md` / `--convui-font-size-sm` | Heading levels |
+| `--convui-font-size-h3` / `--convui-font-size-button` / `--convui-font-size-sm` | Heading levels (h1 22/28, h2 15/20, h3 13/19) |
 | `--convui-font-mono` | Inline and fenced code |
 | `--convui-background` / `--convui-border` | Fenced code surface |
 | `--convui-space-2` / `--convui-space-3` | Stack and code padding |

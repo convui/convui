@@ -183,6 +183,32 @@ near the bottom. Set `autoScroll={false}` to opt out.
 | `labelledBy` | `string` | — | `aria-labelledby` |
 | `autoScroll` | `boolean` | `true` | Stick to bottom while following |
 | `stickThreshold` | `number` | `96` | Distance from bottom (px) that counts as following |
+| `streaming` | `boolean` | `false` | Host-driven: a response is streaming into the last message (see [Announcements](#announcements)) |
+| `announcement` | `(message: Message) => string` | — | Text announced when a streamed response finishes; defaults to the plain text of the last assistant message |
+
+### MessageList slots
+
+| Slot | Props | Description |
+| --- | --- | --- |
+| `empty` | — | Rendered when `messages` is empty |
+| `message` | `{ message }` | Renderer for each message; falls back to `default` |
+| `default` | `{ message? }` | Per-message fallback (with `message`), or content of an empty list without `empty` |
+
+### Announcements
+
+The list is a `role="log"`. While `streaming` is `true` it is not live
+(`aria-live="off"`, `aria-busy="true"`): screen readers would otherwise announce only
+the first tokens, because later tokens change existing text instead of adding nodes.
+When `streaming` turns `false`, the finished response is announced once in a visually
+hidden `role="status"` region inside the list. Messages that arrive complete (no
+`streaming`) are announced by the log as additions. Drive `streaming` from the same
+engine state as the Composer's `streaming` prop. Screen readers differ; verify the
+result with NVDA, JAWS and VoiceOver in your product.
+
+Follow-to-bottom observes the size of each message item (images, expanding generative
+blocks and font loading also keep the view pinned) and watches a cheap signature of
+the conversation (message count, last message id and the size of its text), not a deep
+watch of every block on every token.
 
 ### MessageList exposed
 
@@ -190,6 +216,52 @@ near the bottom. Set `autoScroll={false}` to opt out.
 | --- | --- | --- |
 | `scrollToBottom()` | `Promise<void>` | Force scroll to the latest message |
 | `isFollowing()` | `boolean` | Whether the list is pinned near the bottom |
+
+## Status surfaces
+
+`StreamingIndicator`, `EmptyState` and `ErrorState` fill the messages region while a
+response streams, before the first message, or after a failure. See
+[Loading & feedback](../guide/loading-feedback) for when to use each.
+
+### StreamingIndicator
+
+| Prop | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `label` | `string` | `'Assistant is responding'` | Text of the polite `role="status"` region (read by screen readers; the dots are decorative) |
+
+No emits or slots.
+
+### EmptyState
+
+| Prop | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `title` | `string` | `'No messages yet'` | Heading text |
+| `description` | `string` | `'Start the conversation by sending a message.'` | Supporting text; empty hides it |
+| `headingLevel` | `2 \| 3 \| 4 \| 5 \| 6` | `2` | Heading level of the title, to fit the host page outline |
+
+| Slot | Props | Content |
+| --- | --- | --- |
+| `default` | — | Replaces title and description |
+| `action` | — | Optional call to action below the text |
+
+Static content (no live region): an empty list is not news.
+
+### ErrorState
+
+| Prop | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `title` | `string` | `'Something went wrong'` | Title text |
+| `message` | `string` | `''` | Detail; wins over `error` |
+| `error` | `Error \| string \| null` | `null` | Detail from an error when `message` is empty |
+
+| Slot | Props | Content |
+| --- | --- | --- |
+| `default` | — | Replaces title and detail |
+| `retry` | — | Retry control (ErrorState emits no events; render your own button) |
+| `actions` | — | Fallback for `retry`: other recovery actions |
+
+Only the title and detail are the `role="alert"`; the retry and action buttons sit
+outside it, so they are not read as part of the alert.
 
 ## Accessibility
 

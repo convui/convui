@@ -407,6 +407,8 @@ See [Playground V2](/guide/playground) for the live floating composition, and
 | `launcherLabel` | `string` | `'Chat with us'` | Closed accessible / visible name |
 | `closeLabel` | `string` | `'Close chat'` | Open accessible / visible name |
 | `panelId` | `string` | auto | Panel id for `aria-controls`; generated when omitted |
+| `panelLabel` | `string` | `'Conversation'` | Accessible name of the panel (`role="region"`) |
+| `focusOnOpen` | `boolean` | `true` | When the launcher opens the panel, focus its first text field (the Composer), else the panel |
 
 ### Emits
 
@@ -450,7 +452,14 @@ Override panel width or stacking from the host:
 ## Accessibility
 
 - ChatLauncher exposes `aria-expanded` and `aria-controls` for the panel id (`panelId` or auto).
-- Escape closes when `closeOnEscape` is true and restores focus to the launcher.
+- The panel is a `role="region"` named by `panelLabel`. Opening it from the launcher
+  moves focus into it (`focusOnOpen`).
+- Escape closes when `closeOnEscape` is true and restores focus to the launcher. It
+  only reacts to an Escape pressed while focus is inside the widget, and ignores an
+  Escape another component already handled (`event.defaultPrevented`, for example the
+  overflow [Menu](./menu) or an open [Tooltip](./tooltip)) or an IME composition.
+- An outside-click dismissal (`closeOnOutside`) leaves focus where the user clicked.
+- `disabled` blocks opening only: an open panel can still be closed with the launcher.
 - Non-modal by default: no focus trap; `closeOnOutside` is opt-in.
 - Opening the panel is not fetch loading — use [Skeleton](./skeleton) in messages for unloaded
   content, and [ExecutionState](./execution-state) for streaming. Do not treat panel visibility

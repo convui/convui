@@ -47,6 +47,10 @@ export declare const THEME_VARIANTS: {
 export type ThemeName = keyof typeof THEME_VARIANTS
 export declare function themeClassNames(theme?: ThemeName): string
 
+/**
+ * Register the styled protocol block components. Pass a registry for isolation; without
+ * one the process-wide default registry is mutated (shared by every request in SSR).
+ */
 export declare function installDefaultBlockComponents(
   registry?: BlockComponentRegistry,
 ): BlockComponentRegistry
@@ -101,6 +105,13 @@ export type MessageListProps = {
   labelledBy?: string
   autoScroll?: boolean
   stickThreshold?: number
+  /**
+   * Host-driven: a response is streaming into the last message. The log is not live
+   * while true; when it turns false the finished response is announced once.
+   */
+  streaming?: boolean
+  /** Text announced when a streamed response finishes (default: its plain text). */
+  announcement?: (message: Message) => string
 }
 export type MessageListSlots = {
   /** Rendered when `messages` is empty. */
@@ -131,6 +142,8 @@ export type MessageProps = {
   showRole?: boolean
   /** Host-owned state by block id, for generative blocks that accept `hostState`. */
   blockStates?: Readonly<Record<string, GenerativeHostState>>
+  /** Visible role labels in the header, for localization. */
+  roleLabels?: Readonly<Partial<Record<Message['role'], string>>>
 }
 export type MessageEmits = {
   action: (item: ActionItem, block: Block) => void
@@ -165,6 +178,10 @@ export type ComposerProps = {
   showAttach?: boolean
   /** Auto-grow ceiling in rows; values below 1 clamp to 1. */
   maxRows?: number
+  /** Accessible name of the message field (visually hidden label). Default `'Message'`. */
+  inputLabel?: string
+  /** Clear the draft after `submit` (default true); false keeps it until the host clears it. */
+  clearOnSubmit?: boolean
 }
 export type ComposerEmits = {
   'update:modelValue': (value: string) => void
@@ -207,6 +224,8 @@ export declare const ErrorState: ConvuiComponent<ErrorStateProps, {}, ErrorState
 export type EmptyStateProps = {
   title?: string
   description?: string
+  /** Heading level of the title, to fit the host page outline (2–6). Default 2. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6
 }
 export type EmptyStateSlots = {
   /** Replaces title and description. */
@@ -545,6 +564,8 @@ export type MessageActionsProps = {
   density?: 'icon' | 'labeled'
   disabled?: boolean
   moreLabel?: string
+  /** Accessible name of the toolbar. Default `'Message actions'`. */
+  label?: string
 }
 export type MessageActionsEmits = {
   action: (item: MessageActionItem) => void
@@ -570,6 +591,12 @@ export type AttachmentComposerProps = {
   inputLabel?: string
   embedded?: boolean
   hideTrigger?: boolean
+  /** Accessible name of the attachment list. Default `'Attachments'`. */
+  listLabel?: string
+  /** Verb of each remove button; the file name is appended. Default `'Remove'`. */
+  removeLabel?: string
+  /** Hint next to the Attach button with drag and drop. Default `'or drop files here'`. */
+  dropHint?: string
 }
 export type AttachmentComposerEmits = {
   'update:modelValue': (items: AttachmentItem[]) => void
@@ -654,6 +681,8 @@ export type ChatLauncherProps = {
   placement?: 'inline' | 'fixed-end' | 'fixed-start'
   /** Id of the controlled chat surface (`aria-controls`). */
   controls?: string
+  /** Accessible name suffix with unread messages; `{count}` is the badge text. */
+  unreadLabel?: string
 }
 export type ChatLauncherEmits = {
   'update:open': (open: boolean) => void
@@ -685,6 +714,10 @@ export type FloatingConversationProps = {
   closeLabel?: string
   /** Id for the panel (`aria-controls`); auto-generated when omitted. */
   panelId?: string
+  /** Accessible name of the panel region. Default `'Conversation'`. */
+  panelLabel?: string
+  /** Move focus into the panel when the launcher opens it. Default true. */
+  focusOnOpen?: boolean
 }
 export type FloatingConversationEmits = {
   'update:modelValue': (open: boolean) => void
@@ -713,24 +746,33 @@ export declare const TextBlock: ConvuiComponent<BlockComponentProps<TextBlockMod
 export declare const MarkdownBlock: ConvuiComponent<BlockComponentProps<MarkdownBlockModel>>
 export declare const StatsBlock: ConvuiComponent<BlockComponentProps<StatsBlockModel>>
 export declare const ListBlock: ConvuiComponent<BlockComponentProps<ListBlockModel>>
-export declare const TableBlock: ConvuiComponent<BlockComponentProps<TableBlockModel>>
+export type TableBlockProps = BlockComponentProps<TableBlockModel> & {
+  /** Accessible name of the table and its scrollable region. Default `'Table'`. */
+  label?: string
+}
+export declare const TableBlock: ConvuiComponent<TableBlockProps>
 export declare const ProgressBlock: ConvuiComponent<BlockComponentProps<ProgressBlockModel>>
 export declare const ChecklistBlock: ConvuiComponent<BlockComponentProps<ChecklistBlockModel>>
 
 export type ActionsBlockEmits = {
   action: (item: ActionItem) => void
 }
-export declare const ActionsBlock: ConvuiComponent<
-  BlockComponentProps<ActionsBlockModel>,
-  ActionsBlockEmits
->
+export type ActionsBlockProps = BlockComponentProps<ActionsBlockModel> & {
+  /** Host-owned state (also read from `Message` `block-states`). */
+  hostState?: ActionsHostState
+}
+export declare const ActionsBlock: ConvuiComponent<ActionsBlockProps, ActionsBlockEmits>
 
 export type ConfirmationBlockEmits = {
   confirm: () => void
   cancel: () => void
 }
+export type ConfirmationBlockProps = BlockComponentProps<ConfirmationBlockModel> & {
+  /** Host-owned state (also read from `Message` `block-states`). */
+  hostState?: ConfirmationHostState
+}
 export declare const ConfirmationBlock: ConvuiComponent<
-  BlockComponentProps<ConfirmationBlockModel>,
+  ConfirmationBlockProps,
   ConfirmationBlockEmits
 >
 
@@ -740,11 +782,13 @@ export type CustomBlockSlots = {
   /** Host renderer for the (untrusted, already schema-checked) payload. */
   default?: (props: { block: CustomBlockModel; payload: unknown }) => VNodeChild
 }
-export declare const CustomBlock: ConvuiComponent<
-  BlockComponentProps<CustomBlockModel>,
-  {},
-  CustomBlockSlots
->
+export type CustomBlockProps = BlockComponentProps<CustomBlockModel> & {
+  /** Development aid: show the block name and a JSON preview. Default false. */
+  showPreview?: boolean
+  /** Text shown when no renderer is registered and the preview is off. */
+  fallbackLabel?: string
+}
+export declare const CustomBlock: ConvuiComponent<CustomBlockProps, {}, CustomBlockSlots>
 
 /** Generative UI (F06) — custom blocks via `type: 'custom'` + `data.name`. */
 export declare const GENERATIVE_BLOCK_NAMES: readonly [
@@ -1010,11 +1054,45 @@ export type FormHostState = {
  * State of an approval, derived by the host from `ActionRegistry` results.
  * `pending` and `executing` require the invocation the decision is bound to.
  */
+/**
+ * Text the host writes for a consent screen, from its own registry entry. When present
+ * it is the authoritative description and replaces the payload button labels.
+ */
+export type ConsentHostText = {
+  summary?: string
+  approveLabel?: string
+  rejectLabel?: string
+}
 export type ApprovalHostState =
-  | { status: 'pending' | 'executing'; invocationId: string; message?: string }
+  | ({ status: 'pending' | 'executing'; invocationId: string; message?: string } & ConsentHostText)
   | { status: 'approved' | 'rejected' | 'error'; invocationId?: string; message?: string }
+/** State of a protocol ConfirmationBlock, decided by the host. */
+export type ConfirmationHostState =
+  | {
+      status: 'pending' | 'executing'
+      summary?: string
+      confirmLabel?: string
+      cancelLabel?: string
+    }
+  | { status: 'confirmed' | 'cancelled' | 'error'; message?: string }
+/** State of a protocol ActionsBlock, decided by the host. */
+export type ActionsHostState = {
+  status: 'ready' | 'executing' | 'done' | 'error'
+  actionId?: string
+  message?: string
+}
+/** The user's answer to a Choice block, as recorded by the host. */
+export type ChoiceHostState = { selected: string[] }
+/** The user's slot in a Schedule block, as recorded by the host. */
+export type ScheduleHostState = { date?: string; timeId?: string }
 /** State accepted by `Message` `block-states`, keyed by block id. */
-export type GenerativeHostState = FormHostState | ApprovalHostState
+export type GenerativeHostState =
+  | FormHostState
+  | ApprovalHostState
+  | ConfirmationHostState
+  | ActionsHostState
+  | ChoiceHostState
+  | ScheduleHostState
 
 export type GenerativeBlockProps<TPayload> = {
   block?: CustomBlockModel
@@ -1054,7 +1132,11 @@ export type ChoiceEmits = {
   commit: (ids: string[]) => void
   interaction: (intent: GenerativeIntent<'choice'>) => void
 }
-export declare const Choice: ConvuiComponent<GenerativeBlockProps<ChoicePayload>, ChoiceEmits>
+export type ChoiceProps = GenerativeBlockProps<ChoicePayload> & {
+  /** The user's selection as recorded by the host; wins over the payload `selected`. */
+  hostState?: ChoiceHostState
+}
+export declare const Choice: ConvuiComponent<ChoiceProps, ChoiceEmits>
 
 export type AttachmentBlockEmits = {
   browse: () => void
@@ -1094,7 +1176,11 @@ export type ScheduleEmits = {
   confirm: () => void
   interaction: (intent: GenerativeIntent<'schedule'>) => void
 }
-export declare const Schedule: ConvuiComponent<GenerativeBlockProps<SchedulePayload>, ScheduleEmits>
+export type ScheduleProps = GenerativeBlockProps<SchedulePayload> & {
+  /** The user's date and time as recorded by the host; wins over payload `selected`. */
+  hostState?: ScheduleHostState
+}
+export declare const Schedule: ConvuiComponent<ScheduleProps, ScheduleEmits>
 
 export type DataTableEmits = {
   filter: (id?: string) => void

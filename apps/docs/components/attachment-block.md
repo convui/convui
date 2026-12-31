@@ -106,7 +106,7 @@ Four states (Figma Attachment `34:229`):
 
 | State | Panel | Action |
 | --- | --- | --- |
-| `empty` | System icon · “Choose a file” · “Drag and drop or browse.” | Browse files |
+| `empty` | System icon · “Choose a file” · “Browse to choose a file.” | Browse files |
 | `uploading` | System icon · file name · progress · `{n}% · uploading` | Cancel |
 | `ready` | Check icon · file name · `{size} · ready` | Remove |
 | `failed` | Alert icon · file name · error | Retry upload |
@@ -208,8 +208,9 @@ None. Uses [Button](./button), [Icon](./icon) (`system` / `check` / `alert`).
 
 ## Limitations and security
 
-- No file input or binary handling in this block. The panel presents one item, the
-  first of `items[]`.
+- No file input or binary handling in this block. The panel details the first of
+  `items[]`; the other items are listed by name below it (never dropped). No drag and
+  drop: the empty state offers Browse only.
 - Item counts and names follow generative Zod budgets.
 - Never treat model-supplied paths as filesystem trust.
 

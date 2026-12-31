@@ -10,14 +10,15 @@
  *   import '@convui/ui/style.css'           // base + bundled theme tokens
  *   import '@convui/ui/fonts.css'           // Convui Organic (variable) — load with style.css
  *   import '@convui/ui/themes/default.css'  // primitives + light tokens + shared foundations
- *   import '@convui/ui/themes/dark.css'     // primitives + dark color tokens
+ *   import '@convui/ui/themes/dark.css'     // default.css + dark color tokens (complete theme)
  *   import '@convui/ui/themes/primitives.css' // Ardósia palette only (custom themes)
  *
  * Token layers (F04): primitive → semantic → optional component tokens.
  * See the Design System / Foundations docs.
  */
 
-import './themes/default.css'
+// dark.css imports default.css (which imports primitives.css), so one import brings
+// primitives → light → dark in that order without duplicating the light rules.
 import './themes/dark.css'
 import './styles/base.css'
 
@@ -124,7 +125,16 @@ export type {
   InteractiveGenerativeBlockName,
   ParseGenerativeInteractionResult,
 } from './generative/interactions'
-export type { ApprovalHostState, FormHostState, GenerativeHostState } from './generative/hostState'
+export type {
+  ActionsHostState,
+  ApprovalHostState,
+  ChoiceHostState,
+  ConfirmationHostState,
+  ConsentHostText,
+  FormHostState,
+  GenerativeHostState,
+  ScheduleHostState,
+} from './generative/hostState'
 
 export { default as EntityCard } from './generative/EntityCard.vue'
 export { default as Chart } from './generative/Chart.vue'

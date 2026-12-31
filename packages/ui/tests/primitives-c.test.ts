@@ -361,8 +361,10 @@ describe('ProtocolBlockSkeleton', () => {
     expect(wrapper.attributes('data-convui-protocol-block-skeleton')).toBeDefined()
     expect(wrapper.attributes('data-kind')).toBe('table')
     expect(wrapper.attributes('role')).toBe('status')
-    expect(wrapper.attributes('aria-busy')).toBe('true')
-    expect(wrapper.attributes('aria-label')).toBe('Loading table')
+    // No permanent aria-busy (it tells AT to wait) and the name is real text in the
+    // region, which screen readers read, instead of an aria-label (review U-M1).
+    expect(wrapper.attributes('aria-busy')).toBeUndefined()
+    expect(wrapper.find('.convui-sr-only').text()).toBe('Loading table')
     expect(wrapper.findAll('[role="status"]')).toHaveLength(1)
     expect(wrapper.find('.convui-pbs__table').exists()).toBe(true)
     expect(wrapper.findAll('.convui-pbs__bone--cell').length).toBe(12)
@@ -416,8 +418,8 @@ describe('Skeleton', () => {
     expect(lines[3]!.classes()).toContain('convui-skeleton__line--short')
     expect(lines.every((line) => line.attributes('aria-hidden') === 'true')).toBe(true)
     expect(wrapper.attributes('role')).toBe('status')
-    expect(wrapper.attributes('aria-busy')).toBe('true')
-    expect(wrapper.attributes('aria-label')).toBe('Loading content')
+    expect(wrapper.attributes('aria-busy')).toBeUndefined()
+    expect(wrapper.find('.convui-sr-only').text()).toBe('Loading content')
     wrapper.unmount()
   })
 
@@ -426,7 +428,7 @@ describe('Skeleton', () => {
       props: { lines: 2, title: true, label: 'Loading messages', animated: false },
     })
     expect(wrapper.find('.convui-skeleton__title').exists()).toBe(true)
-    expect(wrapper.attributes('aria-label')).toBe('Loading messages')
+    expect(wrapper.find('.convui-sr-only').text()).toBe('Loading messages')
     expect(wrapper.classes()).toContain('convui-skeleton--static')
     wrapper.unmount()
   })

@@ -10,13 +10,7 @@ withDefaults(
 </script>
 
 <template>
-  <div
-    class="convui-streaming"
-    role="status"
-    aria-live="polite"
-    aria-busy="true"
-    data-convui-streaming
-  >
+  <div class="convui-streaming" role="status" aria-live="polite" data-convui-streaming>
     <span class="convui-streaming__dots" aria-hidden="true">
       <span class="convui-streaming__dot" />
       <span class="convui-streaming__dot" />

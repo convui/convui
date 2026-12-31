@@ -41,7 +41,7 @@ function onSelect(item: SuggestionItem) {
     class="convui-suggestions"
     :class="`convui-suggestions--${variant}`"
     :data-variant="variant"
-    :aria-disabled="disabled ? 'true' : undefined"
+    :data-disabled="disabled ? 'true' : undefined"
   >
     <div v-if="heading || $slots.heading" class="convui-suggestions__heading">
       <slot name="heading">{{ heading }}</slot>

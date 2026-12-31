@@ -237,7 +237,7 @@ describe('Selection', () => {
     wrapper.unmount()
   })
 
-  test('keyboard: Space on the focused input toggles it (native semantics)', async () => {
+  test('native checkbox semantics: the focused input toggles on activation (jsdom cannot press Space)', async () => {
     const wrapper = mount(Selection, { props: { label: 'Agree' }, attachTo: document.body })
     const input = wrapper.find('input').element as HTMLInputElement
     input.focus()
