@@ -3,7 +3,6 @@ import { z } from 'zod'
 import { idSchema } from './ids'
 import { PROTOCOL_LIMITS } from './limits'
 import { inspectUntrustedJson } from './safe-data'
-import { approxJsonBytes } from './sanitize'
 
 function refinePayloadSize(
   payload: unknown,
@@ -18,6 +17,7 @@ function refinePayloadSize(
     maxBytes,
     path: path.map(String).join('.'),
   })
+  // The structural walk already enforces `maxBytes` (no getters / toJSON).
   if (!inspection.ok) {
     for (const err of inspection.errors) {
       ctx.addIssue({
@@ -26,15 +26,6 @@ function refinePayloadSize(
         message: err.message,
       })
     }
-    return
-  }
-  const size = approxJsonBytes(payload)
-  if (size > maxBytes) {
-    ctx.addIssue({
-      code: 'custom',
-      path,
-      message: `Payload exceeds max bytes (${maxBytes})`,
-    })
   }
 }
 

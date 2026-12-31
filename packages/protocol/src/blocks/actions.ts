@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { idSchema } from '../ids'
+import { idSchema, refineUniqueIds } from '../ids'
 import { PROTOCOL_LIMITS } from '../limits'
 import { inspectUntrustedJson } from '../safe-data'
 
@@ -38,7 +38,10 @@ export const actionItemSchema = z
   })
 
 export const actionsBlockDataSchema = z.object({
-  items: z.array(actionItemSchema).max(PROTOCOL_LIMITS.maxActions),
+  items: z
+    .array(actionItemSchema)
+    .max(PROTOCOL_LIMITS.maxActions)
+    .superRefine((items, ctx) => refineUniqueIds(items, ctx, 'action item')),
 })
 
 export const actionsBlockSchema = z.object({

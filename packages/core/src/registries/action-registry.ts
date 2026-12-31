@@ -74,21 +74,35 @@ function storeAction<TPayload>(registration: ActionRegistration<TPayload>): Stor
     registration: view,
     requiresConfirmation: registration.requiresConfirmation === true,
     prepare(payload) {
-      if (schema === undefined) {
-        // `ActionRegistration` only allows omitting `payloadSchema` when
-        // TPayload is `unknown` (see ActionPayloadSchemaField), so the raw
-        // payload is passed through as `unknown`. This is the single type
-        // erasure point; TypeScript cannot narrow a generic conditional here.
-        return { ok: true, intent: bind(payload as TPayload) }
-      }
-      const parsed = schema.safeParse(payload)
-      if (!parsed.success) {
+      // Host schemas (transforms / refinements) and structuredClone may throw
+      // (e.g. DataCloneError for functions); never let that reject execute().
+      try {
+        if (schema === undefined) {
+          // `ActionRegistration` only allows omitting `payloadSchema` when
+          // TPayload is `unknown` (see ActionPayloadSchemaField), so the raw
+          // payload is passed through as `unknown`. This is the single type
+          // erasure point; TypeScript cannot narrow a generic conditional here.
+          return { ok: true, intent: bind(payload as TPayload) }
+        }
+        const parsed = schema.safeParse(payload)
+        if (!parsed.success) {
+          return {
+            ok: false,
+            message: parsed.error.issues[0]?.message ?? 'Invalid action payload',
+          }
+        }
+        return { ok: true, intent: bind(parsed.data) }
+      } catch (err) {
         return {
           ok: false,
-          message: parsed.error.issues[0]?.message ?? 'Invalid action payload',
+          message:
+            err instanceof Error && err.name === 'DataCloneError'
+              ? 'Action payload schema output must be structured-cloneable'
+              : err instanceof Error
+                ? err.message
+                : 'Invalid action payload',
         }
       }
-      return { ok: true, intent: bind(parsed.data) }
     },
   }
 }
@@ -337,12 +351,14 @@ export class ActionRegistry {
         ...(safeRequest.blockId !== undefined ? { blockId: safeRequest.blockId } : {}),
         ...(safeRequest.confirmed !== undefined ? { confirmed: safeRequest.confirmed } : {}),
       }
+      // Fingerprint the validated JSON input, not the schema output (which may
+      // hold Date / bigint / class values that do not serialize).
       flightKey = intentKey({
         conversationId,
         actionId: intentRequest.actionId,
         messageId: intentRequest.messageId,
         blockId: intentRequest.blockId,
-        payload: intent.payload,
+        payload: safeRequest.payload,
       })
     }
 
@@ -502,12 +518,13 @@ export class ActionRegistry {
       }
     }
 
+    // Fingerprint the validated JSON input (see execute()).
     const key = intentKey({
       conversationId,
       actionId: safeRequest.actionId,
       messageId: safeRequest.messageId,
       blockId: safeRequest.blockId,
-      payload: prepared.intent.payload,
+      payload: safeRequest.payload,
     })
 
     if (this.ledger.isInFlight(key)) {
@@ -639,12 +656,21 @@ export class ActionRegistry {
         },
       }
     }
-    // Optional client payload must match the bound snapshot (no Zod re-transform).
-    if (safeRequest.payload !== undefined && !payloadsEqual(binding.payload, safeRequest.payload)) {
-      // Allow equality against the pre-transform shape only when the host
-      // echoes the bound snapshot; reject mutations of the authorized intent.
-      // Because confirmAction sends the bound payload, this path mainly catches
-      // forged execute({ confirmed:true }) calls with a swapped payload.
+    // Optional client payload must match the bound intent (no Zod re-transform):
+    // either the original validated input (same intent fingerprint) or an echo
+    // of the bound output snapshot. `confirmAction` sends no payload at all, so
+    // this path mainly catches forged execute({ confirmed:true }) payload swaps.
+    if (
+      safeRequest.payload !== undefined &&
+      intentKey({
+        conversationId: binding.conversationId,
+        actionId: binding.actionId,
+        messageId: binding.messageId,
+        blockId: binding.blockId,
+        payload: safeRequest.payload,
+      }) !== binding.intentKey &&
+      !payloadsEqual(binding.payload, safeRequest.payload)
+    ) {
       return {
         ok: false,
         result: {

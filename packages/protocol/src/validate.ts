@@ -6,9 +6,9 @@ import { type ValidationError, validationError, zodIssuesToValidationErrors } fr
 import { idSchema } from './ids'
 import { PROTOCOL_LIMITS } from './limits'
 import { type Message, messageSchema } from './message'
-import { inspectUntrustedJson } from './safe-data'
+import { inspectUntrustedJson, readOwnDataValue } from './safe-data'
 import { sanitizeString } from './sanitize'
-import { type StreamEvent, streamEventSchema } from './streaming'
+import { type StreamEvent, lenientBlockEventEnvelopeSchema, streamEventSchema } from './streaming'
 import { PROTOCOL_VERSION } from './version'
 
 export type ValidationMode = 'strict' | 'lenient'
@@ -53,22 +53,20 @@ function prefixErrors(errors: ValidationError[], prefix: string): ValidationErro
   }))
 }
 
+// Both helpers may run after preflight failed, so they read own data properties
+// only (never getters / proxies' `get` traps).
 function resolveBlockId(raw: unknown, index: number): string {
-  if (typeof raw === 'object' && raw !== null && 'id' in raw) {
-    const parsed = idSchema.safeParse((raw as { id: unknown }).id)
-    if (parsed.success) {
-      return parsed.data
-    }
+  const parsed = idSchema.safeParse(readOwnDataValue(raw, 'id'))
+  if (parsed.success) {
+    return parsed.data
   }
   return `invalid_block_${index}`
 }
 
 function resolveOriginalType(raw: unknown): string | undefined {
-  if (typeof raw === 'object' && raw !== null && 'type' in raw) {
-    const type = (raw as { type: unknown }).type
-    if (typeof type === 'string') {
-      return sanitizeString(type, PROTOCOL_LIMITS.maxIdLength)
-    }
+  const type = readOwnDataValue(raw, 'type')
+  if (typeof type === 'string') {
+    return sanitizeString(type, PROTOCOL_LIMITS.maxIdLength)
   }
   return undefined
 }
@@ -118,8 +116,10 @@ export function validateBlock(
 }
 
 /**
- * Strict or lenient message validation.
+ * Strict or lenient message validation. **Default mode: `strict`.**
  * Lenient mode replaces invalid blocks with fallbacks; envelope errors still fail.
+ *
+ * Unknown envelope keys are stripped (not rejected) in both modes.
  */
 export function validateMessage(
   input: unknown,
@@ -152,7 +152,9 @@ export function validateMessage(
 
 /**
  * Parse a message, replacing invalid blocks with fallbacks when mode is lenient.
- * Envelope failures (id, role, protocolVersion, blocks array / count) always fail.
+ * **Default mode: `lenient`** (unlike `validateMessage`, which defaults to `strict`).
+ * Envelope failures (id, role, protocolVersion, blocks array / count, duplicate
+ * block ids) always fail. Unknown envelope keys are stripped.
  */
 export function safeParseMessage(
   input: unknown,
@@ -265,8 +267,22 @@ export function safeParseMessage(
     blocks.push(fallback)
   }
 
+  const seenBlockIds = new Set<string>()
+  let duplicateBlockIds = false
+  for (let i = 0; i < blocks.length; i += 1) {
+    const id = blocks[i]!.id
+    if (seenBlockIds.has(id)) {
+      duplicateBlockIds = true
+      errors.push(validationError(`blocks.${i}.id`, 'duplicate_id', `Duplicate block id "${id}"`))
+    }
+    seenBlockIds.add(id)
+  }
+
   const envelopeOk =
-    idResult.success && roleResult.success && raw.protocolVersion === PROTOCOL_VERSION
+    idResult.success &&
+    roleResult.success &&
+    raw.protocolVersion === PROTOCOL_VERSION &&
+    !duplicateBlockIds
 
   if (!envelopeOk) {
     return { success: false, fallbacks, errors }
@@ -297,7 +313,18 @@ export function safeParseMessage(
   return { success: true, data: message, fallbacks, errors }
 }
 
-export function validateStreamEvent(input: unknown): ValidateResult<StreamEvent> {
+/**
+ * Validate one untrusted stream event. **Default mode: `strict`.**
+ *
+ * In `lenient` mode a `block.append` / `block.replace` whose envelope is valid
+ * (`messageId`, and a `block` object with a valid `id` and a string `type`) but
+ * whose block is unknown or invalid is returned with that block replaced by a
+ * `fallback` (same `id`). Every other failure is rejected in both modes.
+ */
+export function validateStreamEvent(
+  input: unknown,
+  mode: ValidationMode = 'strict',
+): ValidateResult<StreamEvent> {
   const preflight = inspectUntrustedJson(input, {
     maxDepth: PROTOCOL_LIMITS.maxMetaDepth + 8,
     maxKeys: PROTOCOL_LIMITS.maxObjectKeys,
@@ -311,6 +338,23 @@ export function validateStreamEvent(input: unknown): ValidateResult<StreamEvent>
   const parsed = streamEventSchema.safeParse(input)
   if (parsed.success) {
     return { success: true, data: parsed.data as StreamEvent }
+  }
+  if (mode === 'lenient') {
+    const envelope = lenientBlockEventEnvelopeSchema.safeParse(input)
+    if (envelope.success) {
+      // Preflight passed: the tree has no accessors, so a plain read is safe.
+      const fallback = validateBlock(readOwnDataValue(input, 'block'), 'lenient')
+      if (fallback.success) {
+        return {
+          success: true,
+          data: {
+            type: envelope.data.type,
+            messageId: envelope.data.messageId,
+            block: fallback.data,
+          } as StreamEvent,
+        }
+      }
+    }
   }
   return { success: false, errors: fromZodError(parsed.error) }
 }

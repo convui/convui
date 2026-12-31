@@ -19,6 +19,11 @@ export type InspectJsonOptions = {
    */
   maxKeys?: number
   /**
+   * Max length of any array in the tree.
+   * Default: PROTOCOL_LIMITS.maxListItems.
+   */
+  maxItems?: number
+  /**
    * Max estimated size in UTF-16 code units of a JSON encoding built without
    * invoking getters or `toJSON` (see `estimateTrustedJsonBytes`).
    * Default: PROTOCOL_LIMITS.maxMessageBytes.
@@ -98,6 +103,20 @@ function readOwnDataProperty(
   return { ok: true, value: desc.value }
 }
 
+/**
+ * Read `target[key]` only when it is an own **data** property (never runs a
+ * getter). Returns `undefined` for non-objects, missing keys and accessors.
+ */
+export function readOwnDataValue(target: unknown, key: string): unknown {
+  if (typeof target !== 'object' || target === null) return undefined
+  try {
+    const read = readOwnDataProperty(target, key)
+    return read.ok ? read.value : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function isPlainJsonObject(node: object): boolean {
   const proto = Object.getPrototypeOf(node)
   return proto === Object.prototype || proto === null
@@ -116,20 +135,28 @@ function isArrayIndexKey(key: string, length: number): boolean {
  * - Shared (DAG) references are counted once per occurrence
  * - Circular references return `{ ok: false }`
  * - Empty objects/arrays still consume 2 code units (`{}` / `[]`) and must fit `maxBytes`
+ * - Object properties whose value is `undefined` are skipped (like `JSON.stringify`);
+ *   `undefined` as the root value or as an array element is still rejected
+ * - Non-enumerable own properties are inspected and counted too (conservative:
+ *   `JSON.stringify` skips them, but schema parsers may still read them)
  *
  * **Proxy limitation:** descriptor / prototype checks may consult Proxy traps; do not
  * treat this as a sandbox against malicious Proxies.
  */
 export function estimateTrustedJsonBytes(
   value: unknown,
-  options: { maxDepth?: number; maxKeys?: number; maxBytes?: number } = {},
+  options: { maxDepth?: number; maxKeys?: number; maxItems?: number; maxBytes?: number } = {},
 ): { ok: true; bytes: number } | { ok: false; errors: ValidationError[] } {
-  const maxDepth = options.maxDepth ?? PROTOCOL_LIMITS.maxMetaDepth
-  const maxKeys = options.maxKeys ?? PROTOCOL_LIMITS.maxObjectKeys
-  const maxBytes = options.maxBytes ?? PROTOCOL_LIMITS.maxMessageBytes
+  const limits: WalkLimits = {
+    maxDepth: options.maxDepth ?? PROTOCOL_LIMITS.maxMetaDepth,
+    maxKeys: options.maxKeys ?? PROTOCOL_LIMITS.maxObjectKeys,
+    maxItems: options.maxItems ?? PROTOCOL_LIMITS.maxListItems,
+    maxBytes: options.maxBytes ?? PROTOCOL_LIMITS.maxMessageBytes,
+  }
+  const maxBytes = limits.maxBytes
   const errors: ValidationError[] = []
 
-  const outcome = walkEstimate(value, 0, '', new Set<object>(), errors, maxDepth, maxKeys, maxBytes)
+  const outcome = walkEstimate(value, 0, '', new Set<object>(), errors, limits)
   if (!outcome.ok || errors.length > 0) {
     return {
       ok: false,
@@ -142,16 +169,22 @@ export function estimateTrustedJsonBytes(
   return { ok: true, bytes: outcome.bytes }
 }
 
+type WalkLimits = {
+  readonly maxDepth: number
+  readonly maxKeys: number
+  readonly maxItems: number
+  readonly maxBytes: number
+}
+
 function walkEstimate(
   node: unknown,
   depth: number,
   path: string,
   ancestors: Set<object>,
   errors: ValidationError[],
-  maxDepth: number,
-  maxKeys: number,
-  maxBytes: number,
+  limits: WalkLimits,
 ): WalkOutcome {
+  const { maxDepth, maxKeys, maxItems, maxBytes } = limits
   const fail = (): WalkOutcome => ({ ok: false })
 
   const add = (n: number, soFar: number): number | null => {
@@ -210,14 +243,8 @@ function walkEstimate(
   ancestors.add(node)
 
   if (Array.isArray(node)) {
-    if (node.length > PROTOCOL_LIMITS.maxListItems) {
-      errors.push(
-        validationError(
-          path,
-          'too_big',
-          `Array exceeds maxListItems (${PROTOCOL_LIMITS.maxListItems})`,
-        ),
-      )
+    if (node.length > maxItems) {
+      errors.push(validationError(path, 'too_big', `Array exceeds maxListItems (${maxItems})`))
       ancestors.delete(node)
       return fail()
     }
@@ -293,9 +320,7 @@ function walkEstimate(
         path ? `${path}.${indexKey}` : indexKey,
         ancestors,
         errors,
-        maxDepth,
-        maxKeys,
-        maxBytes,
+        limits,
       )
       if (!child.ok) {
         ancestors.delete(node)
@@ -379,6 +404,11 @@ function walkEstimate(
       return fail()
     }
 
+    // JSON.stringify omits `undefined` properties; schema parsers treat them as absent.
+    if (read.value === undefined) {
+      continue
+    }
+
     if (!first) {
       const withComma = add(1, total)
       if (withComma === null) {
@@ -403,9 +433,7 @@ function walkEstimate(
       path ? `${path}.${key}` : key,
       ancestors,
       errors,
-      maxDepth,
-      maxKeys,
-      maxBytes,
+      limits,
     )
     if (!child.ok) {
       ancestors.delete(node)
@@ -427,8 +455,9 @@ function walkEstimate(
  * Preflight check for untrusted JSON-like values:
  * - structural walk runs **before** any `JSON.stringify`
  * - does **not** invoke property getters or `toJSON` (array indices included)
- * - rejects non-JSON types (bigint, function, symbol, undefined, accessors, Date, Map, Set,
- *   custom prototypes, sparse arrays, non-index array own props)
+ * - rejects non-JSON types (bigint, function, symbol, accessors, Date, Map, Set,
+ *   custom prototypes, sparse arrays, non-index array own props, `undefined` as root or
+ *   array element); object properties set to `undefined` are skipped like `JSON.stringify`
  * - rejects **circular** references; **shared** (DAG) references are allowed
  * - rejects dangerous property names (`__proto__`, `constructor`, `prototype`) on objects
  *   and arrays
@@ -448,12 +477,14 @@ export function inspectUntrustedJson(
   options: InspectJsonOptions = {},
 ): InspectJsonResult {
   try {
-    const maxDepth = options.maxDepth ?? PROTOCOL_LIMITS.maxMetaDepth
-    const maxKeys = options.maxKeys ?? PROTOCOL_LIMITS.maxObjectKeys
-    const maxBytes = options.maxBytes ?? PROTOCOL_LIMITS.maxMessageBytes
     const rootPath = options.path ?? ''
 
-    const estimated = estimateTrustedJsonBytes(value, { maxDepth, maxKeys, maxBytes })
+    const estimated = estimateTrustedJsonBytes(value, {
+      ...(options.maxDepth !== undefined ? { maxDepth: options.maxDepth } : {}),
+      ...(options.maxKeys !== undefined ? { maxKeys: options.maxKeys } : {}),
+      ...(options.maxItems !== undefined ? { maxItems: options.maxItems } : {}),
+      ...(options.maxBytes !== undefined ? { maxBytes: options.maxBytes } : {}),
+    })
     if (!estimated.ok) {
       if (!rootPath) {
         return estimated

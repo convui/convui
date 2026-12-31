@@ -1,5 +1,6 @@
-import type { Message, StreamEvent, ValidationError } from '@convui/protocol'
+import type { Message, MessageRole, StreamEvent, ValidationError } from '@convui/protocol'
 
+import type { ListenerErrorHandler } from '../event-bus'
 import type { ConversationSnapshot, ConversationStatus, ValidationMode } from '../types'
 import type { ActionRegistry } from '../registries/action-registry'
 import type { BlockRegistry } from '../registries/block-registry'
@@ -24,6 +25,18 @@ export type ConversationEngineOptions = {
    * Default: PROTOCOL_LIMITS.maxStreamBytesPerResponse.
    */
   maxStreamBytesPerResponse?: number
+  /**
+   * Roles a stream `message.start` may create. Model output is untrusted, so it
+   * cannot inject messages that render as the user or the system unless the
+   * host opts in. Default: `['assistant']`.
+   */
+  allowedStreamRoles?: readonly MessageRole[]
+  /**
+   * Called with errors thrown by `subscribe` / `on` listeners. Listener errors
+   * never break the engine or skip other listeners. Default: rethrow in a
+   * microtask (reported as an uncaught error by the runtime).
+   */
+  onListenerError?: ListenerErrorHandler
 }
 
 export type ApplyStreamResult = {

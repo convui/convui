@@ -27,9 +27,13 @@ streaming ──stop──► idle   (generation bumped; send lock released)
 
 The engine requests cancellation (`AbortSignal` + `iterator.return()`), but **cannot physically kill** a non-cooperative transport task. Document this host-side.
 
+The lock is released **before** the terminal notification (`done`, stream `error`, budget breach, EOF, transport throw). A subscriber that reacts to `status === 'idle'` or `'error'` may call `send()` / `retry()` synchronously from that notification.
+
 ### Reentrancy (F02.1)
 
 Generation / session epoch are reserved **before** host-visible `notify()`. If a subscriber calls `clear()` / `reset()` / `stop()` during that notification, the pending transport is not started and cannot restore wiped messages.
+
+Listener errors are isolated: a `subscribe` / `on` handler that throws never leaves the engine locked or `streaming`, and the other listeners still run. Errors go to the `onListenerError` engine option (default: rethrown in a microtask, so the runtime reports them as uncaught).
 
 ### Generation isolation
 
@@ -39,22 +43,25 @@ Each send/retry reserves a monotonic `generation`. `stop()` also bumps generatio
 
 | API                   | Effect                                                                                                                                                    |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stop()`              | Abort signal + generation bump + lock release; keep partial owned drafts; status → `idle`                                                                 |
+| `stop()`              | Abort signal + generation bump + lock release; keep partial owned drafts; status → `idle`. No-op (no generation bump) when nothing is running                |
 | `retry()`             | Drop last generation’s owned assistant ids; invalidate pending actions for those ids; re-send last user input                                             |
-| `clear()` / `reset()` | `stop`, wipe messages, bump session epoch, **invalidate pending confirmations for this `conversationId`**, keep registered handlers, emit `session.reset` |
+| `clear()` / `reset()` | Stop the stream, wipe messages, bump session epoch, **invalidate pending confirmations for this `conversationId`**, abort the signal of in-flight actions, keep registered handlers, emit `session.reset`; one snapshot (empty transcript) is notified |
 
-Snapshots expose `conversationId` and `generation`. Engines expose `getBlockRegistry()` / `getActionRegistry()`.
+When `send()` rejects its input (outbound validation: oversized text, invalid `Message`, duplicate message or block id), status becomes `error` and `validation.failed` is emitted, but no turn starts: `retry()` then throws `Nothing to retry` instead of regenerating the previous turn. Fix the input and `send()` again.
+
+Snapshots expose `conversationId` and `generation`. Engines expose `getBlockRegistry()` / `getActionRegistry()`. `snapshot.messages` (and `getMessages()`) are the engine's own objects — `readonly` only at the type level — so treat them as read-only and copy before mutating.
 
 ## Streaming lifecycle
 
-1. Validate every yielded event (`validateStreamEvent`).
-2. Ownership: only `message.start` may introduce a message id into the active `StreamSession`.
+1. Validate every yielded event (`validateStreamEvent`). Invalid events → `validation.failed`, skipped; in `lenient` mode invalid / unknown blocks become `fallback` blocks (see [protocol](./protocol#validation-modes-on-the-stream)).
+2. Ownership: only `message.start` may introduce a message id into the active `StreamSession`, and only with a role in `allowedStreamRoles` (default `['assistant']`).
 3. `message.start` that collides with an existing transcript id is rejected.
 4. **`done` finalizes logical state immediately** (status → `idle`) and requests iterator shutdown; later yields/errors do not overwrite the terminal result.
-5. Stream `error` / budget breach → `error` status + terminal latch.
+5. Stream `error` → `error` status + terminal latch (`StreamSession.reason === 'error'`); budget breach → `error` status with reason `'budget'`.
 6. **EOF without `done`**: incomplete stream → keep partial drafts, status `idle`, no error.
-7. F01 per-response budgets remain enforced.
-8. Pull loop races `iterator.next()` against abort so a hung transport cannot block the engine forever.
+7. F01 per-response budgets remain enforced. Events that are not valid JSON data fail validation; they do not count as budget breaches.
+8. Pull loop races `iterator.next()` against abort so a hung transport cannot block the engine forever. A transport `AbortError` counts as abort only when the engine's signal is aborted; otherwise status → `error`.
+9. Each terminal state is notified once.
 
 ## Action invocation lifecycle
 
@@ -72,13 +79,15 @@ Wire `ActionResult.status`: `ok` | `error` | `cancelled` | `pending_confirmation
 - `payloadSchema` runs when **creating** a pending binding (or on non-confirmation execute). Confirm uses the **bound immutable snapshot** — Zod transforms are not re-applied.
 - `getInvocation()` returns defensive clones; mutating the view cannot change later execution.
 - `authorize` and `handler` each receive defensive request snapshots. Mutations inside `authorize` cannot change the authorized intent the handler executes (F02.2).
-- `authorize` runs immediately before the handler (including after confirmation); abort during authorize → `cancelled`.
-- Intention keys are **conversation-scoped** and include a stable payload fingerprint.
+- `authorize` runs immediately before the handler (including after confirmation); abort during authorize → `cancelled`. The abort comes from `runAction(request, { signal })` / `confirmAction(id, { signal })` or from `clear()` / `reset()`.
+- `confirmAction` does not re-send the payload; the bound validated output is executed (non-JSON outputs such as `Date` are fine).
+- Intention keys are **conversation-scoped** and include a stable fingerprint of the validated JSON input payload.
 - Duplicate pending calls for the same intention reuse the same `invocationId`.
 - In-flight lock is acquired **before** marking `executing` (no orphan executing rows).
 - Pending ledger entries are pruned when over `maxPendingInvocations` (default 256).
 - Confirm/cancel require matching `conversationId` (shared registries stay isolated per conversation).
-- Executing handlers are not forcibly reversed on `clear` (no promise of undoing external effects); only pending bindings are invalidated.
+- Executing handlers are not forcibly reversed on `clear` (no promise of undoing external effects): pending bindings are invalidated and in-flight handlers see `ctx.signal` aborted.
+- `action.requested` / `action.completed` are emitted only when they satisfy their protocol schemas (an invalid request still returns its `error` result).
 - Stream commits re-check generation / session epoch / active session after `validation.failed` callbacks so `clear` / `reset` / `stop` cannot be followed by a stale message restore (F02.2).
 - Host confirmation UI must bind to `invocationId` plus message / origin block / intent — never `actionId` alone when multiple messages share an action (playground F02.2).
 - Playground: second-click confirms require exact message + origin block + actionId + payload (including absent payload). Dedicated confirmation controls require an explicit `confirmationBlockId` binding; ambiguous same-action confirmation blocks in one message refuse UI confirm (no inferred consent).

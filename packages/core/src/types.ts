@@ -30,7 +30,8 @@ export type ConversationSnapshot = {
 export type EngineEventType =
   'change' | 'action.requested' | 'action.completed' | 'validation.failed' | 'session.reset'
 
-export type ValidationMode = 'strict' | 'lenient'
+/** Same type as `@convui/protocol` `ValidationMode` (single source of truth). */
+export type { ValidationMode } from '@convui/protocol'
 
 /** Internal action invocation lifecycle (maps to wire ActionResult.status). */
 export type ActionInvocationStatus =

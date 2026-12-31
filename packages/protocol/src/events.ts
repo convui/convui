@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { actionResultStatusSchema } from './action'
 import { validationErrorSchema } from './errors'
 import { idSchema } from './ids'
 import { PROTOCOL_LIMITS } from './limits'
@@ -25,7 +26,7 @@ export const actionRequestedEventSchema = z.object({
 export const actionCompletedEventSchema = z.object({
   type: z.literal('action.completed'),
   actionId: idSchema,
-  status: z.enum(['ok', 'error', 'cancelled', 'pending_confirmation']),
+  status: actionResultStatusSchema,
   message: z.string().max(PROTOCOL_LIMITS.maxStringLength).optional(),
 })
 

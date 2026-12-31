@@ -68,7 +68,7 @@ export {
 } from './conversation/apply-stream'
 /** @advanced Low-level pub/sub used by ConversationEngine. */
 export { EventBus } from './event-bus'
-export type { ChangeHandler, ProtocolEventHandler } from './event-bus'
+export type { ChangeHandler, ListenerErrorHandler, ProtocolEventHandler } from './event-bus'
 /** @advanced Protocol-compatible id factory. */
 export { createId, assertId } from './id'
 
@@ -84,7 +84,6 @@ export {
   payloadsEqual,
   clonePayload,
   intentKey,
-  inFlightKey,
   DEFAULT_MAX_PENDING_INVOCATIONS,
 } from './registries/action-invocation'
 export type { ActionInvocationBinding, ConfirmableRequest } from './registries/action-invocation'

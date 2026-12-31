@@ -1,10 +1,6 @@
-import {
-  PROTOCOL_LIMITS,
-  type StreamEvent,
-  type ValidationError,
-  validateStreamEvent,
-} from '@convui/protocol'
+import { PROTOCOL_LIMITS, type StreamEvent, validationError } from '@convui/protocol'
 
+import { createTransportDiagnostic } from './diagnostics'
 import type { Transport, TransportSendInput } from './types'
 
 export type HttpNdjsonTransportOptions = {
@@ -41,21 +37,19 @@ function assertPositiveInt(name: string, value: number): number {
   return value
 }
 
-function validationStreamError(errors: ValidationError[]): StreamEvent {
-  const first = errors[0]
-  return {
-    type: 'error',
-    code: 'validation_failed',
-    message: first?.message ?? 'Invalid stream event',
-  }
-}
-
 /**
  * POST conversation payload and read NDJSON StreamEvent lines from the response body.
  *
  * Hardens against oversized lines/buffers, enforces per-response line/byte budgets
- * on raw octets (before UTF-8 decode), validates every event before yielding, and
- * cancels the underlying reader on early termination.
+ * on raw octets (before UTF-8 decode), and cancels the underlying reader on early
+ * termination.
+ *
+ * Parsed lines are yielded **unvalidated**: `ConversationEngine` validates every
+ * event (like it does for any transport), so an invalid event or a line that is
+ * not JSON only produces `validation.failed` and the stream goes on. `error`
+ * events are reserved for transport failures (HTTP status, empty body, budgets,
+ * oversized line/buffer). Consumers reading this transport without the engine
+ * must validate each value with `validateStreamEvent`.
  */
 export class HttpNdjsonTransport implements Transport {
   private readonly url: string
@@ -103,7 +97,7 @@ export class HttpNdjsonTransport implements Transport {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        accept: 'application/x-ndjson, application/json',
+        accept: 'application/x-ndjson',
         ...this.headers,
       },
       body,
@@ -111,6 +105,12 @@ export class HttpNdjsonTransport implements Transport {
     })
 
     if (!response.ok) {
+      // Release the connection: an unread body keeps it open until GC.
+      try {
+        await response.body?.cancel()
+      } catch {
+        // ignore — body may already be locked or closed
+      }
       yield {
         type: 'error',
         code: `http_${response.status}`,
@@ -192,22 +192,22 @@ export class HttpNdjsonTransport implements Transport {
       try {
         parsed = JSON.parse(trimmed) as unknown
       } catch {
-        yield {
-          type: 'error',
-          code: 'invalid_json',
-          message: 'Failed to parse NDJSON line as JSON',
-        }
+        yield createTransportDiagnostic([
+          validationError('', 'invalid_json', 'Failed to parse NDJSON line as JSON'),
+        ])
         return
       }
 
-      const validated = validateStreamEvent(parsed)
-      if (!validated.success) {
-        yield validationStreamError(validated.errors)
-        return
-      }
-
-      yield validated.data
+      // Validation is the engine's job (one place, same rules for every transport).
+      yield parsed as StreamEvent
     }.bind(this)
+
+    // Abort while waiting in reader.read(): cancel the reader so the pending
+    // read settles even when the body stream ignores the fetch signal.
+    const onAbort = () => {
+      void closeReader()
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
 
     try {
       while (!stop) {
@@ -215,7 +215,17 @@ export class HttpNdjsonTransport implements Transport {
           throw abortError()
         }
 
-        const { done, value } = await reader.read()
+        let chunk: Awaited<ReturnType<typeof reader.read>>
+        try {
+          chunk = await reader.read()
+        } catch (err) {
+          if (signal?.aborted) throw abortError()
+          throw err
+        }
+        if (signal?.aborted) {
+          throw abortError()
+        }
+        const { done, value } = chunk
         if (done) {
           break
         }
@@ -233,14 +243,9 @@ export class HttpNdjsonTransport implements Transport {
         // TextDecoder handles UTF-8 sequences split across chunks.
         buffer += decoder.decode(value, { stream: true })
 
-        if (buffer.length > this.maxBufferBytes) {
-          yield* exceed(
-            'buffer_too_large',
-            `NDJSON buffer exceeds maxBufferBytes (${this.maxBufferBytes})`,
-          )
-          break
-        }
-
+        // Split first: a large chunk made of many complete lines is fine; only the
+        // unterminated remainder is bounded by maxBufferBytes (each complete line
+        // is bounded by maxLineBytes in consumeLine).
         const lines = buffer.split('\n')
         buffer = lines.pop() ?? ''
 
@@ -249,6 +254,17 @@ export class HttpNdjsonTransport implements Transport {
           if (stop || signal?.aborted) {
             break
           }
+        }
+        if (stop) {
+          break
+        }
+
+        if (buffer.length > this.maxBufferBytes) {
+          yield* exceed(
+            'buffer_too_large',
+            `NDJSON buffer exceeds maxBufferBytes (${this.maxBufferBytes})`,
+          )
+          break
         }
       }
 
@@ -259,6 +275,7 @@ export class HttpNdjsonTransport implements Transport {
         }
       }
     } finally {
+      signal?.removeEventListener('abort', onAbort)
       await closeReader()
     }
   }

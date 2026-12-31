@@ -6,9 +6,24 @@ export type ChangeHandler = (snapshot: ConversationSnapshot) => void
 
 export type ProtocolEventHandler = (event: ProtocolEvent) => void
 
+/** Receives errors thrown by a listener (the bus keeps notifying the others). */
+export type ListenerErrorHandler = (error: unknown) => void
+
+/** Default: rethrow asynchronously so the error is reported but cannot break the caller. */
+function reportListenerError(error: unknown): void {
+  queueMicrotask(() => {
+    throw error
+  })
+}
+
 export class EventBus {
   private readonly changeHandlers = new Set<ChangeHandler>()
   private readonly protocolHandlers = new Map<ProtocolEvent['type'], Set<ProtocolEventHandler>>()
+  private readonly onListenerError: ListenerErrorHandler
+
+  constructor(options: { onListenerError?: ListenerErrorHandler } = {}) {
+    this.onListenerError = options.onListenerError ?? reportListenerError
+  }
 
   subscribe(listener: ChangeHandler): () => void {
     this.changeHandlers.add(listener)
@@ -39,7 +54,7 @@ export class EventBus {
 
   emitChange(snapshot: ConversationSnapshot): void {
     for (const handler of this.changeHandlers) {
-      handler(snapshot)
+      this.invoke(() => handler(snapshot))
     }
   }
 
@@ -49,7 +64,20 @@ export class EventBus {
       return
     }
     for (const handler of set) {
-      handler(event)
+      this.invoke(() => handler(event))
+    }
+  }
+
+  /** Listener errors are isolated: one failing listener never skips the others. */
+  private invoke(run: () => void): void {
+    try {
+      run()
+    } catch (error) {
+      try {
+        this.onListenerError(error)
+      } catch {
+        // A failing error handler must not break emission either.
+      }
     }
   }
 

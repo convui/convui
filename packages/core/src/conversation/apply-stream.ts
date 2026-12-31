@@ -50,6 +50,44 @@ function validateIncomingBlock(
 }
 
 /**
+ * Fields that act as a block's identity beyond `id` / `type`:
+ * - `custom.data.name` selects the renderer and host schema (the effective type)
+ * - `confirmation.data.actionId` selects the action the user would confirm
+ */
+function semanticIdentity(block: Block): string | undefined {
+  if (block.type === 'custom') return block.data.name
+  if (block.type === 'confirmation') return block.data.actionId
+  return undefined
+}
+
+function semanticIdentityError(existing: Block, next: Block): ValidationError | null {
+  if (existing.type !== next.type) return null
+  if (semanticIdentity(existing) === semanticIdentity(next)) return null
+  return validationError(
+    existing.type === 'custom' ? 'block.data.name' : 'block.data.actionId',
+    'identity_mutation',
+    existing.type === 'custom'
+      ? 'custom block name is immutable'
+      : 'confirmation block actionId is immutable',
+  )
+}
+
+/** Order-independent JSON fingerprint of trusted (already validated) data. */
+function stableFingerprint(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) => {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const obj = v as Record<string, unknown>
+      const sorted: Record<string, unknown> = {}
+      for (const key of Object.keys(obj).sort()) {
+        sorted[key] = obj[key]
+      }
+      return sorted
+    }
+    return v
+  })
+}
+
+/**
  * Identity rule: `id` is always immutable. `type` is immutable except when
  * `allowLenientFallbackRecovery` is set for **internal** lenient validation
  * recovery (host/schema/protocol produced a `fallback` with the same id).
@@ -66,7 +104,7 @@ function assertBlockIdentity(
     return validationError('block.id', 'identity_mutation', 'block id is immutable')
   }
   if (existing.type === next.type) {
-    return null
+    return semanticIdentityError(existing, next)
   }
   if (options.allowLenientFallbackRecovery && next.type === 'fallback') {
     return null
@@ -193,7 +231,18 @@ export function applyStreamEvent(
       }
 
       const message = next[idx]!
-      if (message.blocks.some((b) => b.id === event.block.id)) {
+      const duplicate = message.blocks.find((b) => b.id === event.block.id)
+      if (duplicate) {
+        // Exact replays are idempotent; a different block under a used id is reported.
+        if (stableFingerprint(duplicate) !== stableFingerprint(event.block)) {
+          errors.push(
+            validationError(
+              'block.id',
+              'duplicate_id',
+              `block.append reuses block id ${event.block.id} with different content (use block.replace)`,
+            ),
+          )
+        }
         return { messages: next, ignored: true, errors }
       }
 
@@ -269,34 +318,23 @@ export function applyStreamEvent(
         return { messages: next, ignored: true, errors }
       }
 
-      const revalidated = validateIncomingBlock(patched, mode)
+      // A patch never degrades an existing block into a fallback, in any mode:
+      // invalid patches are rejected and the last valid state is kept.
+      const revalidated = validateIncomingBlock(patched, 'strict')
       errors.push(...revalidated.errors)
       if (!revalidated.block) {
         return { messages: next, ignored: true, errors }
       }
 
-      const identityAfterValidate = assertBlockIdentity(current, revalidated.block, {
-        allowLenientFallbackRecovery: mode === 'lenient' && revalidated.block.type === 'fallback',
-      })
+      const identityAfterValidate = assertBlockIdentity(current, revalidated.block)
       if (identityAfterValidate) {
         errors.push(identityAfterValidate)
         return { messages: next, ignored: true, errors }
       }
 
-      const customChecked = applyCustomSchema(revalidated.block, mode, options.blockRegistry)
+      const customChecked = applyCustomSchema(revalidated.block, 'strict', options.blockRegistry)
       errors.push(...customChecked.errors)
       if (!customChecked.block) {
-        return { messages: next, ignored: true, errors }
-      }
-
-      const identityAfterCustom = assertBlockIdentity(current, customChecked.block, {
-        allowLenientFallbackRecovery:
-          mode === 'lenient' &&
-          current.type === revalidated.block.type &&
-          customChecked.block.type === 'fallback',
-      })
-      if (identityAfterCustom) {
-        errors.push(identityAfterCustom)
         return { messages: next, ignored: true, errors }
       }
 

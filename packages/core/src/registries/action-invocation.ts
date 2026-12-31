@@ -50,6 +50,10 @@ export function payloadsEqual(a: unknown, b: unknown): boolean {
   }
 }
 
+/**
+ * Defensive deep copy (`structuredClone`, JSON fallback). Throws for values that
+ * cannot be cloned (e.g. functions); class instances lose their prototype.
+ */
 export function clonePayload<T>(payload: T): T {
   if (payload === undefined) return payload
   if (typeof globalThis.structuredClone === 'function') {
@@ -62,6 +66,10 @@ export function clonePayload<T>(payload: T): T {
 /**
  * Conversation-scoped intention key for pending + in-flight deduplication.
  * Includes a stable payload fingerprint so distinct intents stay distinct.
+ *
+ * Pass the **validated JSON input** payload (not a schema output): a payload
+ * that cannot be serialized gets a per-call unique key instead of a shared
+ * sentinel, so two unrelated intents can never collide.
  */
 export function intentKey(parts: {
   conversationId: string
@@ -74,7 +82,7 @@ export function intentKey(parts: {
   try {
     payloadPart = parts.payload === undefined ? '' : stableJson(parts.payload)
   } catch {
-    payloadPart = '\0unserializable'
+    payloadPart = `\0unserializable:${createId('key')}`
   }
   return [
     parts.conversationId,
@@ -83,21 +91,6 @@ export function intentKey(parts: {
     parts.blockId ?? '',
     payloadPart,
   ].join('\0')
-}
-
-/** @deprecated Use intentKey — kept for callers that only need flight identity without payload. */
-export function inFlightKey(parts: {
-  conversationId?: string
-  actionId: string
-  messageId: string
-  blockId?: string
-}): string {
-  return intentKey({
-    conversationId: parts.conversationId ?? '',
-    actionId: parts.actionId,
-    messageId: parts.messageId,
-    blockId: parts.blockId,
-  })
 }
 
 /**
