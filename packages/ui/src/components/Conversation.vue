@@ -8,9 +8,15 @@ defineOptions({ inheritAttrs: false })
 const props = withDefaults(
   defineProps<{
     theme?: ThemeName
+    /**
+     * Host composition pattern from Conversation V2 studies.
+     * Visual shell only — does not embed providers or transports.
+     */
+    composition?: 'embedded' | 'floating' | 'fullscreen' | 'split' | 'inline'
   }>(),
   {
     theme: 'default',
+    composition: 'embedded',
   },
 )
 
@@ -25,7 +31,12 @@ const rootAttrs = computed(() => {
 </script>
 
 <template>
-  <div v-bind="rootAttrs" :class="rootClass" data-convui-conversation>
+  <div
+    v-bind="rootAttrs"
+    :class="rootClass"
+    data-convui-conversation
+    :data-composition="composition"
+  >
     <header v-if="$slots.header" class="convui-conversation__header">
       <slot name="header" />
     </header>

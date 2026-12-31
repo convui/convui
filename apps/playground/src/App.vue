@@ -3,13 +3,18 @@ import { ActionRegistry, createId } from '@convui/core'
 import type { ActionItem, ActionResult, Block, Message } from '@convui/protocol'
 import { ConversationProvider } from '@convui/vue'
 import {
+  AttachmentComposer,
+  ChatLauncher,
   Composer,
   Conversation,
   EmptyState,
   ErrorState,
   Message as MessageView,
   MessageList,
+  Suggestions,
   StreamingIndicator,
+  type AttachmentItem,
+  type SuggestionItem,
   type ThemeName,
 } from '@convui/ui'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -48,6 +53,16 @@ const conversationHost = ref<HTMLElement | null>(null)
 const themeTarget = ref<HTMLElement | null>(null)
 const pendingDelete = ref<PendingConfirmation | null>(null)
 const actionBusy = ref(false)
+const attachments = ref<AttachmentItem[]>([])
+const attachmentComposerRef = ref<{ openPicker: () => void } | null>(null)
+const floatingOpen = ref(false)
+const composition = ref<'embedded' | 'floating' | 'fullscreen' | 'split' | 'inline'>('embedded')
+
+const playgroundSuggestions: SuggestionItem[] = [
+  { id: 's1', label: 'Show every block type' },
+  { id: 's2', label: 'Trigger the error scenario' },
+  { id: 's3', label: 'Stream the demo slowly' },
+]
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -181,7 +196,34 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
 
 async function onComposerSubmit(value: string, conversation: ConversationApi) {
   if (!value.trim() || conversation.isStreaming.value) return
+  if (attachments.value.length) {
+    pushLog(`attachments with send: ${attachments.value.map((a) => a.name).join(', ')}`)
+    attachments.value = []
+  }
   await conversation.send(value)
+}
+
+function onComposerStop(conversation: ConversationApi) {
+  conversation.stop()
+  pushLog('streaming interrupted from composer')
+}
+
+function onComposerAttach() {
+  attachmentComposerRef.value?.openPicker()
+}
+
+function onSuggestionSelect(item: SuggestionItem, conversation: ConversationApi) {
+  if (conversation.isStreaming.value) return
+  draft.value = item.label
+  pushLog(`suggestion → ${item.label}`)
+}
+
+function onAttachmentReject(payload: {
+  code: 'type' | 'size' | 'count' | 'disabled'
+  message: string
+}) {
+  pushLog(`attachment reject: ${payload.code}`)
+  showToast(payload.message)
 }
 
 async function handleAction(
@@ -401,83 +443,134 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
         <div v-else class="playground__body">
           <main class="playground__main">
             <div ref="conversationHost" class="playground__conversation">
-              <Conversation :theme="theme">
-                <template #header>
-                  <div class="playground-conv-header">
-                    <strong>conversation</strong>
-                    <span class="playground-conv-header__meta">
-                      mock transport · {{ scenario }}
-                    </span>
-                  </div>
-                </template>
+              <div class="playground__composition-bar">
+                <label>
+                  composition
+                  <select v-model="composition" aria-label="Conversation composition">
+                    <option value="embedded">embedded</option>
+                    <option value="floating">floating</option>
+                    <option value="fullscreen">fullscreen</option>
+                    <option value="split">split</option>
+                    <option value="inline">inline</option>
+                  </select>
+                </label>
+              </div>
 
-                <template #messages>
-                  <MessageList :messages="conversation.messages.value">
-                    <template #empty>
-                      <EmptyState
-                        title="no messages yet"
-                        description="Run a scenario or send a message to stream blocks from MockTransport."
-                      >
-                        <template #action>
-                          <button
-                            type="button"
-                            class="playground__theme-toggle"
-                            :disabled="conversation.isStreaming.value"
-                            @click="runScenario('demo', conversation)"
-                          >
-                            demo all blocks
-                          </button>
-                        </template>
-                      </EmptyState>
-                    </template>
+              <div
+                class="playground__conversation-stage"
+                :data-composition="composition"
+                :data-floating-open="floatingOpen ? 'true' : undefined"
+              >
+                <Conversation
+                  v-show="composition !== 'floating' || floatingOpen"
+                  :theme="theme"
+                  :composition="composition"
+                >
+                  <template #header>
+                    <div class="playground-conv-header">
+                      <strong>Conversation</strong>
+                      <span class="playground-conv-header__meta">
+                        Project assistant · {{ scenario }}
+                      </span>
+                    </div>
+                  </template>
 
-                    <template #message="{ message }">
-                      <div
-                        :class="{
-                          'playground__message-selected': selectedMessageId === message.id,
-                        }"
-                        @click="selectMessage(message)"
-                      >
-                        <MessageView
-                          :message="message"
-                          @action="
-                            (item, block) => handleAction(item, block, message, conversation)
-                          "
-                          @confirm="(block) => handleConfirm(block, message, conversation)"
-                          @cancel="(block) => handleCancel(block, message, conversation)"
+                  <template #messages>
+                    <MessageList :messages="conversation.messages.value">
+                      <template #empty>
+                        <EmptyState
+                          title="no messages yet"
+                          description="Run a scenario or send a message to stream blocks from MockTransport."
+                        >
+                          <template #action>
+                            <button
+                              type="button"
+                              class="playground__theme-toggle"
+                              :disabled="conversation.isStreaming.value"
+                              @click="runScenario('demo', conversation)"
+                            >
+                              demo all blocks
+                            </button>
+                          </template>
+                        </EmptyState>
+                      </template>
+
+                      <template #message="{ message }">
+                        <div
+                          :class="{
+                            'playground__message-selected': selectedMessageId === message.id,
+                          }"
+                          @click="selectMessage(message)"
+                        >
+                          <MessageView
+                            :message="message"
+                            @action="
+                              (item, block) => handleAction(item, block, message, conversation)
+                            "
+                            @confirm="(block) => handleConfirm(block, message, conversation)"
+                            @cancel="(block) => handleCancel(block, message, conversation)"
+                          />
+                        </div>
+                      </template>
+                    </MessageList>
+
+                    <StreamingIndicator v-if="conversation.isStreaming.value" />
+
+                    <ErrorState
+                      v-if="conversation.error.value && !conversation.isStreaming.value"
+                      title="stream error"
+                      :error="conversation.error.value"
+                    >
+                      <template #retry>
+                        <button
+                          type="button"
+                          class="playground__theme-toggle"
+                          @click="conversation.retry()"
+                        >
+                          retry
+                        </button>
+                      </template>
+                    </ErrorState>
+                  </template>
+
+                  <template #composer>
+                    <Suggestions
+                      v-if="!conversation.messages.value.length"
+                      variant="chips"
+                      :items="playgroundSuggestions"
+                      :disabled="conversation.isStreaming.value"
+                      @select="(item) => onSuggestionSelect(item, conversation)"
+                    />
+                    <Composer
+                      v-model="draft"
+                      :streaming="conversation.isStreaming.value"
+                      placeholder="Ask anything…"
+                      @submit="(value) => onComposerSubmit(value, conversation)"
+                      @stop="onComposerStop(conversation)"
+                      @attach="onComposerAttach"
+                    >
+                      <template #attachments>
+                        <AttachmentComposer
+                          ref="attachmentComposerRef"
+                          v-model="attachments"
+                          embedded
+                          hide-trigger
+                          :disabled="conversation.isStreaming.value"
+                          @reject="onAttachmentReject"
                         />
-                      </div>
-                    </template>
-                  </MessageList>
+                      </template>
+                    </Composer>
+                  </template>
+                </Conversation>
 
-                  <StreamingIndicator v-if="conversation.isStreaming.value" />
-
-                  <ErrorState
-                    v-if="conversation.error.value && !conversation.isStreaming.value"
-                    title="stream error"
-                    :error="conversation.error.value"
-                  >
-                    <template #retry>
-                      <button
-                        type="button"
-                        class="playground__theme-toggle"
-                        @click="conversation.retry()"
-                      >
-                        retry
-                      </button>
-                    </template>
-                  </ErrorState>
-                </template>
-
-                <template #composer>
-                  <Composer
-                    v-model="draft"
-                    :disabled="conversation.isStreaming.value"
-                    placeholder="send a message to the mock transport…"
-                    @submit="(value) => onComposerSubmit(value, conversation)"
-                  />
-                </template>
-              </Conversation>
+                <ChatLauncher
+                  v-if="composition === 'floating'"
+                  v-model:open="floatingOpen"
+                  shape="icon"
+                  placement="fixed-end"
+                  :unread-count="floatingOpen ? 0 : conversation.messages.value.length ? 0 : 1"
+                />
+              </div>
             </div>
           </main>
 
@@ -523,20 +616,91 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
 </template>
 
 <style scoped>
+.playground__composition-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  color: var(--convui-muted);
+  font-size: 0.8125rem;
+}
+
+.playground__composition-bar select {
+  margin-inline-start: 0.35rem;
+  font: inherit;
+  color: var(--convui-foreground);
+  background: var(--convui-surface);
+  border: 1px solid var(--convui-border);
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.playground__conversation-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.playground__conversation-stage[data-composition='floating'] {
+  min-height: 28rem;
+}
+
+.playground__conversation-stage[data-composition='floating'] :deep(.convui-conversation) {
+  max-width: 32rem;
+  margin-inline-start: auto;
+  height: min(36rem, 70vh);
+  box-shadow: var(--convui-shadow-floating);
+}
+
+.playground__conversation-stage[data-composition='fullscreen'] :deep(.convui-conversation) {
+  max-width: 40rem;
+  margin-inline: auto;
+  height: min(42rem, 78vh);
+}
+
+.playground__conversation-stage[data-composition='split'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.playground__conversation-stage[data-composition='split']::after {
+  content: 'Contextual preview';
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 1rem;
+  border: 1px solid var(--convui-border);
+  border-radius: var(--convui-radius-lg);
+  background: var(--convui-surface);
+  color: var(--convui-muted);
+  font-size: 0.875rem;
+}
+
 .playground-conv-header {
   display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--convui-border);
-  text-transform: lowercase;
-  letter-spacing: 0.02em;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.playground-conv-header strong {
+  font-size: var(--convui-font-size-h3);
+  font-weight: var(--convui-font-weight-semibold);
+  line-height: var(--convui-line-height-h3);
+  color: var(--convui-foreground);
 }
 
 .playground-conv-header__meta {
   color: var(--convui-muted);
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small);
 }
 
 .playground__nav-link {

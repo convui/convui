@@ -34,6 +34,19 @@ const roleIcon = computed<IconName>(() => {
       return 'conversation'
   }
 })
+
+const roleLabel = computed(() => {
+  switch (props.message.role) {
+    case 'user':
+      return 'You'
+    case 'assistant':
+      return 'Assistant'
+    case 'system':
+      return 'System'
+    default:
+      return props.message.role
+  }
+})
 </script>
 
 <template>
@@ -45,8 +58,8 @@ const roleIcon = computed<IconName>(() => {
   >
     <slot name="header" :message="message" :role="message.role">
       <div v-if="showRole" class="convui-message__header" data-message-header>
-        <Icon :name="roleIcon" size="sm" />
-        <span>{{ message.role }}</span>
+        <Icon v-if="message.role !== 'user'" :name="roleIcon" size="sm" />
+        <span>{{ roleLabel }}</span>
       </div>
     </slot>
 

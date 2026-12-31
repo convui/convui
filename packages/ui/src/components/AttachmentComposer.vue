@@ -21,6 +21,13 @@ const props = withDefaults(
     dragAndDrop?: boolean
     attachLabel?: string
     inputLabel?: string
+    /**
+     * Drop outer dashed chrome for composition inside Composer V2.
+     * Attach trigger can stay hidden when the host uses Composer’s Attach.
+     */
+    embedded?: boolean
+    /** Hide the built-in Attach button (Composer toolbar owns the trigger). */
+    hideTrigger?: boolean
   }>(),
   {
     modelValue: undefined,
@@ -32,6 +39,8 @@ const props = withDefaults(
     dragAndDrop: true,
     attachLabel: 'Attach',
     inputLabel: 'Choose files to attach',
+    embedded: false,
+    hideTrigger: false,
   },
 )
 
@@ -314,6 +323,34 @@ onBeforeUnmount(() => {
 function showPreview(item: AttachmentItem): boolean {
   return Boolean(item.previewUrl && PREVIEWABLE.has(item.type))
 }
+
+function extensionLabel(item: AttachmentItem): string {
+  const fromName = item.name.includes('.') ? item.name.split('.').pop() : ''
+  if (fromName && fromName.length <= 8) return fromName.toUpperCase()
+  if (item.type.includes('/')) {
+    const subtype = item.type.split('/')[1]
+    if (subtype) return subtype.toUpperCase()
+  }
+  return 'FILE'
+}
+
+function statusMeta(item: AttachmentItem): string {
+  if (item.status === 'error') {
+    return item.error?.trim() || 'Upload failed · Retry'
+  }
+  if (item.status === 'uploading') {
+    if (typeof item.progress === 'number' && Number.isFinite(item.progress)) {
+      return `Uploading · ${Math.max(0, Math.min(100, Math.round(item.progress)))}%`
+    }
+    return 'Uploading…'
+  }
+  if (item.status === 'pending') return `Pending · ${formatSize(item.size)}`
+  return `${formatSize(item.size)} · ${extensionLabel(item)}`
+}
+
+defineExpose({
+  openPicker,
+})
 </script>
 
 <template>
@@ -322,8 +359,10 @@ function showPreview(item: AttachmentItem): boolean {
     :class="{
       'convui-attachment-composer--disabled': disabled,
       'convui-attachment-composer--dragging': dragging,
+      'convui-attachment-composer--embedded': embedded,
     }"
     :data-dragging="dragging ? 'true' : undefined"
+    :data-embedded="embedded ? 'true' : undefined"
     @dragenter="onDragEnter"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
@@ -334,7 +373,12 @@ function showPreview(item: AttachmentItem): boolean {
     </div>
 
     <ul v-if="items.length" class="convui-attachment-composer__list" aria-label="Attachments">
-      <li v-for="item in items" :key="item.id" class="convui-attachment-composer__chip">
+      <li
+        v-for="item in items"
+        :key="item.id"
+        class="convui-attachment-composer__chip"
+        :data-status="item.status || 'ready'"
+      >
         <slot name="item" :item="item" :remove="() => removeItem(item.id)">
           <span class="convui-attachment-composer__preview" aria-hidden="true">
             <img
@@ -347,12 +391,37 @@ function showPreview(item: AttachmentItem): boolean {
           </span>
           <span class="convui-attachment-composer__meta">
             <span class="convui-attachment-composer__name">{{ item.name }}</span>
-            <span class="convui-attachment-composer__size">{{ formatSize(item.size) }}</span>
             <span
-              v-if="item.status === 'error' && item.error"
-              class="convui-attachment-composer__error"
+              class="convui-attachment-composer__size"
+              :class="{
+                'convui-attachment-composer__error': item.status === 'error',
+              }"
             >
-              {{ item.error }}
+              {{ statusMeta(item) }}
+            </span>
+            <span
+              v-if="item.status === 'uploading'"
+              class="convui-attachment-composer__progress"
+              role="progressbar"
+              :aria-valuenow="
+                typeof item.progress === 'number' ? Math.round(item.progress) : undefined
+              "
+              aria-valuemin="0"
+              aria-valuemax="100"
+              :aria-label="`Upload progress for ${item.name}`"
+            >
+              <span
+                class="convui-attachment-composer__progress-bar"
+                :class="{
+                  'convui-attachment-composer__progress-bar--indeterminate':
+                    typeof item.progress !== 'number',
+                }"
+                :style="
+                  typeof item.progress === 'number'
+                    ? { width: `${Math.max(0, Math.min(100, item.progress))}%` }
+                    : undefined
+                "
+              />
             </span>
           </span>
           <IconButton
@@ -367,19 +436,20 @@ function showPreview(item: AttachmentItem): boolean {
       </li>
     </ul>
 
-    <div class="convui-attachment-composer__actions">
-      <input
-        :id="inputId"
-        ref="inputRef"
-        class="convui-attachment-composer__input"
-        type="file"
-        tabindex="-1"
-        :accept="accept"
-        :multiple="multiple"
-        :disabled="disabled"
-        :aria-label="inputLabel"
-        @change="onInputChange"
-      />
+    <input
+      :id="inputId"
+      ref="inputRef"
+      class="convui-attachment-composer__input"
+      type="file"
+      tabindex="-1"
+      :accept="accept"
+      :multiple="multiple"
+      :disabled="disabled"
+      :aria-label="inputLabel"
+      @change="onInputChange"
+    />
+
+    <div v-if="!hideTrigger" class="convui-attachment-composer__actions">
       <Button
         variant="secondary"
         size="sm"
@@ -389,7 +459,9 @@ function showPreview(item: AttachmentItem): boolean {
       >
         {{ attachLabel }}
       </Button>
-      <span v-if="dragAndDrop" class="convui-attachment-composer__hint"> or drop files here </span>
+      <span v-if="dragAndDrop && !embedded" class="convui-attachment-composer__hint">
+        or drop files here
+      </span>
     </div>
   </div>
 </template>

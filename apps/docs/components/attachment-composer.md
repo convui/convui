@@ -24,16 +24,19 @@ function onReject(theme, payload) {
 }
 </script>
 
-File picker and chip list for drafts. **Implemented** against the archived Conversation
-master
-[Conversation / AttachmentComposer](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-138)
-(historical reference). **Conversation V2 alignment pending** — do not treat visuals or
-chip upload affordances as final.
+File picker and AttachmentItem chips aligned to Conversation V2
+[AttachmentItem](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=85-71).
+Compose inside [Composer](./composer) with `embedded` + `hide-trigger`, or use the
+standalone picker chrome.
 
-Does **not** upload. The host owns upload, progress and server authorization. Object URLs
-are created only for `image/png`, `image/jpeg`, `image/gif` and `image/webp`. Composer-owned
+Does **not** upload. The host owns upload, progress values and server authorization.
+When `item.status` is `uploading`, a determinate bar appears only if the host sets
+`item.progress` (0–100); otherwise an indeterminate bar is shown. Object URLs are
+created only for `image/png`, `image/jpeg`, `image/gif` and `image/webp`. Composer-owned
 URLs are revoked only after the item leaves the effective list (accepted remove) or on
 unmount. Host-supplied `previewUrl` values are never revoked.
+
+Status: evolving with Conversation V2 alignment (pending maintainer review).
 
 ## Playground
 
@@ -135,6 +138,8 @@ function onReject(payload: {
 | `dragAndDrop` | `boolean` | `true` | |
 | `attachLabel` | `string` | `'Attach'` | Visible Attach button label (keyboard-accessible control) |
 | `inputLabel` | `string` | `'Choose files to attach'` | Hidden file input `aria-label` (`tabindex="-1"`) |
+| `embedded` | `boolean` | `false` | Drops dashed chrome for composition inside Composer V2 |
+| `hideTrigger` | `boolean` | `false` | Hides the Attach button when Composer owns `@attach` |
 
 #### Controlled vs uncontrolled
 

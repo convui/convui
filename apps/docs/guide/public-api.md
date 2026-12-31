@@ -76,7 +76,7 @@ Core does **not** depend on Vue, DOM, or any AI SDK.
 
 **Stable:** Conversation shell components, block SFCs, `installDefaultBlockComponents`, `themeClassNames`, `parseSafeMarkdown`.
 
-**Implemented (Conversation V2 alignment pending):** F04 conversation presentation components `MessageBubble`, `MessageActions`, `AttachmentComposer`, `Suggestions`, `ExecutionState`, `ChatLauncher`. Public props/emits are typed and tested; visual parity with Conversation V2 masters is not claimed until that phase is approved.
+**Implemented (Conversation V2 alignment in progress — not Stable until maintainer approval):** F04 conversation presentation components plus Composer V2, Conversation shell compositions, MessageList auto-scroll, and AttachmentItem progress presentation. Public props/emits are typed and tested; do not claim unqualified Figma-aligned / Stable status before review.
 
 **CSS entrypoints:**
 

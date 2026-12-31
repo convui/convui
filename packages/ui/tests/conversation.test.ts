@@ -1062,6 +1062,39 @@ describe('AttachmentComposer', () => {
     wrapper.unmount()
   })
 
+  test('uploading status shows host progress without inventing a value', () => {
+    const wrapper = mount(AttachmentComposer, {
+      props: {
+        modelValue: [
+          {
+            id: 'u1',
+            name: 'report.pdf',
+            size: 420_000,
+            type: 'application/pdf',
+            status: 'uploading',
+            progress: 45,
+          },
+          {
+            id: 'u2',
+            name: 'notes.txt',
+            size: 12,
+            type: 'text/plain',
+            status: 'uploading',
+          },
+        ],
+      },
+    })
+    const chips = wrapper.findAll('.convui-attachment-composer__chip')
+    expect(chips[0]!.attributes('data-status')).toBe('uploading')
+    expect(chips[0]!.text()).toContain('Uploading · 45%')
+    expect(chips[0]!.find('[role="progressbar"]').attributes('aria-valuenow')).toBe('45')
+    expect(chips[1]!.text()).toContain('Uploading…')
+    expect(
+      chips[1]!.find('.convui-attachment-composer__progress-bar--indeterminate').exists(),
+    ).toBe(true)
+    wrapper.unmount()
+  })
+
   test('two composers do not share attachment state', async () => {
     const a = ref<AttachmentItem[]>([])
     const b = ref<AttachmentItem[]>([])
@@ -1177,8 +1210,8 @@ describe('ExecutionState', () => {
     processing: 'Processing',
     streaming: 'Streaming',
     'awaiting-confirmation': 'Awaiting confirmation',
-    success: 'Success',
-    error: 'Error',
+    success: 'Complete',
+    error: 'Could not complete',
     cancelled: 'Cancelled',
   }
 

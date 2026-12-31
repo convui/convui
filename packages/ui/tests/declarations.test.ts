@@ -157,7 +157,7 @@ const declaredSlotNames = {
   Conversation: ['header', 'messages', 'default', 'composer', 'footer'],
   MessageList: ['empty', 'message', 'default'],
   Message: ['header', 'default', 'block'],
-  Composer: ['send-label'],
+  Composer: ['send-label', 'stop-label', 'attachments', 'attach', 'toolbar-extra'],
   ErrorState: ['default', 'retry', 'actions'],
   EmptyState: ['default', 'action'],
   Button: ['default', 'icon-start', 'icon-end'],

@@ -45,7 +45,7 @@ implementation yet. They are design references, not available exports:
 | `Feedback / InlineLoading` | Mutation, refetch and background status text with a small spinner | Not implemented. Compose status text with `role="status"` in the application |
 | `Primitives / ProgressBar` | Determinate and indeterminate progress | Not implemented. [ExecutionState](../components/execution-state) covers protocol-backed progress only |
 | `Primitives / Card` | Existing content kept visible during refetch | Not implemented |
-| `Conversation V2 / AttachmentItem` with upload progress | Per-file progress | Not implemented. [AttachmentComposer](../components/attachment-composer) does not expose upload progress |
+| `Conversation V2 / AttachmentItem` with upload progress | Per-file progress | Host sets `AttachmentItem.progress` (0–100) and `status: 'uploading'`; UI never invents percentages |
 
 Implementing any of these needs a separately approved component phase.
 

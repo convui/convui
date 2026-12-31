@@ -79,7 +79,11 @@ type ConvuiComponent<
 export type EmptySlot = (props: Record<string, never>) => VNodeChild
 
 /** Shell / chrome */
-export type ConversationProps = { theme?: ThemeName }
+export type ConversationProps = {
+  theme?: ThemeName
+  /** Host composition pattern (visual shell only). */
+  composition?: 'embedded' | 'floating' | 'fullscreen' | 'split' | 'inline'
+}
 export type ConversationSlots = {
   header?: EmptySlot
   /** Message area; falls back to the default slot. */
@@ -93,6 +97,8 @@ export declare const Conversation: ConvuiComponent<ConversationProps, {}, Conver
 export type MessageListProps = {
   messages?: readonly Message[]
   labelledBy?: string
+  autoScroll?: boolean
+  stickThreshold?: number
 }
 export type MessageListSlots = {
   /** Rendered when `messages` is empty. */
@@ -130,14 +136,31 @@ export type ComposerProps = {
   disabled?: boolean
   placeholder?: string
   sendLabel?: string
+  stopLabel?: string
+  attachLabel?: string
+  streaming?: boolean
+  compact?: boolean
+  error?: string | boolean
+  showAttach?: boolean
+  maxRows?: number
 }
 export type ComposerEmits = {
   'update:modelValue': (value: string) => void
   submit: (value: string) => void
+  stop: () => void
+  attach: () => void
 }
 export type ComposerSlots = {
-  /** Visible content of the send button (defaults to the send icon). */
+  /** Visible content of the send IconButton (defaults to the send icon). */
   'send-label'?: EmptySlot
+  /** Visible content of the stop IconButton (defaults to the stop icon). */
+  'stop-label'?: EmptySlot
+  /** Attachment chips / AttachmentComposer list above the prompt. */
+  attachments?: EmptySlot
+  /** Replaces the default Attach control in the toolbar. */
+  attach?: EmptySlot
+  /** Extra toolbar content between attach and the primary action. */
+  'toolbar-extra'?: EmptySlot
 }
 export declare const Composer: ConvuiComponent<ComposerProps, ComposerEmits, ComposerSlots>
 
@@ -497,6 +520,8 @@ export type AttachmentComposerProps = {
   dragAndDrop?: boolean
   attachLabel?: string
   inputLabel?: string
+  embedded?: boolean
+  hideTrigger?: boolean
 }
 export type AttachmentComposerEmits = {
   'update:modelValue': (items: AttachmentItem[]) => void

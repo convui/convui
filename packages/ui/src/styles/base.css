@@ -748,10 +748,24 @@
   height: 100%;
   max-width: 100%;
   color: var(--convui-foreground);
-  background: var(--convui-background);
+  background: var(--convui-surface);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-lg);
   font-family: var(--convui-font-sans);
   font-size: var(--convui-font-size-md);
   line-height: var(--convui-line-height);
+  overflow: hidden;
+}
+
+.convui-conversation[data-composition='fullscreen'],
+.convui-conversation[data-composition='inline'] {
+  border: none;
+  border-radius: 0;
+  background: var(--convui-background);
+}
+
+.convui-conversation[data-composition='floating'] {
+  box-shadow: var(--convui-shadow-floating);
 }
 
 .convui-conversation__header,
@@ -759,25 +773,49 @@
   flex-shrink: 0;
 }
 
+.convui-conversation__header {
+  display: flex;
+  align-items: center;
+  gap: var(--convui-space-3);
+  padding: var(--convui-space-4);
+  border-bottom: var(--convui-border-width) solid var(--convui-border);
+}
+
 .convui-conversation__body {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  gap: var(--convui-space-3);
+  gap: 0;
 }
 
 .convui-conversation__messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.convui-conversation__messages > .convui-message-list {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .convui-conversation__composer {
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-2);
   padding: var(--convui-space-3);
+  background: var(--convui-surface);
+}
+
+.convui-conversation__footer {
+  padding: var(--convui-space-3) var(--convui-space-4);
   border-top: var(--convui-border-width) solid var(--convui-border);
-  background: var(--convui-background);
 }
 
 /* ── Message list ───────────────────────────────────────────────── */
@@ -790,60 +828,66 @@
   box-sizing: border-box;
   list-style: none;
   margin: 0;
+  min-height: 0;
 }
 
 .convui-message-list__item {
   margin: 0;
   padding: 0;
+  min-width: 0;
 }
 
-/* ── Message ────────────────────────────────────────────────────── */
+.convui-message-list__item--grouped {
+  margin-block-start: calc(var(--convui-space-2) * -1);
+}
+
+/* ── Message (Conversation Shell V2 — not generic cards) ────────── */
 
 .convui-message {
   display: flex;
   flex-direction: column;
   gap: var(--convui-space-2);
   max-width: var(--convui-message-max-width);
+  width: 100%;
   box-sizing: border-box;
-  padding: var(--convui-space-3);
-  border-radius: var(--convui-radius-lg);
-  border: var(--convui-border-width) solid var(--convui-border);
-  background: var(--convui-background);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 
 .convui-message--user {
   align-self: flex-end;
+  align-items: flex-end;
   margin-inline-start: auto;
-  background: var(--convui-background);
+  max-width: min(100%, 22rem);
 }
 
-.convui-message--assistant {
-  align-self: flex-start;
-  margin-inline-end: auto;
-  border-color: transparent;
-  background: var(--convui-surface);
-}
-
+.convui-message--assistant,
 .convui-message--system {
   align-self: flex-start;
+  align-items: flex-start;
   margin-inline-end: auto;
-  background: var(--convui-surface);
 }
 
 .convui-message__header {
   display: inline-flex;
   align-items: center;
   gap: var(--convui-space-2);
-  font-size: var(--convui-font-size-sm);
-  font-weight: 500;
-  line-height: var(--convui-line-height-sm);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small);
   color: var(--convui-muted);
   text-transform: capitalize;
 }
 
+.convui-message--user .convui-message__header {
+  justify-content: flex-end;
+}
+
 /* Role icons keep the foreground ink they had before icons used currentColor. */
 .convui-message__header .convui-icon {
-  color: var(--convui-foreground);
+  color: var(--convui-muted);
 }
 
 .convui-message__bubble {
@@ -853,108 +897,183 @@
   background: transparent;
   box-shadow: none;
   color: var(--convui-foreground);
-  font-size: var(--convui-font-size-md);
-  line-height: var(--convui-line-height);
+  font-size: var(--convui-font-size-body);
+  line-height: var(--convui-line-height-body);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.convui-message--user .convui-message__bubble {
+  padding: var(--convui-message-bubble-padding, var(--convui-space-3));
+  border-radius: var(--convui-radius-lg);
+  border-end-end-radius: var(--convui-radius-sm);
+  background: var(--convui-message-outgoing-background);
+  color: var(--convui-message-outgoing-foreground);
 }
 
 .convui-message__blocks {
   display: flex;
   flex-direction: column;
   gap: var(--convui-space-3);
+  min-width: 0;
+  width: 100%;
 }
 
-/* ── Composer ───────────────────────────────────────────────────── */
+/* ── Composer V2 (Figma 85:336) ─────────────────────────────────── */
 
 .convui-composer {
   display: flex;
+  flex-direction: column;
   align-items: stretch;
-  gap: var(--convui-space-2);
+  gap: var(--convui-space-3);
   box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
   padding: var(--convui-space-3);
   border: var(--convui-border-width) solid var(--convui-border);
   border-radius: var(--convui-radius-lg);
   background: var(--convui-surface);
+  transition:
+    border-color var(--convui-duration-fast) var(--convui-easing),
+    box-shadow var(--convui-duration-fast) var(--convui-easing),
+    background-color var(--convui-duration-fast) var(--convui-easing);
+}
+
+.convui-composer--compact {
+  max-width: 20rem;
+}
+
+.convui-composer--focused:not(.convui-composer--disabled):not(.convui-composer--error) {
+  border-color: var(--convui-focus);
+  box-shadow: 0 0 0 var(--convui-focus-ring-width)
+    color-mix(in srgb, var(--convui-focus) 28%, transparent);
+}
+
+.convui-composer--error {
+  border-color: var(--convui-invalid-border);
+  background: color-mix(in srgb, var(--convui-invalid-surface) 35%, var(--convui-surface));
+}
+
+.convui-composer--disabled {
+  background: var(--convui-disabled-surface);
+  border-color: var(--convui-disabled-border);
+  color: var(--convui-disabled-foreground);
+}
+
+.convui-composer__attachments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-2);
+  width: 100%;
+  min-width: 0;
 }
 
 .convui-composer__input {
-  flex: 1;
-  min-height: var(--convui-composer-min-height);
-  max-height: 12rem;
-  resize: vertical;
-  padding: var(--convui-space-3);
+  display: block;
+  width: 100%;
+  min-height: calc(var(--convui-font-size-body) * var(--convui-line-height-body));
+  max-height: none;
+  resize: none;
+  padding: 0;
   box-sizing: border-box;
-  border: var(--convui-border-width) solid var(--convui-border);
-  border-radius: var(--convui-radius-md);
-  background: var(--convui-background);
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: var(--convui-foreground);
   font: inherit;
-  line-height: var(--convui-line-height);
-  transition:
-    border-color var(--convui-duration-fast) var(--convui-easing),
-    background-color var(--convui-duration-fast) var(--convui-easing);
+  font-size: var(--convui-font-size-body);
+  line-height: var(--convui-line-height-body);
+  overflow-y: hidden;
+  field-sizing: content;
 }
 
 .convui-composer__input::placeholder {
   color: var(--convui-muted);
 }
 
-.convui-composer__input:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--convui-muted) 55%, var(--convui-border));
-}
-
 .convui-composer__input:focus {
   outline: none;
 }
 
-.convui-composer__input:focus-visible {
-  border-color: var(--convui-focus);
-  box-shadow: none;
-}
-
 .convui-composer__input:disabled {
-  opacity: 0.7;
+  color: var(--convui-disabled-foreground);
   cursor: not-allowed;
 }
 
+.convui-composer__error {
+  margin: 0;
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small);
+  color: var(--convui-invalid-foreground);
+}
+
+.convui-composer__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--convui-space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-composer__toolbar-start {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--convui-space-2);
+  min-width: 0;
+}
+
+.convui-composer__toolbar-end {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.convui-composer__attach {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--convui-space-1);
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--convui-muted);
+  font-family: inherit;
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small);
+  cursor: pointer;
+  border-radius: var(--convui-radius-sm);
+}
+
+.convui-composer__attach:hover:not(:disabled) {
+  color: var(--convui-foreground);
+}
+
+.convui-composer__attach:focus {
+  outline: none;
+}
+
+.convui-composer__attach:focus-visible {
+  box-shadow: 0 0 0 var(--convui-focus-ring-width) var(--convui-focus);
+}
+
+.convui-composer__attach:disabled {
+  color: var(--convui-disabled-foreground);
+  cursor: not-allowed;
+}
+
+.convui-composer__attach-label {
+  white-space: nowrap;
+}
+
+/* Legacy send button class kept for host CSS that targeted the old control. */
 .convui-composer__send {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--convui-space-1);
-  flex-shrink: 0;
-  min-width: 7rem;
-  min-height: var(--convui-composer-min-height);
-  padding: var(--convui-space-3);
-  border: none;
-  border-radius: var(--convui-radius-md);
-  background: var(--convui-primary);
-  color: var(--convui-primary-foreground);
-  font-family: inherit;
-  font-size: var(--convui-font-size-button);
-  font-weight: 600;
-  line-height: var(--convui-line-height-button);
-  cursor: pointer;
-  transition:
-    background-color var(--convui-duration-fast) var(--convui-easing),
-    color var(--convui-duration-fast) var(--convui-easing);
-}
-
-.convui-composer__send:hover:not(:disabled) {
-  background: var(--convui-action-solid-hover);
-}
-
-.convui-composer__send:focus {
-  outline: none;
-}
-
-.convui-composer__send:focus-visible {
-  box-shadow: 0 0 0 var(--convui-focus-ring-width) var(--convui-focus);
-}
-
-.convui-composer__send:disabled {
-  background: var(--convui-background);
-  color: var(--convui-muted);
-  cursor: not-allowed;
 }
 
 /* ── Streaming indicator ────────────────────────────────────────── */
@@ -1653,14 +1772,30 @@
     background-color var(--convui-duration-fast) var(--convui-easing);
 }
 
+.convui-attachment-composer--embedded {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
 .convui-attachment-composer--dragging {
   border-color: var(--convui-primary);
   background: color-mix(in srgb, var(--convui-primary) 6%, var(--convui-surface));
 }
 
+.convui-attachment-composer--embedded.convui-attachment-composer--dragging {
+  border-radius: var(--convui-radius-md);
+  outline: var(--convui-border-width) dashed var(--convui-primary);
+}
+
 .convui-attachment-composer--disabled {
   background: var(--convui-disabled-surface);
   color: var(--convui-disabled-foreground);
+}
+
+.convui-attachment-composer--embedded.convui-attachment-composer--disabled {
+  background: transparent;
 }
 
 .convui-attachment-composer__input {
@@ -1688,11 +1823,26 @@
   display: inline-flex;
   align-items: center;
   gap: var(--convui-space-2);
+  box-sizing: border-box;
+  width: min(100%, 17.25rem);
   max-width: 100%;
-  padding: var(--convui-space-1) var(--convui-space-1) var(--convui-space-1) var(--convui-space-2);
+  padding: var(--convui-space-2);
   border: var(--convui-border-width) solid var(--convui-border);
   border-radius: var(--convui-radius-md);
   background: var(--convui-background);
+}
+
+.convui-attachment-composer__chip[data-status='error'] {
+  border-color: var(--convui-danger);
+}
+
+.convui-attachment-composer__chip[data-status='uploading'] {
+  border-color: var(--convui-border);
+}
+
+.convui-attachment-composer__chip[data-status='disabled'],
+.convui-attachment-composer--disabled .convui-attachment-composer__chip {
+  opacity: 0.72;
 }
 
 .convui-attachment-composer__preview {
@@ -1723,11 +1873,44 @@
 
 .convui-attachment-composer__name {
   overflow: hidden;
-  font-size: var(--convui-font-size-small);
-  font-weight: var(--convui-font-weight-medium);
-  line-height: var(--convui-line-height-small);
+  font-size: var(--convui-font-size-button);
+  font-weight: var(--convui-font-weight-semibold);
+  line-height: var(--convui-line-height-button);
+  color: var(--convui-foreground);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.convui-attachment-composer__progress {
+  display: block;
+  width: 100%;
+  height: 0.25rem;
+  margin-block-start: var(--convui-space-1);
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--convui-border) 70%, var(--convui-surface));
+}
+
+.convui-attachment-composer__progress-bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--convui-primary);
+}
+
+.convui-attachment-composer__progress-bar--indeterminate {
+  width: 40%;
+  animation: convui-attachment-progress var(--convui-duration-spinner) var(--convui-easing-linear)
+    infinite;
+}
+
+@keyframes convui-attachment-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
 }
 
 .convui-attachment-composer__size,
@@ -1811,10 +1994,21 @@
 
 .convui-suggestions--chips .convui-suggestions__item {
   width: auto;
-  padding: var(--convui-space-2) var(--convui-space-3);
-  border-radius: 999px;
-  font-size: var(--convui-font-size-small);
-  line-height: var(--convui-line-height-small);
+  max-width: 100%;
+  padding: var(--convui-space-2);
+  border-radius: var(--convui-radius-md);
+  font-size: var(--convui-font-size-button);
+  font-weight: var(--convui-font-weight-semibold);
+  line-height: var(--convui-line-height-button);
+  color: var(--convui-primary);
+}
+
+.convui-suggestions--chips .convui-suggestions__label {
+  color: var(--convui-primary);
+}
+
+.convui-suggestions--chips .convui-suggestions__chevron {
+  color: var(--convui-primary);
 }
 
 .convui-suggestions--cards .convui-suggestions__item {
@@ -2114,6 +2308,12 @@
   }
 
   .convui-execution-state__bar--indeterminate {
+    animation: none;
+    width: 100%;
+    opacity: 0.55;
+  }
+
+  .convui-attachment-composer__progress-bar--indeterminate {
     animation: none;
     width: 100%;
     opacity: 0.55;

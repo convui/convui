@@ -12,8 +12,8 @@ const DEFAULT_LABELS: Record<ExecutionStateValue, string> = {
   processing: 'Processing',
   streaming: 'Streaming',
   'awaiting-confirmation': 'Awaiting confirmation',
-  success: 'Success',
-  error: 'Error',
+  success: 'Complete',
+  error: 'Could not complete',
   cancelled: 'Cancelled',
 }
 
@@ -65,7 +65,7 @@ const iconName = computed((): IconName | null => {
     case 'streaming':
       return null
     case 'awaiting-confirmation':
-      return 'info'
+      return 'alert'
     case 'success':
       return 'check'
     case 'error':

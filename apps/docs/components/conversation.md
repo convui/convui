@@ -1,24 +1,37 @@
 # Conversation
 
-Theme-aware shell for a message thread and composer. Pair it with
-`MessageList`, [Message](./message), [Composer](./composer) and
-[MessageBubble](./message-bubble) for a complete conversational surface.
+Theme-aware Conversation V2 shell for a message thread and composer. Pair it
+with `MessageList`, [Message](./message), [Composer](./composer) and
+[MessageBubble](./message-bubble). Composition patterns (embedded, floating,
+fullscreen, split, inline) reuse this same shell.
 
 <script setup>
-import { Conversation, EmptyState, Composer } from '@convui/ui'
+import { Conversation, EmptyState, Composer, Suggestions } from '@convui/ui'
+
+const suggestions = [
+  { id: 'a', label: 'Review upcoming tasks' },
+  { id: 'b', label: 'Summarize status' },
+]
 </script>
 
 The shell owns no conversation state. It applies the selected theme, lays out
 header, messages, composer and footer regions, and exposes the host's state
 through slots.
 
-**Figma:** [Convui Design System](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4)
+**Figma:** [Conversation Shell](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=88-1175) ·
+[Compositions](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=88-1176)
 
 ## Playground
 
 <ThemeCompare direction="column" v-slot="{ theme }">
-  <div class="convui-conversation-thread" style="min-height: 16rem; padding: 0; overflow: hidden;">
-    <Conversation :theme="theme">
+  <div class="convui-conversation-thread" style="min-height: 18rem; padding: 0; overflow: hidden;">
+    <Conversation :theme="theme" composition="embedded">
+      <template v-slot:header>
+        <div style="display:flex;flex-direction:column;gap:0.25rem;flex:1;min-width:0;">
+          <strong style="font-size:var(--convui-font-size-h3);line-height:var(--convui-line-height-h3);">Conversation</strong>
+          <span style="color:var(--convui-muted);font-size:var(--convui-font-size-small);">Project assistant</span>
+        </div>
+      </template>
       <template v-slot:messages>
         <EmptyState
           title="Start a conversation"
@@ -26,37 +39,47 @@ through slots.
         />
       </template>
       <template v-slot:composer>
+        <Suggestions variant="chips" :items="suggestions" />
         <Composer />
       </template>
     </Conversation>
   </div>
 </ThemeCompare>
 
-## Variants
+## Compositions
 
-Conversation supports no standalone visual variants. Choose its region slots
-and the components rendered inside those regions to represent the selected
-conversation pattern.
+The `composition` prop sets shell chrome only. Hosts place the same Conversation
+masters into embedded, floating, fullscreen, split, or inline layouts — do not
+fork five independent Conversation implementations.
 
-## Composition
+| Value | Notes |
+| --- | --- |
+| `embedded` | Bordered surface shell (default) |
+| `floating` | Adds floating elevation; pair with [ChatLauncher](./chat-launcher) |
+| `fullscreen` | Borderless; host centers the shell |
+| `split` | Same shell; host adds a contextual pane |
+| `inline` | Borderless for inline generated UI |
+
+## Composition example
 
 Use the `header`, `messages`, `composer` and `footer` slots for explicit regions.
 The default slot is a fallback for `messages`.
 
 ```vue
-<Conversation theme="default">
+<Conversation theme="default" composition="embedded">
   <template #header>
     <h2>Design review</h2>
   </template>
 
   <template #messages>
-    <MessageList>
+    <MessageList :messages="messages">
       <!-- Host-owned message rendering -->
     </MessageList>
   </template>
 
   <template #composer>
-    <Composer v-model="draft" @submit="send" />
+    <Suggestions variant="chips" :items="items" @select="onSuggest" />
+    <Composer v-model="draft" :streaming="streaming" @submit="send" @stop="stop" />
   </template>
 </Conversation>
 ```
@@ -78,7 +101,7 @@ const send = (value: string) => {
 </script>
 
 <template>
-  <Conversation theme="default">
+  <Conversation theme="default" composition="embedded">
     <template #messages>
       <MessageList />
     </template>
@@ -89,7 +112,8 @@ const send = (value: string) => {
 </template>
 ```
 
-See [Getting started](/guide/getting-started).
+See the main Playground at `/` for live composition switching, and
+[Getting started](/guide/getting-started).
 
 ## API
 
@@ -98,6 +122,7 @@ See [Getting started](/guide/getting-started).
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `theme` | `'default' \| 'dark'` | `'default'` | Applies an isolated `convui-theme` scope |
+| `composition` | `'embedded' \| 'floating' \| 'fullscreen' \| 'split' \| 'inline'` | `'embedded'` | Visual shell pattern only |
 
 ### Emits
 
@@ -110,30 +135,37 @@ None.
 | `header` | — | Optional conversation header |
 | `messages` | — | Message region; uses `default` as fallback |
 | `default` | — | Fallback content for `messages` |
-| `composer` | — | Optional composer region |
+| `composer` | — | Optional composer region (suggestions + Composer) |
 | `footer` | — | Optional footer region |
 
 ## Tokens
 
 | Token | Use |
 | --- | --- |
-| `--convui-background` | Conversation surface |
-| `--convui-border` | Dividing boundaries |
-| `--convui-space-3` | Composer padding |
-| `--convui-message-max-width` | Host-provided message width |
-
-The shell does not define an additional component hook.
+| `--convui-surface` | Shell background |
+| `--convui-background` | Fullscreen / inline page canvas |
+| `--convui-border` | Shell outline and header divider |
+| `--convui-shadow-floating` | Floating composition elevation |
+| `--convui-radius-lg` | Shell corner radius |
 
 ## Accessibility
 
-- Keep a meaningful heading in `header` or document the region elsewhere.
-- Use `MessageList` for a polite live message log.
-- Keep the composer form label visible or provide the component's native label.
-- Preserve keyboard focus and scroll position as host-owned state changes.
-- The theme prop changes only the Convui scope and does not change the page theme.
+- Keep a single internal scroll region for the message list; avoid page scroll
+  when the shell should contain overflow.
+- Header actions (close, menu) must use IconButton accessible names.
+- Pair floating shells with [ChatLauncher](./chat-launcher) `aria-expanded` /
+  `aria-controls`.
 
 ## Usage guidelines
 
-- Use one Conversation shell per active thread.
-- Keep transport, protocol state and message ordering in `@convui/vue` or the host.
-- Do not implement a second scrolling or theme system inside the shell.
+- Reuse one Conversation master across compositions.
+- Do not couple the shell to an AI provider.
+- Prefer MessageBubble for text surfaces and keep Message for protocol blocks.
+- Status: evolving with Conversation V2 alignment (pending maintainer review).
+
+## Limitations
+
+- Focus trap, Escape-to-close, and panel lifecycle for floating widgets remain
+  host responsibilities (ChatLauncher is the trigger only).
+- Auto-scroll lives on MessageList when it is the scroll container inside the
+  messages region.

@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch, type VNodeChild } from 'vue'
+
 import Icon from './Icon.vue'
+import IconButton from './IconButton.vue'
 
 const inputId = useId()
+const errorId = useId()
 
 const props = withDefaults(
   defineProps<{
@@ -10,37 +13,115 @@ const props = withDefaults(
     disabled?: boolean
     placeholder?: string
     sendLabel?: string
+    /** Accessible name for the interrupt control while `streaming` is true. */
+    stopLabel?: string
+    /** Label for the optional attach control. */
+    attachLabel?: string
+    /**
+     * When true, the primary control is Stop (emits `stop`) instead of Send.
+     * Does not invent streaming state — the host drives this flag.
+     */
+    streaming?: boolean
+    /** Narrower shell for compact / mobile specimens. */
+    compact?: boolean
+    /** Validation or transport error; string is announced via `aria-describedby`. */
+    error?: string | boolean
+    /** Show the Attach control in the toolbar (V2 default). */
+    showAttach?: boolean
+    /**
+     * Auto-grow ceiling in CSS rows (approx. line-height multiples).
+     * After the limit, the textarea scrolls internally.
+     */
+    maxRows?: number
   }>(),
   {
     modelValue: '',
     disabled: false,
     placeholder: 'Ask anything…',
     sendLabel: 'Send',
+    stopLabel: 'Stop',
+    attachLabel: 'Attach',
+    streaming: false,
+    compact: false,
+    error: false,
+    showAttach: true,
+    maxRows: 8,
   },
 )
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   submit: [value: string]
+  stop: []
+  attach: []
+}>()
+
+defineSlots<{
+  /** Visible content of the send IconButton (defaults to the send icon). */
+  'send-label'?: (props: Record<string, never>) => VNodeChild
+  /** Visible content of the stop IconButton (defaults to the stop icon). */
+  'stop-label'?: (props: Record<string, never>) => VNodeChild
+  /** Attachment chips / AttachmentComposer list above the prompt. */
+  attachments?: (props: Record<string, never>) => VNodeChild
+  /** Replaces the default Attach control in the toolbar. */
+  attach?: (props: Record<string, never>) => VNodeChild
+  /** Extra toolbar content between attach and the primary action. */
+  'toolbar-extra'?: (props: Record<string, never>) => VNodeChild
 }>()
 
 const draft = ref(props.modelValue)
+const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const composing = ref(false)
+const focused = ref(false)
 
 watch(
   () => props.modelValue,
   (value) => {
     if (value !== draft.value) {
       draft.value = value
+      void nextTick(resize)
     }
   },
 )
 
-const canSend = computed(() => !props.disabled && draft.value.trim().length > 0)
+const canSend = computed(() => !props.disabled && !props.streaming && draft.value.trim().length > 0)
+
+const hasError = computed(() => {
+  if (typeof props.error === 'string') return props.error.length > 0
+  return Boolean(props.error)
+})
+
+const errorText = computed(() => (typeof props.error === 'string' ? props.error : undefined))
+
+const rootClass = computed(() => [
+  'convui-composer',
+  {
+    'convui-composer--compact': props.compact,
+    'convui-composer--disabled': props.disabled,
+    'convui-composer--streaming': props.streaming,
+    'convui-composer--error': hasError.value,
+    'convui-composer--focused': focused.value,
+    'convui-composer--empty': draft.value.trim().length === 0,
+  },
+])
+
+function resize() {
+  const el = textareaRef.value
+  if (!el) return
+  el.style.height = 'auto'
+  const styles = typeof window !== 'undefined' ? window.getComputedStyle(el) : null
+  const lineHeight = styles ? Number.parseFloat(styles.lineHeight) || 26 : 26
+  const maxHeight = Math.max(lineHeight, props.maxRows * lineHeight)
+  const next = Math.min(el.scrollHeight, maxHeight)
+  el.style.height = `${next}px`
+  el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden'
+}
 
 function onInput(event: Event) {
   const target = event.target as HTMLTextAreaElement
   draft.value = target.value
   emit('update:modelValue', draft.value)
+  resize()
 }
 
 function submit() {
@@ -49,41 +130,124 @@ function submit() {
   emit('submit', value)
   draft.value = ''
   emit('update:modelValue', '')
+  void nextTick(resize)
+}
+
+function onStop() {
+  if (props.disabled || !props.streaming) return
+  emit('stop')
+}
+
+function onAttach() {
+  if (props.disabled || props.streaming) return
+  emit('attach')
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Enter' && !event.shiftKey) {
-    event.preventDefault()
-    submit()
-  }
+  if (event.key !== 'Enter' || event.shiftKey) return
+  if (composing.value || event.isComposing) return
+  event.preventDefault()
+  if (props.streaming) return
+  submit()
 }
+
+function onCompositionStart() {
+  composing.value = true
+}
+
+function onCompositionEnd() {
+  composing.value = false
+}
+
+onMounted(() => {
+  resize()
+})
 </script>
 
 <template>
-  <form class="convui-composer" data-convui-composer @submit.prevent="submit">
-    <label class="visually-hidden" :for="inputId"> Message </label>
+  <form
+    :class="rootClass"
+    data-convui-composer
+    :data-streaming="streaming ? 'true' : undefined"
+    :data-compact="compact ? 'true' : undefined"
+    :aria-invalid="hasError ? 'true' : undefined"
+    @submit.prevent="submit"
+  >
+    <div v-if="$slots.attachments" class="convui-composer__attachments">
+      <slot name="attachments" />
+    </div>
+
+    <label class="visually-hidden" :for="inputId">Message</label>
     <textarea
       :id="inputId"
+      ref="textareaRef"
       class="convui-composer__input"
       :value="draft"
       :disabled="disabled"
       :placeholder="placeholder"
       rows="1"
       aria-label="Message input"
+      :aria-describedby="errorText ? errorId : undefined"
       @input="onInput"
       @keydown="onKeydown"
+      @compositionstart="onCompositionStart"
+      @compositionend="onCompositionEnd"
+      @focus="focused = true"
+      @blur="focused = false"
     />
-    <button
-      type="submit"
-      class="convui-composer__send"
-      :disabled="!canSend"
-      :aria-label="sendLabel"
-    >
-      <slot name="send-label">
-        <span>{{ sendLabel }}</span>
-        <Icon name="send" size="sm" />
-      </slot>
-    </button>
+
+    <p v-if="errorText" :id="errorId" class="convui-composer__error" role="alert">
+      {{ errorText }}
+    </p>
+
+    <div class="convui-composer__toolbar">
+      <div class="convui-composer__toolbar-start">
+        <slot name="attach">
+          <button
+            v-if="showAttach"
+            type="button"
+            class="convui-composer__attach"
+            :disabled="disabled || streaming"
+            :aria-label="attachLabel"
+            @click="onAttach"
+          >
+            <Icon name="system" size="sm" />
+            <span class="convui-composer__attach-label">{{ attachLabel }}</span>
+          </button>
+        </slot>
+        <slot name="toolbar-extra" />
+      </div>
+
+      <div class="convui-composer__toolbar-end">
+        <IconButton
+          v-if="streaming"
+          type="button"
+          variant="solid"
+          size="md"
+          icon="stop"
+          :label="stopLabel"
+          :disabled="disabled"
+          @click="onStop"
+        >
+          <slot name="stop-label">
+            <Icon name="stop" size="sm" />
+          </slot>
+        </IconButton>
+        <IconButton
+          v-else
+          type="submit"
+          variant="solid"
+          size="md"
+          icon="send"
+          :label="sendLabel"
+          :disabled="!canSend"
+        >
+          <slot name="send-label">
+            <Icon name="send" size="sm" />
+          </slot>
+        </IconButton>
+      </div>
+    </div>
   </form>
 </template>
 

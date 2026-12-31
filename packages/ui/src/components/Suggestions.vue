@@ -74,7 +74,7 @@ function onSelect(item: SuggestionItem) {
               </span>
             </span>
             <Icon
-              v-if="variant === 'list'"
+              v-if="variant === 'list' || variant === 'chips'"
               class="convui-suggestions__chevron"
               name="chevron-right"
               size="sm"

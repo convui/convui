@@ -188,10 +188,35 @@ describe('Composer', () => {
 
   test('disabled while streaming-like disabled prop', () => {
     const wrapper = mount(Composer, {
-      props: { modelValue: 'x', disabled: true },
+      props: { modelValue: 'x', disabled: true, showAttach: false },
     })
     expect(wrapper.find('textarea').attributes('disabled')).toBeDefined()
-    expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  test('streaming shows stop and emits stop', async () => {
+    const wrapper = mount(Composer, {
+      props: { modelValue: 'draft', streaming: true, showAttach: false },
+    })
+    expect(wrapper.find('button[type="submit"]').exists()).toBe(false)
+    await wrapper.find('button[aria-label="Stop"]').trigger('click')
+    expect(wrapper.emitted('stop')).toHaveLength(1)
+    expect(wrapper.emitted('submit')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  test('IME composition blocks Enter submit', async () => {
+    const wrapper = mount(Composer, {
+      props: { modelValue: 'composed', showAttach: false },
+    })
+    const input = wrapper.find('textarea')
+    await input.trigger('compositionstart')
+    await input.trigger('keydown', { key: 'Enter', shiftKey: false, isComposing: true })
+    expect(wrapper.emitted('submit')).toBeUndefined()
+    await input.trigger('compositionend')
+    await input.trigger('keydown', { key: 'Enter', shiftKey: false, isComposing: false })
+    expect(wrapper.emitted('submit')?.[0]).toEqual(['composed'])
     wrapper.unmount()
   })
 })
@@ -215,6 +240,40 @@ describe('MessageList a11y', () => {
     const root = wrapper.find('[data-convui-message-list]')
     expect(root.attributes('aria-live')).toBe('polite')
     expect(root.attributes('role')).toBe('log')
+    wrapper.unmount()
+  })
+
+  test('marks consecutive same-role messages as grouped', () => {
+    const messages: Message[] = [
+      {
+        id: createId('msg'),
+        role: 'assistant',
+        protocolVersion: PROTOCOL_VERSION,
+        blocks: [{ id: createId('blk'), type: 'text', data: { content: 'A' } }],
+      },
+      {
+        id: createId('msg'),
+        role: 'assistant',
+        protocolVersion: PROTOCOL_VERSION,
+        blocks: [{ id: createId('blk'), type: 'text', data: { content: 'B' } }],
+      },
+      {
+        id: createId('msg'),
+        role: 'user',
+        protocolVersion: PROTOCOL_VERSION,
+        blocks: [{ id: createId('blk'), type: 'text', data: { content: 'C' } }],
+      },
+    ]
+    const wrapper = mount(MessageList, {
+      props: { messages },
+      slots: {
+        message: `<template #message="{ message }"><div>{{ message.id }}</div></template>`,
+      },
+    })
+    const items = wrapper.findAll('.convui-message-list__item')
+    expect(items[0]!.classes()).not.toContain('convui-message-list__item--grouped')
+    expect(items[1]!.classes()).toContain('convui-message-list__item--grouped')
+    expect(items[2]!.classes()).not.toContain('convui-message-list__item--grouped')
     wrapper.unmount()
   })
 })
