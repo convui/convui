@@ -83,20 +83,37 @@ registry.register('product-card', productCard)
 
 ## Vue options
 
-`useConversation` accepts either a `transport` or an existing `engine`:
+`useConversation` accepts either a `transport` or an existing `engine`, and runs inside `setup()`:
 
 ```ts
 import { MockTransport } from '@convui/core'
 import { useConversation } from '@convui/vue'
+import { defineComponent, h } from 'vue'
 
-// OK
-useConversation({ transport: new MockTransport() })
+export const Chat = defineComponent({
+  setup() {
+    // OK
+    const conversation = useConversation({ transport: new MockTransport() })
 
-// Type error: cannot pass both
-// useConversation({ transport: new MockTransport(), engine })
+    // Type error: cannot pass both
+    // useConversation({ transport: new MockTransport(), engine })
+
+    // Type error: the state refs are read-only
+    // conversation.status.value = 'idle'
+
+    return () => h('p', conversation.status.value)
+  },
+})
 ```
 
-`ConversationProvider` applies the same rule at runtime (both or neither throws) and types its default slot as `{ conversation: ConversationContext }` (`ConversationProviderSlots`).
+`ConversationProvider` applies the same rule at runtime (both or neither throws) and types its default slot as `{ conversation: ConversationContext }` (`ConversationProviderSlots`). `MessageRenderer` and `BlockRenderer` type their slots too (`MessageRendererSlots`, `BlockRendererSlots`), so `vue-tsc --strictTemplates` checks slot props.
+
+Other Vue helpers keep their types without casts:
+
+- `useMessage` accepts a message, an id, a ref or a getter (`useMessage(() => props.id)`).
+- `useConversationContext({ optional })` returns `ConversationContext | undefined` for any boolean `optional`.
+- `BlockHostStates<TState>` and `getBlockHostState<TState>()` carry the host state type of your blocks.
+- `registerBlock` keeps the concrete schema type (`RegisterBlockOptions<TSchema>`); `BlockComponentProps<TBlock, THostState>` describes the props a block component may declare.
 
 ## UI component contracts
 
