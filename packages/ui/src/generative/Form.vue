@@ -14,7 +14,10 @@ const props = withDefaults(
   defineProps<{
     block?: CustomBlock
     data?: FormPayload
-    /** Host answer to the submission; takes precedence over the payload `state`. */
+    /**
+     * Host answer to the submission. Any status, `ready` included, replaces the
+     * payload `state`, `errors` and `successMessage`.
+     */
     hostState?: FormHostState
     /** Milliseconds to wait for a host answer before the form can be sent again. */
     submitTimeout?: number
@@ -47,11 +50,6 @@ const payload = computed((): FormPayload | null => {
   return null
 })
 
-/** Undefined until the host takes over with something other than `ready`. */
-const hostAnswer = computed(() =>
-  props.hostState && props.hostState.status !== 'ready' ? props.hostState : undefined,
-)
-
 const values = reactive<Record<string, string>>({})
 /** Field value each reported error refers to; editing the field clears the error. */
 const rejectedValues = reactive<Record<string, string>>({})
@@ -71,9 +69,11 @@ function own(record: Record<string, string> | undefined, key: string): string | 
   return record && Object.hasOwn(record, key) ? record[key] : undefined
 }
 
-const reportedErrors = computed(() =>
-  hostAnswer.value ? hostAnswer.value.errors : payload.value?.errors,
-)
+const reportedErrors = computed(() => {
+  const answer = props.hostState
+  if (!answer) return payload.value?.errors
+  return answer.status === 'ready' ? undefined : answer.errors
+})
 
 // Last inputs seen by `sync`, to tell a relevant change from an unrelated update.
 let formId: string | undefined
@@ -122,7 +122,8 @@ function sync() {
   const answered = wasBusy && changed && props.hostState?.status !== 'submitting'
 
   if (changed && awaitingAnswer.value) stopWaiting()
-  if (answered) timedOut.value = false
+  // A late answer also replaces the timeout notice.
+  if (changed) timedOut.value = false
   if (answered || nextErrorsKey !== errorsKey) {
     for (const id of Object.keys(reportedErrors.value ?? {})) {
       rejectedValues[id] = own(values, id) ?? ''
@@ -141,12 +142,12 @@ watch([payload, () => props.hostState, () => props.block?.id], sync, {
 })
 
 const isSubmitted = computed(() =>
-  hostAnswer.value ? hostAnswer.value.status === 'submitted' : payload.value?.state === 'submitted',
+  props.hostState ? props.hostState.status === 'submitted' : payload.value?.state === 'submitted',
 )
-const submitting = computed(() => awaitingAnswer.value || hostAnswer.value?.status === 'submitting')
+const submitting = computed(() => awaitingAnswer.value || props.hostState?.status === 'submitting')
 
 const formError = computed(() => {
-  const answer = hostAnswer.value
+  const answer = props.hostState
   if (answer?.status === 'error') {
     return answer.message ?? 'The form could not be sent. Try again.'
   }
@@ -171,7 +172,7 @@ const submitDisabled = computed(
 
 const displayState = computed(() => {
   if (!payload.value) return undefined
-  return hostAnswer.value?.status ?? payload.value.state ?? 'ready'
+  return props.hostState?.status ?? payload.value.state ?? 'ready'
 })
 
 function onSubmit() {
@@ -239,7 +240,7 @@ function onDone() {
       <div v-if="isSubmitted" class="convui-gblock-form__success" role="status">
         <Icon name="check" size="md" />
         <span>{{
-          hostAnswer?.message ?? payload.successMessage ?? 'Submitted successfully.'
+          (hostState ? hostState.message : payload.successMessage) ?? 'Submitted successfully.'
         }}</span>
       </div>
 

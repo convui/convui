@@ -284,6 +284,7 @@ describe('Approval', () => {
           message: 'Publish the weekly report.',
           detail: { code: 'publish_report', meta: 'Workspace · weekly report' },
         },
+        hostState: { status: 'pending', invocationId: 'inv_1' },
       },
     })
     expect(wrapper.find('.convui-gblock-approval__detail-code').text()).toBe('publish_report')

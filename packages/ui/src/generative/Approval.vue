@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CustomBlock } from '@convui/protocol'
+import { idSchema, type CustomBlock } from '@convui/protocol'
 import { computed } from 'vue'
 
 import Button from '../components/Button.vue'
@@ -60,10 +60,19 @@ const view = computed((): ApprovalView => {
 
 const executing = computed(() => props.hostState?.status === 'executing')
 
-/** Without an invocation there is nothing to approve: offer Revise instead. */
-const canDecide = computed(
-  () =>
-    view.value === 'pending' && (!props.hostState || props.hostState.invocationId !== undefined),
+/** The pending invocation a decision answers. Only the host can provide it. */
+const invocationId = computed((): string | undefined => {
+  const host = props.hostState
+  if (host?.status !== 'pending' && host?.status !== 'executing') return undefined
+  const parsed = idSchema.safeParse(host.invocationId)
+  return parsed.success ? parsed.data : undefined
+})
+
+const canDecide = computed(() => invocationId.value !== undefined && !executing.value)
+
+/** Pending, bound or not. An unbound request keeps the layout with both decisions disabled. */
+const showsDecision = computed(
+  () => view.value === 'pending' && props.hostState?.status !== 'error',
 )
 
 const hostError = computed(() =>
@@ -109,26 +118,19 @@ const resultText = computed(() => {
 })
 
 const dismissal = computed(() => {
-  if (canDecide.value) return undefined
+  if (showsDecision.value) return undefined
   const approved =
     view.value === 'approved' ||
     (view.value === 'unverified' && payload.value?.state === 'approved')
   return approved ? 'done' : 'revise'
 })
 
-function binding(): { invocationId?: string } {
-  const invocationId = props.hostState?.invocationId
-  return invocationId === undefined ? {} : { invocationId }
-}
-
-function onApprove() {
-  emit('approve')
-  emit('interaction', { intent: 'approve', payload: binding() })
-}
-
-function onReject() {
-  emit('reject')
-  emit('interaction', { intent: 'reject', payload: binding() })
+function decide(intent: 'approve' | 'reject') {
+  if (!canDecide.value || invocationId.value === undefined) return
+  const payload = { invocationId: invocationId.value }
+  if (intent === 'approve') emit('approve')
+  else emit('reject')
+  emit('interaction', { intent, payload })
 }
 
 function onDone() {
@@ -183,14 +185,19 @@ function onRevise() {
       </p>
       <p v-if="hostError" class="convui-gblock-approval__error" role="alert">{{ hostError }}</p>
 
-      <div v-if="canDecide" class="convui-gblock-approval__actions">
+      <p v-if="showsDecision && !invocationId" class="convui-sr-only">
+        Not open for a decision in this app.
+      </p>
+
+      <div v-if="showsDecision" class="convui-gblock-approval__actions">
         <Button
           variant="primary"
           size="md"
           icon-start="check"
           data-approval-approve
           :state="executing ? 'loading' : 'default'"
-          @click="onApprove"
+          :disabled="!canDecide"
+          @click="decide('approve')"
         >
           {{ payload.approveLabel ?? 'Approve' }}
         </Button>
@@ -199,8 +206,8 @@ function onRevise() {
           size="md"
           icon-start="close"
           data-approval-reject
-          :disabled="executing"
-          @click="onReject"
+          :disabled="!canDecide"
+          @click="decide('reject')"
         >
           {{ payload.rejectLabel ?? 'Reject' }}
         </Button>

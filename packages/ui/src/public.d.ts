@@ -960,8 +960,8 @@ type GenerativeIntentMap = {
     | { intent: 'remove'; payload: { itemId: string } }
     | { intent: 'retry'; payload: { itemId?: string | undefined } }
   approval:
-    | { intent: 'approve'; payload: { invocationId?: string | undefined } }
-    | { intent: 'reject'; payload: { invocationId?: string | undefined } }
+    | { intent: 'approve'; payload: { invocationId: string } }
+    | { intent: 'reject'; payload: { invocationId: string } }
     | { intent: 'done' }
     | { intent: 'revise' }
   schedule:
@@ -1039,7 +1039,10 @@ export type FormEmits = {
   interaction: (intent: GenerativeIntent<'form'>) => void
 }
 export type FormProps = GenerativeBlockProps<FormPayload> & {
-  /** Host answer to the submission; takes precedence over the payload `state`. */
+  /**
+   * Host answer to the submission. Any status, `ready` included, replaces the
+   * payload `state`, `errors` and `successMessage`.
+   */
   hostState?: FormHostState
   /** Milliseconds to wait for a host answer before the form can be sent again. */
   submitTimeout?: number

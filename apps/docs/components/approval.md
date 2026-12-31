@@ -132,9 +132,20 @@ Detail is shown when present (typical for approved).
 | `pending` + `invocationId` | Approve / Reject |
 | `executing` + `invocationId` | Approve loading, Reject disabled |
 | `approved` / `rejected` | Result and Done / Revise |
-| `error` | `message` as an alert; Approve / Reject only while an `invocationId` is still bound, otherwise Revise |
-| omitted, payload `pending` | Approve / Reject, with no invocation in the intent |
+| `error` | `message` as an alert and Revise |
+| omitted or without a valid `invocationId`, payload `pending` | Approve / Reject disabled |
 | omitted, payload `approved` / `rejected` | Unverified report |
+
+### Request not bound yet
+
+A pending payload alone offers nothing to approve. The layout stays, with both
+decisions disabled, until the host provides the pending invocation:
+
+<ThemeCompare direction="column">
+  <div class="convui-demo__stack convui-demo__stack--wide">
+    <Approval :block="pending" />
+  </div>
+</ThemeCompare>
 
 ### Result claimed by the model
 
@@ -242,8 +253,8 @@ optional `message`, `detail` (`code` + `meta`), result messages, button labels
 
 | Event | Payload | Notes |
 | --- | --- | --- |
-| `approve` | — | Approve button |
-| `reject` | — | Reject button |
+| `approve` | — | Approve button; only while a pending invocation is bound |
+| `reject` | — | Reject button; only while a pending invocation is bound |
 | `done` | — | Done button; never answers an invocation |
 | `revise` | — | Revise button; never answers an invocation |
 | `interaction` | `{ intent, payload? }` | The same intents, for `Message`; `approve` / `reject` carry the bound `invocationId` |
@@ -270,6 +281,7 @@ None. Uses [Button](./button) and [Icon](./icon).
 - Root is `role="group"` labeled with `title`.
 - Result messages use `role="status"`.
 - Buttons expose accessible names from labels.
+- An unbound request says so in screen-reader-only text.
 
 ## Usage guidelines
 

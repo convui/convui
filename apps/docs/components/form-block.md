@@ -137,11 +137,12 @@ for: editing the field clears it and enables Submit again.
 ### Submission
 
 After Submit the form waits for the host and refuses a second submission. The
-host answers with `hostState`, which takes precedence over the payload `state`:
+host answers with `hostState`. While it is set, the payload `state`, `errors` and
+`successMessage` are ignored:
 
 | `hostState.status` | Shows |
 | --- | --- |
-| `ready` | The payload state |
+| `ready` | The editable form without errors, whatever the payload says; values kept |
 | `submitting` | Submit loading, Cancel disabled |
 | `invalid` | Field `errors` and optional `message`; values kept |
 | `error` | `message` as an alert; values kept, Submit enabled |

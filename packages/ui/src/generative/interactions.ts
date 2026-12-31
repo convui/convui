@@ -14,7 +14,8 @@ const withPayload = <TIntent extends string, TShape extends z.ZodRawShape>(
 ) => z.strictObject({ intent: z.literal(intent), payload: z.strictObject(shape) })
 
 const selection = { selected: z.array(idSchema).max(32) }
-const approvalBinding = { invocationId: idSchema.optional() }
+/** A decision always answers one invocation. */
+const approvalBinding = { invocationId: idSchema }
 
 /**
  * Intent vocabulary of every interactive generative block. Blocks missing here

@@ -279,6 +279,7 @@ describe('parseGenerativeInteraction', () => {
     ['a slot without time', 'schedule', make('schedule', 'confirm', { date: '2027-01-12' })],
     ['an unknown sort', 'data-table', make('data-table', 'sort', { sortId: 'name' })],
     ['a sort sent as filter', 'data-table', make('data-table', 'filter', { filterId: 'due' })],
+    ['an approval without an invocation', 'approval', make('approval', 'approve', {})],
     ['a block without intents', 'chart', make('chart', 'zoom')],
   ])('rejects %s', (_label, name, interaction) => {
     expect(parseGenerativeInteraction(interaction, customBlock(name)).ok).toBe(false)

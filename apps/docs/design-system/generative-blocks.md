@@ -107,7 +107,7 @@ for the handler.
 | `form` | `submit` → `{ values }` · `cancel` · `done` |
 | `choice` | `select` → `{ selected }` · `commit` → `{ selected }` |
 | `attachment` | `browse` · `cancel` → `{ itemId? }` · `remove` → `{ itemId }` · `retry` → `{ itemId? }` |
-| `approval` | `approve` → `{ invocationId? }` · `reject` → `{ invocationId? }` · `done` · `revise` |
+| `approval` | `approve` → `{ invocationId }` · `reject` → `{ invocationId }` · `done` · `revise` |
 | `schedule` | `select-date` → `{ date }` · `select-time` → `{ timeId }` · `confirm` → `{ date, timeId? }` |
 | `data-table` | `filter` → `{ filterId? }` · `sort` → `{ sortId? }` · `next` |
 

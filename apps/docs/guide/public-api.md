@@ -89,6 +89,7 @@ Breaking changes in F06.1:
 | `EntityCard` emits `action(id: string)` | `action(item: ActionItem)` |
 | `Approval` emits `confirm` / `cancel` aliases | Removed; use `approve` / `reject` |
 | Approval payload `approved` / `rejected` shown as the user's decision | Shown as unverified without `hostState` |
+| Approval payload `pending` can be approved without `hostState` | Disabled until `hostState` binds a pending invocation (F06.1.1) |
 | `Message` forwards `cancel` / `confirm` from Form, Attachment, Schedule and Approval | Forwards `interaction` instead |
 | DataTable `filters` id containing `sort` emits `sort` | Use `sorts` |
 | `registerGenerativeBlocks` overwrites existing names | Throws; see `onConflict` |

@@ -1,7 +1,7 @@
 /** F06.1 — component-level regressions for Form, Choice, Approval, Chart, Schedule, DataTable. */
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { h, nextTick } from 'vue'
+import { h, nextTick, reactive } from 'vue'
 
 import {
   Approval,
@@ -12,6 +12,7 @@ import {
   Form,
   parseGenerativePayload,
   Schedule,
+  type ApprovalHostState,
   type FormPayload,
 } from '../src/index'
 
@@ -83,6 +84,52 @@ describe('Form submission lifecycle', () => {
     expect(wrapper.find('form').exists()).toBe(false)
     expect(wrapper.text()).toContain('Sent')
     expect(wrapper.emitted('submit')).toHaveLength(4)
+  })
+
+  test.each(['invalid', 'submitted'] as const)(
+    'host ready overrides a stale payload "%s"',
+    async (state) => {
+      const stale = formData({ state, errors: { email: 'Stale error' }, successMessage: 'Stale' })
+      const wrapper = mount(Form, { props: { data: stale, hostState: { status: 'ready' } } })
+      expect(wrapper.attributes('data-form-state')).toBe('ready')
+      expect(wrapper.text()).not.toContain('Stale')
+
+      await wrapper.find('form').trigger('submit')
+      expect(wrapper.emitted('submit')).toHaveLength(1)
+      // The payload may still be echoed while the host works.
+      await wrapper.setProps({ hostState: { status: 'submitting' }, data: { ...stale } })
+      expect(submitButton(wrapper).attributes('aria-busy')).toBe('true')
+      await wrapper.setProps({ hostState: { status: 'submitted' } })
+      expect(wrapper.text()).toContain('Submitted successfully.')
+      expect(wrapper.text()).not.toContain('Stale')
+    },
+  )
+
+  test('returning to ready clears the answer, keeps edits and allows cancel and resubmit', async () => {
+    const wrapper = mount(Form, {
+      props: { data: formData({ state: 'invalid', errors: { email: 'Stale error' } }) },
+    })
+    await field(wrapper, 'email').setValue('ada@acme')
+    await wrapper.find('form').trigger('submit')
+    await wrapper.setProps({ hostState: { status: 'invalid', errors: { email: 'Bad email' } } })
+    expect(wrapper.text()).toContain('Bad email')
+
+    await wrapper.setProps({ hostState: { status: 'ready' } })
+    expect(wrapper.text()).not.toMatch(/Bad email|Stale error/)
+    expect(valueOf(wrapper, 'email')).toBe('ada@acme')
+    await wrapper.findAll('button')[1]!.trigger('click')
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.emitted('submit')).toHaveLength(2)
+  })
+
+  test('returning to ready also clears the timeout notice', async () => {
+    const wrapper = mount(Form, { props: { data: formData(), submitTimeout: 1000 } })
+    await wrapper.find('form').trigger('submit')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(wrapper.text()).toContain('No answer yet')
+    await wrapper.setProps({ hostState: { status: 'ready' } })
+    expect(wrapper.text()).not.toContain('No answer yet')
   })
 
   test('blocks double submission, also across an unrelated payload update', async () => {
@@ -228,6 +275,45 @@ describe('Approval trust boundary', () => {
       [{ intent: 'approve', payload: { invocationId: 'inv_1' } }],
       [{ intent: 'reject', payload: { invocationId: 'inv_1' } }],
     ])
+  })
+
+  test.each([
+    ['no host state', undefined],
+    ['a pending state without id', { status: 'pending' }],
+    ['a pending state with an empty id', { status: 'pending', invocationId: '' }],
+    ['a pending state with a malformed id', { status: 'pending', invocationId: 7 }],
+  ])('%s leaves both decisions disabled', async (_label, hostState) => {
+    const wrapper = mount(Approval, {
+      props: {
+        data: { state: 'pending', title: 'Deploy?', actionId: 'deploy' },
+        // Deliberately outside the type: hosts may be plain JavaScript.
+        hostState: hostState as ApprovalHostState | undefined,
+      },
+    })
+    for (const selector of ['[data-approval-approve]', '[data-approval-reject]']) {
+      expect(wrapper.find(selector).attributes('disabled')).toBeDefined()
+      wrapper.find(selector).element.dispatchEvent(new Event('click'))
+    }
+    expect(wrapper.emitted()).not.toHaveProperty('approve')
+    expect(wrapper.emitted()).not.toHaveProperty('reject')
+    expect(wrapper.emitted()).not.toHaveProperty('interaction')
+    expect(wrapper.text()).toContain('Not open for a decision')
+
+    await wrapper.setProps({ hostState: { status: 'pending', invocationId: 'inv_1' } })
+    expect(wrapper.text()).not.toContain('Not open for a decision')
+    await wrapper.find('[data-approval-approve]').trigger('click')
+    expect(wrapper.emitted('approve')).toHaveLength(1)
+  })
+
+  test('an error is not a pending request, even with an invocation id', () => {
+    const wrapper = mount(Approval, {
+      props: {
+        data: { state: 'pending', title: 'Deploy?' },
+        hostState: { status: 'error', invocationId: 'inv_1' },
+      },
+    })
+    expect(wrapper.find('[data-approval-approve]').exists()).toBe(false)
+    expect(wrapper.find('[data-approval-revise]').exists()).toBe(true)
   })
 
   test('executing blocks both decisions; a consumed invocation only offers Revise', async () => {
@@ -544,6 +630,117 @@ describe('payload validation', () => {
         days: [{ ...d12, selected: undefined }],
       }).ok,
     ).toBe(true)
+  })
+
+  /** Every case also has an `undefined` member, which must not hide the problem. */
+  describe('normalizing undefined members', () => {
+    const base = () => ({
+      title: 'T',
+      subtitle: undefined,
+      points: [{ label: 'a', value: 1 }] as unknown[],
+    })
+    const method = vi.fn(() => [])
+    const getter = vi.fn(() => 'x')
+    const nested = (depth: number): unknown => (depth === 0 ? 1 : [nested(depth - 1)])
+    // Few objects, but 200^4 occurrences: only a budget stops the expansion.
+    const shared = [0, 1, 2].reduce<unknown>(
+      (child) => Array.from({ length: 200 }, () => child),
+      Array.from({ length: 200 }, () => 1),
+    )
+    const cyclic: Record<string, unknown> = base()
+    cyclic.self = cyclic
+
+    const malformed: [string, () => unknown][] = [
+      ['__proto__ key', () => ({ ...base(), x: JSON.parse('{"__proto__": 1}') as unknown })],
+      ['constructor key', () => ({ ...base(), constructor: undefined })],
+      ['prototype key', () => ({ ...base(), prototype: 1 })],
+      ['symbol key', () => ({ ...base(), [Symbol('s')]: 1 })],
+      ['undefined symbol key', () => ({ ...base(), [Symbol('s')]: undefined })],
+      [
+        'accessor',
+        () => Object.defineProperty(base(), 'summary', { get: getter, enumerable: true }),
+      ],
+      [
+        'non-enumerable accessor',
+        () => Object.defineProperty(base(), 'summary', { get: getter, enumerable: false }),
+      ],
+      ['array accessor', () => ({ ...base(), x: Object.defineProperty([], 0, { get: getter }) })],
+      ['Date', () => ({ ...base(), x: new Date(0) })],
+      ['Map', () => ({ ...base(), x: new Map() })],
+      ['inherited members', () => Object.create(base()) as unknown],
+      ['array with map', () => ({ ...base(), points: Object.assign([1], { map: method }) })],
+      [
+        'array with a custom prototype',
+        () => ({ ...base(), points: Object.setPrototypeOf([], { map: method }) as unknown }),
+      ],
+      ['array with a symbol', () => ({ ...base(), x: Object.assign([], { [Symbol('s')]: 1 }) })],
+      ['toJSON', () => ({ ...base(), toJSON: method })],
+      ['sparse array', () => ({ ...base(), x: new Array(3) })],
+      ['huge sparse array', () => ({ ...base(), x: new Array(2 ** 32 - 1) })],
+      ['undefined array item', () => ({ ...base(), x: [undefined] })],
+      ['long array', () => ({ ...base(), x: Array.from({ length: 201 }, () => 1) })],
+      ['depth', () => ({ ...base(), x: nested(5) })],
+      ['cycle', () => cyclic],
+      ['shared expansion', () => ({ subtitle: undefined, x: shared })],
+      ['bytes', () => ({ ...base(), x: 'x'.repeat(100_001) })],
+      [
+        'undefined keys over the key limit',
+        () => ({
+          ...base(),
+          ...Object.fromEntries(Array.from({ length: 65 }, (_, i) => [`k${i}`, undefined])),
+        }),
+      ],
+      ['NaN', () => ({ ...base(), x: NaN })],
+      ['bigint', () => ({ ...base(), x: 1n })],
+      ['function', () => ({ ...base(), x: method })],
+      [
+        'throwing proxy',
+        () => ({
+          ...base(),
+          x: new Proxy(
+            {},
+            {
+              ownKeys: () => {
+                throw new Error('trap')
+              },
+            },
+          ),
+        }),
+      ],
+    ]
+
+    test.each(malformed)('rejects %s and renders the fallback', (_label, create) => {
+      const payload = create()
+      expect(parseGenerativePayload('chart', payload)).toEqual({ ok: false, data: undefined })
+      const wrapper = mount(Chart, {
+        props: { block: { id: 'b', type: 'custom', data: { name: 'chart', payload } } },
+      })
+      expect(wrapper.text()).toContain('Unable to display chart.')
+      expect(method).not.toHaveBeenCalled()
+      expect(getter).not.toHaveBeenCalled()
+    })
+
+    test('does not modify the input', () => {
+      const payload = Object.freeze(base())
+      expect(parseGenerativePayload('chart', payload).ok).toBe(true)
+      expect(Object.hasOwn(payload, 'subtitle')).toBe(true)
+    })
+
+    test('a reactive payload mutated in place still updates the component', async () => {
+      const payload = reactive({
+        title: 'Before',
+        subtitle: undefined,
+        points: [{ label: 'a', value: 1 }],
+      })
+      const wrapper = mount(Chart, {
+        props: { block: { id: 'b', type: 'custom', data: { name: 'chart', payload } } },
+      })
+      payload.title = 'After'
+      payload.points[0]!.label = 'renamed'
+      await nextTick()
+      expect(wrapper.text()).toContain('After')
+      expect(wrapper.text()).toContain('renamed')
+    })
   })
 })
 

@@ -32,6 +32,7 @@
 | F05.1.1 | Targeted fixes: FloatingConversation pointer pass-through, fetch-loading generation ownership | Approved (Done with visual approval) |
 | F06 | Generative Blocks (`type: 'custom'` + `registerGenerativeBlocks`) UI, schemas, VitePress catalog | Implemented (pending review and visual approval) |
 | F06.1 | Generative Blocks stabilization: interaction contract, approval trust model, form / choice / schedule / table / chart fixes, registry collision policy, interactive Playground | Implemented (pending review and visual approval) |
+| F06.1.1 | Targeted fixes: payload normalization, Approval bound to a pending invocation, Form host `ready` precedence | Implemented (pending review) |
 
 ### Generated UI declarations (evaluated in F04 Primitives)
 
