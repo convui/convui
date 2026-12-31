@@ -109,6 +109,21 @@ export const blockReplaceEventSchema = z.object({
   block: blockSchema,
 })
 
+/**
+ * Envelope of `block.append` / `block.replace` with only the block's shape
+ * (`id` + string `type`) checked. Used by lenient stream validation to turn an
+ * unknown or invalid block into a `fallback` instead of dropping the event.
+ * @internal
+ */
+export const lenientBlockEventEnvelopeSchema = z.object({
+  type: z.enum(['block.append', 'block.replace']),
+  messageId: idSchema,
+  block: z.object({
+    id: idSchema,
+    type: z.string().min(1).max(PROTOCOL_LIMITS.maxIdLength),
+  }),
+})
+
 export const messageCompleteEventSchema = z.object({
   type: z.literal('message.complete'),
   messageId: idSchema,

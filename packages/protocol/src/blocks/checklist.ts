@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { idSchema } from '../ids'
+import { idSchema, refineUniqueIds } from '../ids'
 import { PROTOCOL_LIMITS } from '../limits'
 
 export const checklistItemSchema = z.object({
@@ -10,7 +10,10 @@ export const checklistItemSchema = z.object({
 })
 
 export const checklistBlockDataSchema = z.object({
-  items: z.array(checklistItemSchema).max(PROTOCOL_LIMITS.maxChecklistItems),
+  items: z
+    .array(checklistItemSchema)
+    .max(PROTOCOL_LIMITS.maxChecklistItems)
+    .superRefine((items, ctx) => refineUniqueIds(items, ctx, 'checklist item')),
 })
 
 export const checklistBlockSchema = z.object({

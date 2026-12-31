@@ -25,7 +25,7 @@ export const tableBlockDataSchema = z
       const row = data.rows[i]
       if (row !== undefined && row.length !== columnCount) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['rows', i],
           message: `Row length ${row.length} does not match column count ${columnCount}`,
         })

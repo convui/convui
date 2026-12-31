@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { blockSchema } from './blocks'
-import { idSchema } from './ids'
+import { idSchema, refineUniqueIds } from './ids'
 import { PROTOCOL_LIMITS } from './limits'
 import { inspectUntrustedJson, isDangerousKey } from './safe-data'
 import { PROTOCOL_VERSION } from './version'
@@ -70,7 +70,10 @@ export const messageSchema = z
     protocolVersion: z.literal(PROTOCOL_VERSION),
     createdAt: z.string().datetime({ offset: true }).optional(),
     meta: messageMetaSchema.optional(),
-    blocks: z.array(blockSchema).max(PROTOCOL_LIMITS.maxBlocksPerMessage),
+    blocks: z
+      .array(blockSchema)
+      .max(PROTOCOL_LIMITS.maxBlocksPerMessage)
+      .superRefine((blocks, ctx) => refineUniqueIds(blocks, ctx, 'block')),
   })
   .superRefine((message, ctx) => {
     const inspection = inspectUntrustedJson(message, {
