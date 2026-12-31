@@ -146,7 +146,7 @@ Other native attributes (`id`, `minlength`, `pattern`, `inputmode`, …) fall th
 | --- | --- |
 | `--convui-background`, `--convui-foreground` | Field fill and value |
 | `--convui-control-border` | Field outline (interactive border) |
-| `--convui-focus` | Focused outline |
+| `--convui-focus`, `--convui-focus-ring-width` | Focused outline; outer focus ring in the error state |
 | `--convui-invalid-border`, `--convui-invalid-foreground` | Error outline and message |
 | `--convui-muted` | Placeholder, description, icons |
 | `--convui-disabled-surface`, `--convui-disabled-foreground`, `--convui-disabled-border` | Disabled |
@@ -161,6 +161,9 @@ control reads `--convui-control-border`.
 - The description or the error is referenced by `aria-describedby`; the error also sets
   `aria-invalid="true"`, `aria-errormessage` and is announced (`role="alert"`).
 - Errors are written in words, not only shown by the red border.
+- Focus follows the Figma specimen: the 1px outline turns `--convui-focus` (≥ 3:1 on the
+  field). In the error state the danger outline stays and an outer `--convui-focus` ring
+  with a 2px gap shows focus, so a focused invalid field never looks unfocused.
 - Disabled fields use the native `disabled` attribute (not focusable, not submitted). Use
   `readonly` when the value must stay focusable and be submitted.
 

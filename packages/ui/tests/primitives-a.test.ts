@@ -181,7 +181,12 @@ describe('Button', () => {
     }
     const focus = declarations('.convui-button:focus-visible')
     expect(focus.get('border-color')).toBe('var(--convui-focus)')
-    expect(focus.get('border-width')).toBe('var(--convui-focus-ring-width)')
+    // 2px inner border (Figma 28:30) = 1px border + 1px inset ring, so focus never resizes
+    // the button (review T-B13).
+    expect(focus.has('border-width')).toBe(false)
+    expect(focus.get('box-shadow')).toBe(
+      'inset 0 0 0 calc(var(--convui-focus-ring-width) - var(--convui-border-width)) var(--convui-focus)',
+    )
     const disabled = declarations('.convui-button:disabled')
     expect(disabled.get('color')).toBe('var(--convui-disabled-foreground)')
     expect(disabled.has('opacity')).toBe(false)

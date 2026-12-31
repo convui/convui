@@ -1,13 +1,17 @@
-@import './primitives.css';
+@import './default.css';
 
 /**
  * Dark semantic theme for @convui/ui — layer 2 of 3.
- * Opt-in: nest or combine with `.convui-theme.convui-theme--dark` on a scoped root.
- * Remaps color roles and elevation to Ardósia primitives; typography, spacing,
- * geometry, motion and sizing come from `default.css` (`.convui-theme`).
+ * Opt-in: combine with `.convui-theme.convui-theme--dark` on a scoped root (or nest it
+ * inside a light root). Remaps color roles and elevation to Ardósia primitives;
+ * typography, spacing, geometry, motion and sizing come from `default.css`, which this
+ * file imports, so `themes/dark.css` alone is a complete theme.
  * Values approved for F04 from the Convui Figma Foundations dark specimens.
+ *
+ * The selector has the same specificity as `.convui-theme` (one class) and wins by
+ * source order, so a consumer override such as `.support-chat.convui-theme { … }`
+ * beats both themes whatever order the stylesheets load in.
  */
-.convui-theme.convui-theme--dark,
 .convui-theme--dark {
   /* ── Color · core roles ─────────────────────────────────────────── */
   --convui-background: var(--convui-color-graphite-900);
@@ -15,13 +19,13 @@
   --convui-foreground: var(--convui-color-sand-50);
   --convui-muted: var(--convui-color-graphite-300);
   --convui-border: var(--convui-color-graphite-500);
-  /* Proposed control outline under review (F04 Primitives). */
-  --convui-control-border: var(--convui-color-graphite-450);
+  /* Control outline: ≥ 3:1 on background, surface and the subtle hover fill. */
+  --convui-control-border: var(--convui-color-graphite-375);
   --convui-primary: var(--convui-color-sand-300);
   --convui-primary-foreground: var(--convui-color-graphite-900);
   --convui-accent: var(--convui-color-ardosia-400);
   --convui-accent-foreground: var(--convui-color-graphite-900);
-  --convui-focus: var(--convui-color-sand-300);
+  --convui-focus: var(--convui-primary);
 
   /* ── Color · feedback ───────────────────────────────────────────── */
   --convui-success: var(--convui-color-green-300);
@@ -31,8 +35,11 @@
   --convui-danger: var(--convui-color-red-300);
   --convui-danger-surface: var(--convui-color-red-900);
   --convui-danger-foreground: var(--convui-color-graphite-900);
-  --convui-danger-hover: color-mix(in srgb, var(--convui-danger) 88%, var(--convui-foreground));
-  --convui-danger-pressed: color-mix(in srgb, var(--convui-danger) 78%, var(--convui-foreground));
+  --convui-success-foreground: var(--convui-color-graphite-900);
+  --convui-warning-foreground: var(--convui-color-graphite-900);
+  /* Hover lightens and pressed darkens, like the dark primary action. */
+  --convui-danger-hover: var(--convui-color-red-200);
+  --convui-danger-pressed: var(--convui-color-red-400);
 
   /* ── Color · interaction states ─────────────────────────────────── */
   --convui-action-subtle-hover: var(--convui-color-graphite-750);
@@ -55,15 +62,15 @@
   --convui-skeleton-surface: var(--convui-border);
 
   /* ── Color · conversation (applied by MessageBubble) ── */
-  --convui-message-outgoing-background: var(--convui-color-sand-300);
+  --convui-message-outgoing-background: var(--convui-primary);
   --convui-message-outgoing-foreground: var(--convui-color-graphite-900);
   --convui-message-incoming-background: var(--convui-color-graphite-750);
   --convui-message-incoming-foreground: var(--convui-color-sand-50);
 
   /* ── Elevation ──────────────────────────────────────────────────── */
-  --convui-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
-  --convui-shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
-  --convui-shadow-floating: 0 5px 8px rgb(0 0 0 / 0.45);
+  --convui-shadow-sm: 0 1px 2px color-mix(in srgb, var(--convui-color-black) 35%, transparent);
+  --convui-shadow-md: 0 4px 12px color-mix(in srgb, var(--convui-color-black) 45%, transparent);
+  --convui-shadow-floating: 0 5px 8px color-mix(in srgb, var(--convui-color-black) 45%, transparent);
 
   color: var(--convui-foreground);
   background: var(--convui-background);

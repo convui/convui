@@ -24,15 +24,15 @@
   --convui-border: var(--convui-color-graphite-100);
   /*
    * Outline of interactive controls (inputs, checkboxes, radios, outline and secondary
-   * buttons). Proposed value under maintainer review (F04 Primitives): ≥ 3:1 on
-   * background and surface. Reverting is one line: `var(--convui-border)`.
+   * buttons). Approved: ≥ 3:1 on background, surface and the subtle hover/pressed fills.
    */
-  --convui-control-border: var(--convui-color-graphite-400);
+  --convui-control-border: var(--convui-color-graphite-425);
   --convui-primary: var(--convui-color-ardosia-600);
   --convui-primary-foreground: var(--convui-color-white);
   --convui-accent: var(--convui-color-sand-300);
   --convui-accent-foreground: var(--convui-color-graphite-900);
-  --convui-focus: var(--convui-color-ardosia-600);
+  /* Follows the brand role: overriding `--convui-primary` also moves the focus ring. */
+  --convui-focus: var(--convui-primary);
 
   /* ── Color · feedback ───────────────────────────────────────────── */
   --convui-success: var(--convui-color-green-700);
@@ -41,11 +41,13 @@
   --convui-warning-surface: var(--convui-color-amber-50);
   --convui-danger: var(--convui-color-red-700);
   --convui-danger-surface: var(--convui-color-red-50);
-  /* Text and icons on a solid `--convui-danger` fill (destructive buttons). */
+  /* Text and icons on solid feedback fills (destructive buttons, checklist marks). */
   --convui-danger-foreground: var(--convui-color-white);
-  /* Destructive hover / pressed, derived from the role (no extra primitive). */
-  --convui-danger-hover: color-mix(in srgb, var(--convui-danger) 88%, var(--convui-foreground));
-  --convui-danger-pressed: color-mix(in srgb, var(--convui-danger) 78%, var(--convui-foreground));
+  --convui-success-foreground: var(--convui-color-white);
+  --convui-warning-foreground: var(--convui-color-white);
+  /* Destructive hover / pressed: explicit steps, darker like the primary action. */
+  --convui-danger-hover: var(--convui-color-red-800);
+  --convui-danger-pressed: var(--convui-color-red-850);
 
   /* ── Color · interaction states (Figma action matrix) ───────────── */
   --convui-action-subtle-hover: var(--convui-color-ardosia-100);
@@ -56,7 +58,7 @@
 
   /* State aliases — one vocabulary for every component (no new colors). */
   --convui-disabled-surface: var(--convui-action-disabled-surface);
-  --convui-disabled-foreground: var(--convui-color-graphite-550);
+  --convui-disabled-foreground: var(--convui-color-graphite-490);
   --convui-disabled-border: var(--convui-color-graphite-325);
   --convui-selected-surface: var(--convui-action-subtle-pressed);
   --convui-selected-foreground: var(--convui-foreground);
@@ -68,7 +70,8 @@
   --convui-skeleton-surface: var(--convui-border);
 
   /* ── Color · conversation (applied by MessageBubble) ── */
-  --convui-message-outgoing-background: var(--convui-color-ardosia-600);
+  /* The user's bubble is the brand color: it follows `--convui-primary`. */
+  --convui-message-outgoing-background: var(--convui-primary);
   --convui-message-outgoing-foreground: var(--convui-color-white);
   --convui-message-incoming-background: var(--convui-color-ardosia-100);
   --convui-message-incoming-foreground: var(--convui-color-graphite-900);
@@ -112,8 +115,8 @@
   --convui-font-size-sm: var(--convui-font-size-small);
   --convui-font-size-md: var(--convui-font-size-body);
   --convui-font-size-lg: var(--convui-font-size-h3);
-  --convui-line-height: 1.529; /* 26/17 */
-  --convui-line-height-sm: 1.462; /* 19/13 */
+  --convui-line-height: var(--convui-line-height-body);
+  --convui-line-height-sm: var(--convui-line-height-small);
 
   /* ── Spacing — 4 / 8 / 12 / 16 / 24 / 32 ───────────────────────── */
   --convui-space-1: 0.25rem; /* 4 */
@@ -132,10 +135,12 @@
   --convui-focus-ring-width: 2px;
 
   /* ── Elevation — discreet, Ardósia-tinted ──────────────────────── */
-  --convui-shadow-sm: 0 1px 2px rgb(32 42 54 / 0.06);
-  --convui-shadow-md: 0 4px 12px rgb(32 42 54 / 0.08);
+  --convui-shadow-sm: 0 1px 2px color-mix(in srgb, var(--convui-color-graphite-900) 6%, transparent);
+  --convui-shadow-md: 0 4px 12px
+    color-mix(in srgb, var(--convui-color-graphite-900) 8%, transparent);
   /* Floating launcher / overlays (Figma ChatLauncher). */
-  --convui-shadow-floating: 0 5px 8px rgb(19 23 31 / 0.22);
+  --convui-shadow-floating: 0 5px 8px
+    color-mix(in srgb, var(--convui-color-graphite-950) 22%, transparent);
 
   /* ── Motion ─────────────────────────────────────────────────────── */
   /* Interface transitions (hover, focus, color changes). */
@@ -152,6 +157,7 @@
   /* ── Sizing ─────────────────────────────────────────────────────── */
   --convui-control-height: 2.75rem; /* 44 — default controls */
   --convui-control-height-sm: 2.25rem; /* 36 — compact controls */
+  /* Public sizing hook kept for hosts (pre-F04 name); no bundled component reads it. */
   --convui-composer-min-height: 3.25rem;
   --convui-message-max-width: 48rem;
   --convui-chat-launcher-size: 3.5rem; /* 56 */

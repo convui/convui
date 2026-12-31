@@ -308,7 +308,7 @@ does not submit on Enter. The host owns persistence and transport behavior.
 | `--convui-border` | Shell outline |
 | `--convui-primary`, `--convui-primary-foreground` | Send / Stop IconButton |
 | `--convui-disabled-surface`, `--convui-disabled-border` | Disabled / empty send |
-| `--convui-focus`, `--convui-focus-ring-width` | Focus ring |
+| `--convui-focus`, `--convui-focus-ring-width` | Focus: 2px border (Figma 85:128); outer ring with a 2px gap in the error state |
 | `--convui-invalid-border`, `--convui-invalid-foreground` | Error state |
 | `--convui-radius-lg`, `--convui-space-3` | Geometry |
 

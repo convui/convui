@@ -239,7 +239,7 @@ watch(safeMaxRows, () => {
       <slot name="attachments" />
     </div>
 
-    <label class="visually-hidden" :for="inputId">Message</label>
+    <label class="convui-sr-only" :for="inputId">Message</label>
     <textarea
       :id="inputId"
       ref="textareaRef"
@@ -314,17 +314,3 @@ watch(safeMaxRows, () => {
     </div>
   </form>
 </template>
-
-<style scoped>
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-</style>

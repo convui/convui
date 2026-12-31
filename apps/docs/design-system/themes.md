@@ -33,16 +33,23 @@ alias and component inside.
   --convui-primary: #1f4b7a;
   --convui-action-solid-hover: #183c62;
   --convui-action-solid-pressed: #12304e;
-  --convui-focus: #1f4b7a;
   --convui-radius-md: 0.375rem;
 }
 ```
+
+`--convui-focus` and `--convui-message-outgoing-background` follow `--convui-primary`, so
+the focus ring and the user's bubble move with it. Set them explicitly only to diverge.
+The dark selector has the same specificity as `.convui-theme`, so this override also wins
+in Dark whatever order the stylesheets load in.
 
 Override a component token to change one component only:
 
 ```css
 .checkout .convui-theme {
   --convui-button-danger-background: #8a2f2a;
+  /* Optional: without these the button keeps #8a2f2a when hovered and pressed. */
+  --convui-button-danger-hover: #7a2a26;
+  --convui-button-danger-pressed: #6c2521;
 }
 ```
 

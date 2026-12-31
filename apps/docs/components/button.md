@@ -223,7 +223,7 @@ disabled or loading button emits no `click`.
 | `--convui-surface`, `--convui-control-border` | Secondary fill and outline |
 | `--convui-action-subtle-hover`, `--convui-action-subtle-pressed` | Secondary and ghost hover / pressed |
 | `--convui-danger`, `--convui-danger-foreground`, `--convui-danger-hover`, `--convui-danger-pressed` | Danger variant |
-| `--convui-focus`, `--convui-focus-ring-width` | Focus ring (2px) |
+| `--convui-focus`, `--convui-focus-ring-width` | Focus: 2px inner border, plus an outer ring on primary and danger |
 | `--convui-disabled-surface`, `--convui-disabled-foreground`, `--convui-disabled-border` | Disabled |
 | `--convui-control-height`, `--convui-control-height-sm`, `--convui-radius-md` | Geometry |
 | `--convui-duration-spinner` | Spinner turn (900ms) |
@@ -235,18 +235,28 @@ Component hooks (not declared by default, read with a semantic fallback):
 ```css
 .checkout .convui-theme {
   --convui-button-danger-background: #8a2f2a;
+  --convui-button-danger-hover: #7a2a26;
+  --convui-button-danger-pressed: #6c2521;
 }
 ```
+
+When only `--convui-button-danger-background` is set, hover and pressed keep that color
+(they no longer fall back to the default red). Set the hover and pressed hooks for state
+feedback.
 
 ## Accessibility
 
 - A native `<button>`: focusable, activated with Enter and Space, announced as a button.
-- Focus is drawn with `:focus-visible` as a 2px `--convui-focus` border; it is never
-  removed without a replacement.
+- Focus is drawn with `:focus-visible` as a 2px inner border (`--convui-focus`; on primary
+  and danger the Figma `--convui-foreground` border) drawn without changing the button's
+  size. Primary and danger also get an outer `--convui-focus` ring with a 2px gap, because
+  a border on the fill alone is too close to the fill color. It is never removed without a
+  replacement, and forced-colors mode draws it as a `Highlight` outline.
 - Loading sets `aria-busy="true"` and disables the button; the loading label stays in the
   accessibility tree, the hidden label does not.
 - Icons are decorative. For an icon-only action use [IconButton](./icon-button).
-- `variant="danger"` keeps AA contrast in both themes (dark: `#202a36` on `#f4a7a1`).
+- `variant="danger"` keeps AA text contrast in default, hover and pressed in both themes
+  (`--convui-danger-foreground` on the danger fills; checked by the token tests).
 
 ## Usage guidelines
 

@@ -9,8 +9,6 @@
   </div>
 </div>
 
-| `--convui-control-height-sm` | `2.25rem` (36px) | Compact controls |
-
 ## Outlines
 
 Use `--convui-border` for separators and decorative edges. Use `--convui-control-border` when a control relies on its outline to be identifiable. `--convui-border-width` sets the shared stroke and `--convui-focus-ring-width` sets the keyboard focus indicator.

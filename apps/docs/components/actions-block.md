@@ -126,7 +126,7 @@ None.
 
 | Token | Use |
 | --- | --- |
-| Button semantic tokens (`--convui-primary`, danger, surfaces) | Variant styles via `.convui-btn*` |
+| Button semantic tokens (`--convui-primary`, danger, surfaces) | Variant styles come from the `Button` primitive (`.convui-button--*`) |
 | `--convui-space-2` | Gap between action buttons |
 
 ## Accessibility

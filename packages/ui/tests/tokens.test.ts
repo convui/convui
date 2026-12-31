@@ -5,7 +5,7 @@
  * light/dark consistency, resolution, consumer customization, coexistence of
  * several themes, public CSS entrypoints, contrast and motion rules.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 
@@ -51,6 +51,13 @@ const APPROVED: Record<string, [light: string, dark: string]> = {
   'warning-surface': ['#f6edd5', '#453c26'],
   'danger-surface': ['#f8e7e5', '#492d30'],
   'danger-foreground': ['#ffffff', '#202a36'],
+  'success-foreground': ['#ffffff', '#202a36'],
+  'warning-foreground': ['#ffffff', '#202a36'],
+  // Explicit destructive steps (review T-M7): darker in light, lighter/darker in dark.
+  'danger-hover': ['#87352f', '#f7bdb8'],
+  'danger-pressed': ['#7a2f2a', '#e48780'],
+  // Approved control outline (review T-M8).
+  'control-border': ['#6f7d8c', '#8c9cad'],
   'action-subtle-hover': ['#e9edf1', '#394554'],
   'action-subtle-pressed': ['#d6dee5', '#485462'],
   'action-solid-hover': ['#30465e', '#f0e2b4'],
@@ -177,8 +184,12 @@ describe('F04 tokens — existence and approved values', () => {
   })
 
   test('conversation elevation and launcher tokens resolve in both themes', () => {
-    expect(light.get('--convui-shadow-floating')).toBe('0 5px 8px rgb(19 23 31 / 0.22)')
-    expect(dark.get('--convui-shadow-floating')).toBe('0 5px 8px rgb(0 0 0 / 0.45)')
+    expect(light.get('--convui-shadow-floating')).toBe(
+      '0 5px 8px color-mix(in srgb, #13171f 22%, transparent)',
+    )
+    expect(dark.get('--convui-shadow-floating')).toBe(
+      '0 5px 8px color-mix(in srgb, #000000 45%, transparent)',
+    )
     expect(light.get('--convui-chat-launcher-size')).toBe('3.5rem')
     expect(dark.get('--convui-chat-launcher-size')).toBe('3.5rem')
     expect(light.get('--convui-chat-launcher-z-index')).toBe('900')
@@ -191,16 +202,42 @@ describe('F04 tokens — architecture and consistency', () => {
   const lightRule = parseCss(readUi('src/themes/default.css')).find((r) => r.media === null)!
   const darkRule = parseCss(readUi('src/themes/dark.css')).find((r) => r.media === null)!
 
-  test('every hex value of the themes lives in primitives.css', () => {
+  test('every color value of the themes lives in primitives.css', () => {
     for (const rule of [lightRule, darkRule]) {
       for (const [name, value] of rule.declarations) {
         expect(value, name).not.toMatch(/#[0-9a-f]{3,8}\b/i)
+        // Shadows too: no rgb()/hsl() literals outside the palette (review T-B11).
+        expect(value, name).not.toMatch(/\b(rgba?|hsla?)\(/i)
       }
     }
     for (const rule of primitives) {
       for (const [name, value] of rule.declarations) {
         expect(name).toMatch(/^--convui-color-[a-z]+(-\d+)?$/)
         expect(value).toMatch(/^#[0-9a-f]{6}$/)
+      }
+    }
+  })
+
+  test('each primitive scale is ordered by lightness (review T-B2)', () => {
+    const scales = new Map<string, [number, string][]>()
+    for (const rule of primitives) {
+      for (const [name, value] of rule.declarations) {
+        const match = name.match(/^--convui-color-([a-z]+)-(\d+)$/)
+        if (!match) continue
+        const list = scales.get(match[1]!) ?? []
+        list.push([Number(match[2]), value])
+        scales.set(match[1]!, list)
+      }
+    }
+    const white = '#ffffff'
+    for (const [scale, steps] of scales) {
+      steps.sort((a, b) => a[0] - b[0])
+      for (let i = 1; i < steps.length; i += 1) {
+        // Higher step = darker = more contrast against white.
+        expect(
+          contrast(steps[i]![1], white),
+          `${scale}-${steps[i]![0]} must not be lighter than ${scale}-${steps[i - 1]![0]}`,
+        ).toBeGreaterThanOrEqual(contrast(steps[i - 1]![1], white))
       }
     }
   })
@@ -256,6 +293,26 @@ describe('F04 tokens — customization and multiple themes', () => {
     expect(map.get('--convui-primary')).toBe('#1f4b7a')
     // Aliases built on the overridden role follow it.
     expect(map.get('--convui-selected-indicator')).toBe('#1f4b7a')
+  })
+
+  test('overriding --convui-primary also moves the focus ring and the user bubble (review T-M9)', () => {
+    for (const theme of [LIGHT, DARK]) {
+      const map = computeTokens(rules, [{ ...theme, style: { '--convui-primary': '#1f4b7a' } }])
+      expect(map.get('--convui-focus')).toBe('#1f4b7a')
+      expect(map.get('--convui-message-outgoing-background')).toBe('#1f4b7a')
+    }
+  })
+
+  test('a dark-theme override wins whatever order the stylesheets load in (review T-M5)', () => {
+    const consumer = parseCss('.support-chat.convui-theme { --convui-primary: #1f4b7a; }')
+    const chain = [{ classes: [...DARK.classes, 'support-chat'] }]
+    // Consumer CSS loaded before and after the library.
+    expect(computeTokens([...consumer, ...themeRules()], chain).get('--convui-primary')).toBe(
+      '#1f4b7a',
+    )
+    expect(computeTokens([...themeRules(), ...consumer], chain).get('--convui-primary')).toBe(
+      '#1f4b7a',
+    )
   })
 
   test('a consumer can retheme from primitives', () => {
@@ -321,10 +378,19 @@ describe('F04 tokens — public CSS entrypoints', () => {
     expect(pkg.files).toContain('src/themes')
   })
 
-  test('standalone theme entrypoints bring their primitives', () => {
-    for (const file of ['src/themes/default.css', 'src/themes/dark.css']) {
-      expect(readUi(file).trimStart().startsWith("@import './primitives.css';"), file).toBe(true)
-    }
+  test('standalone theme entrypoints are complete themes', () => {
+    // default.css brings the primitives; dark.css brings default.css (foundations + light),
+    // so `themes/dark.css` alone is a full theme (review T-B7).
+    expect(
+      readUi('src/themes/default.css').trimStart().startsWith("@import './primitives.css';"),
+    ).toBe(true)
+    expect(readUi('src/themes/dark.css').trimStart().startsWith("@import './default.css';")).toBe(
+      true,
+    )
+    // The package entry imports dark.css once, so the light rules are not duplicated.
+    const entry = readUi('src/index.ts')
+    expect(entry).toContain("import './themes/dark.css'")
+    expect(entry).not.toContain("import './themes/default.css'")
   })
 
   test('font files and license stay distributed', () => {
@@ -358,6 +424,8 @@ describe('F04 tokens — contrast (WCAG 2.x)', () => {
     ['danger-foreground', 'danger', TEXT],
     ['danger-foreground', 'danger-hover', TEXT],
     ['danger-foreground', 'danger-pressed', TEXT],
+    ['success-foreground', 'success', TEXT],
+    ['warning-foreground', 'warning', TEXT],
     ['foreground', 'action-subtle-hover', TEXT],
     ['foreground', 'action-subtle-pressed', TEXT],
     ['muted', 'action-subtle-hover', TEXT],
@@ -396,16 +464,24 @@ describe('F04 tokens — contrast (WCAG 2.x)', () => {
     expect(hex(dark, '--convui-danger-foreground')).toBe('#202a36')
   })
 
-  test('control border proposal (F04 Primitives): ≥ 3:1 for control boundaries, decorative border unchanged', () => {
-    // Proposed values under maintainer review: Light #7a8794, Dark #7d8e9f.
-    expect(hex(light, '--convui-control-border')).toBe('#7a8794')
-    expect(hex(dark, '--convui-control-border')).toBe('#7d8e9f')
-    for (const map of [light, dark]) {
-      for (const bg of ['background', 'surface']) {
+  test('approved control border: ≥ 3:1 for control boundaries, decorative border unchanged', () => {
+    expect(hex(light, '--convui-control-border')).toBe('#6f7d8c')
+    expect(hex(dark, '--convui-control-border')).toBe('#8c9cad')
+    // Surfaces a control outline sits on, including the hover fill of a Selection row
+    // and (light) the pressed fill of secondary / outline buttons (review T-M8).
+    const surfaces: [Map<string, string>, string[]][] = [
+      [light, ['background', 'surface', 'action-subtle-hover', 'action-subtle-pressed']],
+      [dark, ['background', 'surface', 'action-subtle-hover']],
+    ]
+    for (const [map, backgrounds] of surfaces) {
+      for (const bg of backgrounds) {
         expect(
           contrast(hex(map, '--convui-control-border'), hex(map, `--convui-${bg}`)),
+          bg,
         ).toBeGreaterThanOrEqual(UI)
       }
+    }
+    for (const map of [light, dark]) {
       // `--convui-border` stays the approved decorative value (below 3:1).
       expect(contrast(hex(map, '--convui-border'), hex(map, '--convui-background'))).toBeLessThan(
         UI,
@@ -433,6 +509,158 @@ describe('F04 tokens — contrast (WCAG 2.x)', () => {
     }
     for (const selector of ['.convui-menu', '.convui-selection']) {
       expect(borderOf(selector), selector).toContain('var(--convui-border)')
+    }
+  })
+})
+
+describe('component states — focus, error and contrast (review T-A1–A3, T-M11, U-A4)', () => {
+  const baseRules = parseCss(readUi('src/styles/base.css'))
+  const declarations = (selector: string, media: string | null = null) => {
+    const merged = new Map<string, string>()
+    for (const rule of baseRules) {
+      if (rule.media !== media || !rule.selectors.includes(selector)) continue
+      for (const [name, value] of rule.declarations) merged.set(name, value)
+    }
+    return merged
+  }
+  const themes = [
+    ['light', light],
+    ['dark', dark],
+  ] as const
+
+  test.each([
+    '.convui-button--primary:focus-visible',
+    '.convui-button--danger:focus-visible',
+    '.convui-icon-button--solid:focus-visible',
+  ])('solid control %s draws an outer focus ring with a gap', (selector) => {
+    const d = declarations(selector)
+    expect(d.get('outline'), selector).toBe(
+      'var(--convui-focus-ring-width) solid var(--convui-focus)',
+    )
+    expect(d.get('outline-offset'), selector).toBe('2px')
+  })
+
+  test.each(themes)(
+    '%s: the outer ring contrasts with the page while the fill alone would not',
+    (_, map) => {
+      for (const bg of ['background', 'surface']) {
+        expect(
+          contrast(hex(map, '--convui-focus'), hex(map, `--convui-${bg}`)),
+        ).toBeGreaterThanOrEqual(3)
+      }
+      // Why the ring sits outside the control: drawn on the fill it would be invisible.
+      expect(contrast(hex(map, '--convui-focus'), hex(map, '--convui-primary'))).toBeLessThan(3)
+      expect(contrast(hex(map, '--convui-focus'), hex(map, '--convui-danger'))).toBeLessThan(3)
+    },
+  )
+
+  test('Button focus keeps its box size: no border-width change (review T-B13)', () => {
+    for (const selector of [
+      '.convui-button:focus-visible',
+      '.convui-button--primary:focus-visible',
+      '.convui-button--danger:focus-visible',
+    ]) {
+      expect(declarations(selector).has('border-width'), selector).toBe(false)
+    }
+    // Primary keeps the Figma foreground inner border (28:30).
+    expect(declarations('.convui-button--primary:focus-visible').get('border-color')).toBe(
+      'var(--convui-foreground)',
+    )
+  })
+
+  test.each([
+    '.convui-text-field--error .convui-text-field__control:focus-within',
+    '.convui-composer--focused.convui-composer--error:not(.convui-composer--disabled)',
+  ])('error + focus %s adds the focus ring and keeps the error border', (selector) => {
+    expect(declarations(selector).get('outline')).toBe(
+      'var(--convui-focus-ring-width) solid var(--convui-focus)',
+    )
+    expect(declarations(selector).get('outline-offset')).toBe('2px')
+  })
+
+  test.each(themes)(
+    '%s: TextField focus border and error border are ≥ 3:1 on the field',
+    (_, map) => {
+      for (const token of ['focus', 'invalid-border', 'control-border']) {
+        expect(
+          contrast(hex(map, `--convui-${token}`), hex(map, '--convui-background')),
+          token,
+        ).toBeGreaterThanOrEqual(3)
+      }
+    },
+  )
+
+  test('destructive hover / pressed are explicit steps in the primary direction (review T-M7)', () => {
+    const white = '#ffffff'
+    const darker = (a: string, b: string) => contrast(a, white) > contrast(b, white)
+    // Light: hover and pressed get darker.
+    expect(darker(hex(light, '--convui-danger-hover'), hex(light, '--convui-danger'))).toBe(true)
+    expect(darker(hex(light, '--convui-danger-pressed'), hex(light, '--convui-danger-hover'))).toBe(
+      true,
+    )
+    // Dark: hover lightens, pressed darkens (like sand-200 / sand-400).
+    expect(darker(hex(dark, '--convui-danger'), hex(dark, '--convui-danger-hover'))).toBe(true)
+    expect(darker(hex(dark, '--convui-danger-pressed'), hex(dark, '--convui-danger'))).toBe(true)
+    for (const [, map] of themes) {
+      for (const state of ['danger-hover', 'danger-pressed']) {
+        expect(
+          contrast(hex(map, `--convui-${state}`), hex(map, '--convui-danger')),
+          state,
+        ).toBeGreaterThanOrEqual(1.15)
+        expect(map.get(`--convui-${state}`)).not.toContain('color-mix')
+      }
+    }
+    // A recolored danger button keeps its color on hover instead of the default red.
+    expect(declarations('.convui-button--danger:hover:not(:disabled)').get('background')).toContain(
+      'var(--convui-button-danger-background',
+    )
+    expect(
+      declarations('.convui-button--danger:active:not(:disabled)').get('background'),
+    ).toContain('var(--convui-button-danger-background')
+  })
+
+  test('checklist marks read the success foreground, not the primary one (review T-B10)', () => {
+    expect(declarations('.convui-block-checklist__marker').get('color')).toBe(
+      'var(--convui-success-foreground)',
+    )
+  })
+
+  test('forced colors: focus, checked and progress states use system colors (review T-M2, U-M10)', () => {
+    const media = '(forced-colors: active)'
+    for (const selector of [
+      '.convui-button:focus-visible',
+      '.convui-icon-button:focus-visible',
+      '.convui-composer__attach:focus-visible',
+      '.convui-suggestions__item:focus-visible',
+      '.convui-chat-launcher:focus-visible',
+      '.convui-composer--focused',
+      '.convui-text-field__control:focus-within',
+    ]) {
+      expect(declarations(selector, media).get('outline'), selector).toBe(
+        'var(--convui-focus-ring-width) solid Highlight',
+      )
+    }
+    const checked = declarations(
+      '.convui-selection__input:checked + .convui-selection__control',
+      media,
+    )
+    expect(checked.get('forced-color-adjust')).toBe('none')
+    expect(checked.get('background')).toBe('Highlight')
+    expect(declarations('.convui-block-progress__bar', media).get('background')).toBe('Highlight')
+  })
+
+  test('every token read with a fallback is defined or a component hook (review T-M3, U-B1)', () => {
+    const base = readUi('src/styles/base.css')
+    const declared = new Set([...light.keys(), ...dark.keys()])
+    // Names in the shared foundation namespaces must exist; only component hooks may be
+    // undeclared (they are optional by design).
+    const foundation =
+      /^--convui-(color|font|line-height|radius|space|focus|shadow|duration|easing|border|control)(-|$)/
+    for (const [, name] of base.matchAll(/var\((--convui-[\w-]+)/g)) {
+      if (declared.has(name!)) continue
+      expect(name, `${name} looks like a foundation token but is not defined`).not.toMatch(
+        foundation,
+      )
     }
   })
 })
@@ -478,12 +706,14 @@ describe('F04 motion', () => {
 
   test('reduced motion stops continuous animations instead of zeroing their duration', () => {
     const reduced = baseRules.filter((r) => r.media?.includes('prefers-reduced-motion'))
-    for (const selector of [
-      '.convui-button__spinner',
-      '.convui-skeleton__line',
-      '.convui-streaming__dot',
-      '.convui-block-progress__bar--indeterminate',
-    ]) {
+    // Every infinite animation in base.css, not a hand-kept list (review U-B1).
+    const infinite = baseRules
+      .filter(
+        (r) => r.media === null && (r.declarations.get('animation') ?? '').includes('infinite'),
+      )
+      .flatMap((r) => r.selectors)
+    expect(infinite.length).toBeGreaterThanOrEqual(4)
+    for (const selector of infinite) {
       const match = reduced.find((r) => r.selectors.includes(selector))
       expect(match?.declarations.get('animation'), selector).toBe('none')
     }
@@ -508,6 +738,8 @@ describe('F04 motion', () => {
       const animation = r.declarations.get('animation') ?? ''
       if (animation.includes('infinite')) {
         expect(animation, r.selectors.join(',')).not.toMatch(/duration-(fast|normal)/)
+        // Durations always come from motion tokens, never literals (review U-B1).
+        expect(animation, r.selectors.join(',')).toMatch(/var\(--convui-duration-/)
       }
     }
   })
@@ -543,5 +775,30 @@ describe('F04 docs stay in sync with the shipped tokens', () => {
         /^\| `--convui-[\w-]+` +\| `#[0-9a-f]{6}`/im,
       )
     }
+  })
+
+  test('no docs page keeps a hand-copied token value table (review T-M6, I-9)', () => {
+    const pages: string[] = []
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(join(docsRoot, dir), { withFileTypes: true })) {
+        if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'public')
+          continue
+        const path = join(dir, entry.name)
+        if (entry.isDirectory()) walk(path)
+        else if (entry.name.endsWith('.md')) pages.push(path)
+      }
+    }
+    walk('.')
+    expect(pages.length).toBeGreaterThan(40)
+    for (const page of pages) {
+      expect(readDocs(page), page).not.toMatch(/^\| `--convui-[\w-]+` +\| `#[0-9a-f]{6}`/im)
+    }
+  })
+
+  test('the theming guide states how the fonts are loaded (review I-9)', () => {
+    const theming = readDocs('guide/theming.md')
+    expect(theming).not.toMatch(/import '@convui\/ui' \/\/ includes fonts/)
+    expect(theming).toContain("import '@convui/ui/fonts.css'")
+    expect(theming).toContain('design-system/design-tokens')
   })
 })

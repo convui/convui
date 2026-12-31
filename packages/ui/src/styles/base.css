@@ -16,6 +16,19 @@
  * `--convui-control-border`; decorative outlines read `--convui-border`.
  */
 
+/* Visually hidden text that assistive technology still reads (one shared utility). */
+.convui-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* Icon — inline SVG painted with currentColor (see Icon.vue). */
 
 .convui-icon {
@@ -64,7 +77,7 @@
   border-radius: var(--convui-radius-md);
   font-family: inherit;
   font-size: var(--convui-font-size-button);
-  font-weight: 600;
+  font-weight: var(--convui-font-weight-button);
   line-height: var(--convui-line-height-button);
   cursor: pointer;
   transition:
@@ -130,25 +143,56 @@
   color: var(--convui-button-danger-foreground, var(--convui-danger-foreground));
 }
 
+/*
+ * Destructive hover / pressed read explicit tokens. A host that recolors the button with
+ * `--convui-button-danger-background` keeps that color in every state unless it also sets
+ * `--convui-button-danger-hover` / `--convui-button-danger-pressed`, so the button never
+ * jumps back to the default red on hover.
+ */
 .convui-button--danger:hover:not(:disabled) {
-  background: var(--convui-button-danger-hover, var(--convui-danger-hover));
+  background: var(
+    --convui-button-danger-hover,
+    var(--convui-button-danger-background, var(--convui-danger-hover))
+  );
 }
 
 .convui-button--danger:active:not(:disabled) {
-  background: var(--convui-button-danger-pressed, var(--convui-danger-pressed));
+  background: var(
+    --convui-button-danger-pressed,
+    var(--convui-button-danger-background, var(--convui-danger-pressed))
+  );
 }
 
+.convui-button:focus {
+  outline: none;
+}
+
+/*
+ * Focus (Figma 28:30): a 2px inner border. It is drawn as the 1px border plus a 1px inset
+ * ring, so the button never changes size when it takes focus.
+ */
 .convui-button--focus,
 .convui-button:focus-visible {
   outline: none;
-  border-width: var(--convui-focus-ring-width);
   border-color: var(--convui-focus);
-  box-shadow: none;
+  box-shadow: inset 0 0 0 calc(var(--convui-focus-ring-width) - var(--convui-border-width))
+    var(--convui-focus);
 }
 
+/*
+ * Solid fills (primary, danger) keep the Figma foreground inner border and add the outer
+ * focus ring of the ChatLauncher pattern (Figma 59:833): a `--convui-focus` outline with a
+ * gap, which contrasts with the page instead of the fill.
+ */
 .convui-button--primary.convui-button--focus,
-.convui-button--primary:focus-visible {
+.convui-button--primary:focus-visible,
+.convui-button--danger.convui-button--focus,
+.convui-button--danger:focus-visible {
   border-color: var(--convui-foreground);
+  box-shadow: inset 0 0 0 calc(var(--convui-focus-ring-width) - var(--convui-border-width))
+    var(--convui-foreground);
+  outline: var(--convui-focus-ring-width) solid var(--convui-focus);
+  outline-offset: 2px;
 }
 
 /*
@@ -207,10 +251,6 @@
   border-right-color: transparent;
   border-radius: 50%;
   animation: convui-spin var(--convui-duration-spinner) var(--convui-easing-linear) infinite;
-}
-
-.convui-button:focus {
-  outline: none;
 }
 
 .convui-button:disabled,
@@ -340,6 +380,15 @@
   box-shadow: none;
 }
 
+/*
+ * Solid IconButton (Send / Stop): Figma 43:482 paints the focus border in `--convui-focus`,
+ * which equals the primary fill (1:1, invisible). The outer ring with a gap makes it visible.
+ */
+.convui-icon-button--solid:focus-visible {
+  outline: var(--convui-focus-ring-width) solid var(--convui-focus);
+  outline-offset: 2px;
+}
+
 .convui-icon-button:disabled {
   border-color: var(--convui-disabled-border);
   background: var(--convui-disabled-surface);
@@ -367,7 +416,7 @@
 .convui-text-field__label {
   color: var(--convui-foreground);
   font-size: var(--convui-font-size-sm);
-  font-weight: 500;
+  font-weight: var(--convui-font-weight-medium);
   line-height: var(--convui-line-height-sm);
 }
 
@@ -420,6 +469,13 @@
   border-color: var(--convui-invalid-border);
 }
 
+/* Error + focus: the error border stays (Figma 28:63) and the outer focus ring shows focus. */
+.convui-text-field--error .convui-text-field__control:focus-within,
+.convui-text-field--error.convui-text-field--focus .convui-text-field__control {
+  outline: var(--convui-focus-ring-width) solid var(--convui-focus);
+  outline-offset: 2px;
+}
+
 .convui-text-field--disabled .convui-text-field__control {
   border-color: var(--convui-disabled-border);
   background: var(--convui-disabled-surface);
@@ -441,7 +497,7 @@
 .convui-text-field__error {
   margin: 0;
   font-size: var(--convui-font-size-sm);
-  font-weight: 500;
+  font-weight: var(--convui-font-weight-medium);
   line-height: var(--convui-line-height-sm);
 }
 
@@ -562,7 +618,7 @@
   color: var(--convui-muted);
   padding: var(--convui-space-2) var(--convui-space-3);
   font-size: var(--convui-font-size-sm);
-  font-weight: 500;
+  font-weight: var(--convui-font-weight-medium);
   line-height: var(--convui-line-height-sm);
 }
 
@@ -612,7 +668,7 @@
   color: var(--convui-background);
   padding: var(--convui-space-3);
   font-size: var(--convui-font-size-sm);
-  font-weight: 500;
+  font-weight: var(--convui-font-weight-medium);
   line-height: var(--convui-line-height-sm);
   overflow-wrap: anywhere;
   box-shadow: var(--convui-shadow-md);
@@ -1166,15 +1222,22 @@
   max-width: 20rem;
 }
 
+/* Focus (Figma 85:128): a 2px `--convui-focus` border, drawn without resizing the box. */
 .convui-composer--focused:not(.convui-composer--disabled):not(.convui-composer--error) {
   border-color: var(--convui-focus);
-  box-shadow: 0 0 0 var(--convui-focus-ring-width)
-    color-mix(in srgb, var(--convui-focus) 28%, transparent);
+  box-shadow: inset 0 0 0 calc(var(--convui-focus-ring-width) - var(--convui-border-width))
+    var(--convui-focus);
 }
 
 .convui-composer--error {
   border-color: var(--convui-invalid-border);
   background: color-mix(in srgb, var(--convui-invalid-surface) 35%, var(--convui-surface));
+}
+
+/* Error + focus: the error border stays (Figma 85:288) and the outer focus ring shows focus. */
+.convui-composer--focused.convui-composer--error:not(.convui-composer--disabled) {
+  outline: var(--convui-focus-ring-width) solid var(--convui-focus);
+  outline-offset: 2px;
 }
 
 .convui-composer--disabled {
@@ -1332,18 +1395,6 @@
   animation-delay: calc(var(--convui-duration-streaming) / 3);
 }
 
-@keyframes convui-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-0.15rem);
-  }
-}
-
 /* Streaming: discreet fade with a small lift, resting for the last part of the cycle. */
 @keyframes convui-streaming-dot {
   0%,
@@ -1414,7 +1465,7 @@
 .convui-error__title {
   margin: 0;
   font-size: var(--convui-font-size-md);
-  font-weight: 600;
+  font-weight: var(--convui-font-weight-semibold);
   color: var(--convui-danger);
 }
 
@@ -1445,7 +1496,7 @@
 .convui-empty__title {
   margin: 0;
   font-size: var(--convui-font-size-lg);
-  font-weight: 600;
+  font-weight: var(--convui-font-weight-semibold);
   color: var(--convui-foreground);
 }
 
@@ -1453,86 +1504,6 @@
   margin: 0;
   max-width: 28rem;
   font-size: var(--convui-font-size-md);
-}
-
-/* ── Shared buttons ─────────────────────────────────────────────── */
-
-.convui-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--convui-space-2);
-  min-height: 2.25rem;
-  padding: var(--convui-space-2) var(--convui-space-3);
-  border: var(--convui-border-width) solid transparent;
-  border-radius: var(--convui-radius-md);
-  background: var(--convui-surface);
-  color: var(--convui-foreground);
-  font: inherit;
-  font-size: var(--convui-font-size-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color var(--convui-duration-fast) var(--convui-easing),
-    border-color var(--convui-duration-fast) var(--convui-easing),
-    opacity var(--convui-duration-fast) var(--convui-easing);
-}
-
-.convui-btn:focus {
-  outline: none;
-}
-
-.convui-btn:focus-visible {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--convui-focus) 35%, transparent);
-}
-
-.convui-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.convui-btn--primary {
-  background: var(--convui-primary);
-  color: var(--convui-primary-foreground);
-}
-
-.convui-btn--primary:hover:not(:disabled) {
-  background: var(--convui-action-solid-hover);
-}
-
-.convui-btn--primary:active:not(:disabled) {
-  background: var(--convui-action-solid-pressed);
-}
-
-.convui-btn--secondary {
-  border-color: var(--convui-border);
-  background: var(--convui-surface);
-}
-
-.convui-btn--secondary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--convui-border) 25%, var(--convui-surface));
-}
-
-.convui-btn--danger {
-  background: var(--convui-button-danger-background, var(--convui-danger));
-  color: var(--convui-button-danger-foreground, var(--convui-danger-foreground));
-}
-
-.convui-btn--danger:hover:not(:disabled) {
-  background: var(--convui-button-danger-hover, var(--convui-danger-hover));
-}
-
-.convui-btn--danger:active:not(:disabled) {
-  background: var(--convui-button-danger-pressed, var(--convui-danger-pressed));
-}
-
-.convui-btn--ghost {
-  background: transparent;
-  color: var(--convui-foreground);
-}
-
-.convui-btn--ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--convui-border) 35%, transparent);
 }
 
 /* ── Blocks ─────────────────────────────────────────────────────── */
@@ -1574,14 +1545,14 @@
 }
 
 .convui-block-markdown__heading--h1 {
-  font-size: var(--convui-font-size-xl, 1.375rem);
-  line-height: 1.75rem;
+  font-size: var(--convui-font-size-h3);
+  line-height: var(--convui-line-height-h3);
 }
 
 .convui-block-markdown__heading--h2 {
   /* Figma Markdown specimen “Next steps” — 15 / 20 semibold */
-  font-size: var(--convui-font-size-md, 0.9375rem);
-  line-height: 1.25rem;
+  font-size: var(--convui-font-size-button);
+  line-height: var(--convui-line-height-button);
 }
 
 .convui-block-markdown__heading--h3 {
@@ -1592,8 +1563,8 @@
 .convui-block-markdown pre,
 .convui-block-markdown code {
   font-family: var(--convui-font-mono);
-  font-size: 0.875rem;
-  line-height: 1.375rem;
+  font-size: var(--convui-font-size-code);
+  line-height: var(--convui-line-height-code);
 }
 
 .convui-block-markdown code {
@@ -1608,7 +1579,7 @@
   overflow: auto;
   max-width: 100%;
   border: var(--convui-border-width) solid var(--convui-border);
-  border-radius: var(--convui-radius-8, var(--convui-radius-md));
+  border-radius: var(--convui-radius-md);
   background: var(--convui-background);
   white-space: pre-wrap;
 }
@@ -1807,7 +1778,7 @@
   border: var(--convui-border-width) solid var(--convui-control-border);
   border-radius: var(--convui-radius-sm);
   background: var(--convui-surface);
-  color: var(--convui-primary-foreground);
+  color: var(--convui-success-foreground);
 }
 
 .convui-block-checklist__item[data-checked='true'] .convui-block-checklist__marker {
@@ -2497,7 +2468,8 @@
 
 .convui-execution-state__bar--indeterminate {
   width: 40%;
-  animation: convui-indeterminate 1.2s ease-in-out infinite;
+  animation: convui-indeterminate var(--convui-duration-streaming) var(--convui-easing-in-out)
+    infinite;
 }
 
 .convui-execution-state__progress-value {
@@ -2780,18 +2752,6 @@
   color: var(--convui-muted);
   font-size: var(--convui-font-size-sm);
   overflow-wrap: anywhere;
-}
-
-.convui-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 }
 
 /* Figma Generative titles — Convui/h3 22/28 SemiBold */
@@ -3353,8 +3313,8 @@
 
 .convui-gblock-approval__detail-code {
   font-family: var(--convui-font-mono, ui-monospace, monospace);
-  font-size: 0.875rem; /* 14/22 code */
-  line-height: 1.571;
+  font-size: var(--convui-font-size-code);
+  line-height: var(--convui-line-height-code);
   overflow-wrap: anywhere;
 }
 
@@ -3460,7 +3420,7 @@
 }
 
 .convui-gblock-schedule__day:focus-visible {
-  outline: 2px solid var(--convui-focus-ring, var(--convui-primary));
+  outline: var(--convui-focus-ring-width) solid var(--convui-focus);
   outline-offset: 2px;
 }
 
@@ -3524,7 +3484,7 @@
 }
 
 .convui-gblock-schedule__time:focus-visible {
-  outline: 2px solid var(--convui-focus-ring, var(--convui-primary));
+  outline: var(--convui-focus-ring-width) solid var(--convui-focus);
   outline-offset: 2px;
 }
 
@@ -3661,8 +3621,8 @@
   background: var(--convui-background);
   color: var(--convui-foreground);
   font-family: var(--convui-font-mono, ui-monospace, monospace);
-  font-size: 0.875rem;
-  line-height: 1.571;
+  font-size: var(--convui-font-size-code);
+  line-height: var(--convui-line-height-code);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -3917,5 +3877,87 @@
 
   .convui-gbs__bone {
     animation: none;
+  }
+}
+
+/*
+ * Forced colors (Windows High Contrast and similar). The browser drops box-shadows and
+ * remaps backgrounds and borders to system colors, so every state that relies on them is
+ * redrawn with system colors here: focus becomes a `Highlight` outline, selected and
+ * progress fills keep their shape in `Highlight`, and disabled text uses `GrayText`.
+ */
+@media (forced-colors: active) {
+  .convui-button--focus,
+  .convui-button:focus-visible,
+  .convui-icon-button:focus-visible,
+  .convui-composer__attach:focus-visible,
+  .convui-suggestions__item:focus-visible,
+  .convui-chat-launcher:focus-visible,
+  .convui-menu__item:focus-visible,
+  .convui-gblock-schedule__day:focus-visible,
+  .convui-gblock-schedule__time:focus-visible,
+  .convui-selection__input:focus-visible + .convui-selection__control,
+  .convui-text-field__control:focus-within,
+  .convui-text-field--focus .convui-text-field__control,
+  .convui-composer--focused,
+  .convui-scroll-region:focus-visible {
+    outline: var(--convui-focus-ring-width) solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .convui-menu__item:focus-visible {
+    outline-offset: calc(var(--convui-focus-ring-width) * -1);
+  }
+
+  /* Checked checkbox / radio: the fill and its check mark or dot stay visible. */
+  .convui-selection__input:checked + .convui-selection__control {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .convui-selection__input:disabled + .convui-selection__control,
+  .convui-selection__input:disabled:checked + .convui-selection__control {
+    forced-color-adjust: none;
+    border-color: GrayText;
+    background: Canvas;
+    color: GrayText;
+  }
+
+  /* Selected day / time slot and the current step. */
+  .convui-gblock-schedule__day[data-selected='true'],
+  .convui-gblock-schedule__time[data-selected='true'],
+  .convui-gblock-steps__item[data-step-status='current'] .convui-gblock-steps__marker {
+    forced-color-adjust: none;
+    border: var(--convui-border-width) solid Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  /* Progress, chart bars and checked checklist marks. */
+  .convui-block-progress__bar,
+  .convui-execution-state__bar,
+  .convui-attachment-composer__progress-bar,
+  .convui-gblock-attachment__progress-bar,
+  .convui-gblock-chart__bar,
+  .convui-block-checklist__item[data-checked='true'] .convui-block-checklist__marker {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .convui-block-progress__track,
+  .convui-execution-state__track {
+    border: var(--convui-border-width) solid CanvasText;
+  }
+
+  .convui-button:disabled,
+  .convui-button--disabled,
+  .convui-icon-button:disabled,
+  .convui-text-field--disabled .convui-text-field__control,
+  .convui-composer--disabled {
+    border-color: GrayText;
+    color: GrayText;
   }
 }
