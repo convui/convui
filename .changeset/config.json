@@ -2,10 +2,11 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [],
+  "fixed": [["@convui/protocol", "@convui/core", "@convui/vue", "@convui/ui"]],
   "linked": [],
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@convui/playground"]
+  "privatePackages": { "version": false, "tag": false },
+  "ignore": ["@convui/playground", "@convui/docs", "@convui/examples", "@convui/api-contracts"]
 }

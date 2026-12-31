@@ -4,11 +4,24 @@
   "description": "Headless Vue 3 adapter for convui",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/convui/convui.git",
+    "directory": "packages/vue"
+  },
+  "homepage": "https://github.com/convui/convui/tree/main/packages/vue#readme",
+  "bugs": {
+    "url": "https://github.com/convui/convui/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -16,23 +29,25 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
-    "build": "tsup src/index.ts --format esm --dts --clean --sourcemap --external vue",
-    "dev": "tsup src/index.ts --format esm --dts --watch --sourcemap --external vue",
+    "build": "tsup src/index.ts --format esm --dts --clean --sourcemap",
+    "dev": "tsup src/index.ts --format esm --dts --watch --sourcemap",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
-  "dependencies": {
-    "@convui/core": "workspace:*",
-    "@convui/protocol": "workspace:*"
-  },
   "peerDependencies": {
+    "@convui/core": "workspace:^",
+    "@convui/protocol": "workspace:^",
     "vue": "^3.5.0"
   },
   "devDependencies": {
+    "@convui/core": "workspace:^",
+    "@convui/protocol": "workspace:^",
     "@vue/test-utils": "^2.4.6",
     "jsdom": "^26.1.0",
     "tsup": "^8.5.0",

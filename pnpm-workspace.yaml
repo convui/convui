@@ -4,3 +4,9 @@ packages:
   - 'examples'
 allowBuilds:
   esbuild: true
+# pnpm 11 reads settings from this file (not from .npmrc).
+# Fail installs on unmet or mismatched peers: the @convui/* packages rely on peers
+# (one copy of @convui/vue, vue and zod per application).
+strictPeerDependencies: true
+autoInstallPeers: true
+shamefullyHoist: false
