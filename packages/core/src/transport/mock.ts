@@ -8,8 +8,14 @@ export type MockTransportScenario = 'success' | 'error' | 'slow'
 export type MockTransportOptions = {
   scenario?: MockTransportScenario
   delayMs?: number
-  /** When set, these events are emitted instead of the built-in scenario. */
-  events?: StreamEvent[]
+  /**
+   * When set, these events are emitted instead of the built-in scenario.
+   *
+   * An array is replayed verbatim on **every** `send`, so a second turn reuses
+   * the same `messageId` and the engine rejects its events (`message.start`
+   * cannot reuse a transcript id). Pass a factory to build fresh ids per turn.
+   */
+  events?: StreamEvent[] | ((input: TransportSendInput) => StreamEvent[])
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -166,7 +172,7 @@ function buildErrorEvents(messageId: string): StreamEvent[] {
 export class MockTransport implements Transport {
   private readonly scenario: MockTransportScenario
   private readonly delayMs: number
-  private readonly events: StreamEvent[] | undefined
+  private readonly events: MockTransportOptions['events']
 
   constructor(options: MockTransportOptions = {}) {
     this.scenario = options.scenario ?? 'success'
@@ -182,12 +188,14 @@ export class MockTransport implements Transport {
 
     const messageId = createId('msg')
     const events =
-      this.events ??
-      (this.scenario === 'error'
-        ? buildErrorEvents(messageId)
-        : this.scenario === 'slow'
-          ? createDemoStreamEvents(messageId)
-          : buildSuccessEvents(messageId))
+      typeof this.events === 'function'
+        ? this.events(input)
+        : (this.events ??
+          (this.scenario === 'error'
+            ? buildErrorEvents(messageId)
+            : this.scenario === 'slow'
+              ? createDemoStreamEvents(messageId)
+              : buildSuccessEvents(messageId)))
 
     for (const event of events) {
       if (signal?.aborted) {

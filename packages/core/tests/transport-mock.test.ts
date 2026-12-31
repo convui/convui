@@ -132,16 +132,16 @@ describe('HttpNdjsonTransport', () => {
     expect(events.map((e) => e.type)).toEqual(['message.start', 'block.append', 'done'])
   })
 
-  test('invalid line yields stream error event', async () => {
+  test('invalid lines are not turned into terminal error events (A3)', async () => {
     const fetchMock = vi.fn(async () => {
-      return new Response('{not-json}\n{"type":"done"}\n', { status: 200 })
+      return new Response('{not-json}\n{"type":"bogus"}\n{"type":"done"}\n', { status: 200 })
     })
     const transport = new HttpNdjsonTransport({
       url: 'https://example.test/stream',
       fetch: fetchMock as unknown as typeof fetch,
     })
 
-    const events = []
+    const events: unknown[] = []
     for await (const event of transport.send({
       messages: [],
       input: { text: 'x' },
@@ -149,8 +149,11 @@ describe('HttpNdjsonTransport', () => {
       events.push(event)
     }
 
-    expect(events[0]?.type).toBe('error')
-    expect(events.some((e) => e.type === 'done')).toBe(true)
+    // `error` is reserved for transport failures; validation is the engine's job.
+    expect(events.some((e) => (e as { type?: string }).type === 'error')).toBe(false)
+    expect(events).toHaveLength(3)
+    expect(events[1]).toEqual({ type: 'bogus' })
+    expect(events[2]).toEqual({ type: 'done' })
   })
 
   test('non-ok HTTP yields error + done', async () => {

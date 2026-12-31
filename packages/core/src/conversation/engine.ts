@@ -1,12 +1,16 @@
 import {
   PROTOCOL_LIMITS,
   PROTOCOL_VERSION,
+  actionCompletedEventSchema,
+  actionRequestedEventSchema,
   estimateTrustedJsonBytes,
   type ActionRequest,
   type ActionResult,
   type Block,
   type Message,
+  type MessageRole,
   type ProtocolEvent,
+  type StreamErrorEvent,
   type StreamEvent,
   type ValidationError,
   validateMessage,
@@ -18,6 +22,7 @@ import { EventBus } from '../event-bus'
 import { createId } from '../id'
 import { ActionRegistry } from '../registries/action-registry'
 import { BlockRegistry } from '../registries/block-registry'
+import { isTransportDiagnostic } from '../transport/diagnostics'
 import type { Transport } from '../transport/types'
 import type {
   ConversationEngineOptions,
@@ -27,15 +32,6 @@ import type {
 } from './types'
 import { applyCustomSchema, applyStreamEvent, checkMessageAggregateLimits } from './apply-stream'
 import { StreamSession } from './stream-session'
-
-function isAbortError(err: unknown): boolean {
-  return (
-    (err instanceof Error && err.name === 'AbortError') ||
-    (typeof DOMException !== 'undefined' &&
-      err instanceof DOMException &&
-      err.name === 'AbortError')
-  )
-}
 
 function createUserMessage(text: string): Message {
   return {
@@ -84,38 +80,36 @@ async function* pullUntilAbort<T>(
   signal: AbortSignal,
 ): AsyncGenerator<T, void, undefined> {
   const iterator = iterable[Symbol.asyncIterator]()
-  let settled = false
 
-  const onAbort = () => {
-    settled = true
-  }
-  if (signal.aborted) {
-    settled = true
-  } else {
+  // One abort listener for the whole pull loop (not one per event).
+  let onAbort: (() => void) | undefined
+  const aborted = new Promise<{ kind: 'abort' }>((resolve) => {
+    if (signal.aborted) {
+      resolve({ kind: 'abort' })
+      return
+    }
+    onAbort = () => resolve({ kind: 'abort' })
     signal.addEventListener('abort', onAbort, { once: true })
-  }
+  })
 
   try {
-    while (!settled && !signal.aborted) {
+    while (!signal.aborted) {
       const next = await Promise.race([
         iterator.next().then(
           (result) => ({ kind: 'next' as const, result }),
           (err: unknown) => ({ kind: 'error' as const, err }),
         ),
-        new Promise<{ kind: 'abort' }>((resolve) => {
-          if (signal.aborted) {
-            resolve({ kind: 'abort' })
-            return
-          }
-          signal.addEventListener('abort', () => resolve({ kind: 'abort' }), { once: true })
-        }),
+        aborted,
       ])
 
       if (next.kind === 'abort') {
         break
       }
       if (next.kind === 'error') {
-        if (isAbortError(next.err) || signal.aborted) {
+        // Only the engine's own signal means "stopped". An AbortError raised by
+        // the transport for another reason (host timeout, foreign controller)
+        // is a real failure and propagates.
+        if (signal.aborted) {
           break
         }
         throw next.err
@@ -126,7 +120,9 @@ async function* pullUntilAbort<T>(
       yield next.result.value
     }
   } finally {
-    signal.removeEventListener('abort', onAbort)
+    if (onAbort) {
+      signal.removeEventListener('abort', onAbort)
+    }
     try {
       const ret = iterator.return?.()
       if (ret) {
@@ -147,9 +143,12 @@ export class ConversationEngine {
   private readonly validationMode: ValidationMode
   private readonly blockRegistry: BlockRegistry
   private readonly actionRegistry: ActionRegistry
-  private readonly bus = new EventBus()
+  private readonly bus: EventBus
   private readonly maxStreamEvents: number
   private readonly maxStreamBytes: number
+  private readonly allowedStreamRoles: ReadonlySet<MessageRole>
+  /** Per-invocation controllers aborted by clear() / reset(). */
+  private readonly actionControllers = new Set<AbortController>()
 
   private messages: Message[] = []
   private status: ConversationStatus = 'idle'
@@ -172,6 +171,10 @@ export class ConversationEngine {
   constructor(options: ConversationEngineOptions) {
     this.conversationId = options.conversationId ?? createId('conv')
     this.transport = options.transport
+    this.bus = new EventBus(
+      options.onListenerError ? { onListenerError: options.onListenerError } : {},
+    )
+    this.allowedStreamRoles = new Set(options.allowedStreamRoles ?? ['assistant'])
     this.validationMode = options.validationMode ?? 'strict'
     this.blockRegistry = options.blockRegistry ?? new BlockRegistry()
     this.actionRegistry = options.actionRegistry ?? new ActionRegistry()
@@ -254,6 +257,10 @@ export class ConversationEngine {
     if (!prepared.ok) {
       this.status = 'error'
       this.error = prepared.error
+      // The rejected input is not a turn: retry() must not regenerate the
+      // previous (successful) turn and drop its answer.
+      this.lastUserInput = null
+      this.lastOwnedMessageIds = new Set()
       this.bus.emit({
         type: 'validation.failed',
         errors: prepared.errors,
@@ -266,19 +273,18 @@ export class ConversationEngine {
     const generation = ++this.sendGeneration
     this.lockGeneration = generation
 
-    const { userMessage, transportInput } = prepared
-    this.lastUserInput = transportInput
-    this.messages = [...this.messages, userMessage]
-    this.error = null
-    this.notify()
-
-    // Subscriber may clear/reset during notify — do not start a stale transport.
-    if (this.sessionEpoch !== epoch || this.lockGeneration !== generation) {
-      this.releaseLockIf(generation)
-      return
-    }
-
     try {
+      const { userMessage, transportInput } = prepared
+      this.lastUserInput = transportInput
+      this.messages = [...this.messages, userMessage]
+      this.error = null
+      this.notify()
+
+      // Subscriber may clear/reset during notify — do not start a stale transport.
+      if (this.sessionEpoch !== epoch || this.lockGeneration !== generation) {
+        return
+      }
+
       await this.runTransport(transportInput, generation)
     } finally {
       this.releaseLockIf(generation)
@@ -291,6 +297,22 @@ export class ConversationEngine {
    * The engine cannot physically stop a non-cooperative transport task.
    */
   stop(): void {
+    this.stopActiveStream({ notify: true })
+  }
+
+  /**
+   * Shared by stop() and clear(). A no-op when nothing is running (no stream,
+   * no send lock), so an idle stop() does not bump the generation.
+   */
+  private stopActiveStream(options: { notify: boolean }): void {
+    if (
+      this.lockGeneration === null &&
+      this.streamSession === null &&
+      this.abortController === null &&
+      this.status !== 'streaming'
+    ) {
+      return
+    }
     if (this.streamSession && !this.streamSession.isTerminal) {
       this.streamSession.markTerminal('abort')
     }
@@ -300,14 +322,16 @@ export class ConversationEngine {
       this.abortController.abort(abortError())
       this.abortController = null
     }
+    if (this.streamSession) {
+      this.lastOwnedMessageIds = new Set(this.streamSession.getOwnedMessageIds())
+    }
+    this.streamSession = null
     if (this.status === 'streaming') {
       this.status = 'idle'
       this.error = null
-      if (this.streamSession) {
-        this.lastOwnedMessageIds = new Set(this.streamSession.getOwnedMessageIds())
+      if (options.notify) {
+        this.notify()
       }
-      this.streamSession = null
-      this.notify()
     }
   }
 
@@ -344,8 +368,13 @@ export class ConversationEngine {
   }
 
   clear(): void {
-    this.stop()
+    // No intermediate notification with the old transcript: one snapshot after reset.
+    this.stopActiveStream({ notify: false })
     this.sessionEpoch += 1
+    for (const controller of this.actionControllers) {
+      controller.abort(abortError())
+    }
+    this.actionControllers.clear()
     this.messages = []
     this.status = 'idle'
     this.error = null
@@ -362,30 +391,62 @@ export class ConversationEngine {
     this.clear()
   }
 
-  async runAction(request: ActionRequest & { invocationId?: string }): Promise<ActionResult> {
-    this.bus.emit({
+  /**
+   * Execute a host-registered action through the ActionRegistry.
+   *
+   * `options.signal` is forwarded to `authorize` / `handler` (combined with an
+   * engine-owned signal that `clear()` / `reset()` abort).
+   */
+  async runAction(
+    request: ActionRequest & { invocationId?: string },
+    options: { signal?: AbortSignal } = {},
+  ): Promise<ActionResult> {
+    // Only schema-valid notifications are emitted; an invalid request still
+    // gets its error result from execute().
+    const requested = actionRequestedEventSchema.safeParse({
       type: 'action.requested',
       actionId: request.actionId,
       messageId: request.messageId,
       ...(request.blockId !== undefined ? { blockId: request.blockId } : {}),
     })
+    if (requested.success) {
+      this.bus.emit(requested.data)
+    }
 
-    const result = await this.actionRegistry.execute(request, {
-      conversationId: this.conversationId,
-    })
+    const controller = new AbortController()
+    const external = options.signal
+    const onExternalAbort = () => controller.abort(abortError())
+    if (external?.aborted) {
+      controller.abort(abortError())
+    } else {
+      external?.addEventListener('abort', onExternalAbort, { once: true })
+    }
+    this.actionControllers.add(controller)
 
-    this.bus.emit({
-      type: 'action.completed',
-      actionId: result.actionId,
-      status: result.status,
-      ...(result.message !== undefined ? { message: result.message } : {}),
-    })
+    let result: ActionResult
+    try {
+      result = await this.actionRegistry.execute(request, {
+        conversationId: this.conversationId,
+        signal: controller.signal,
+      })
+    } finally {
+      external?.removeEventListener('abort', onExternalAbort)
+      this.actionControllers.delete(controller)
+    }
 
+    this.emitActionCompleted(result)
     return result
   }
 
-  /** Confirm a previously bound pending action using the ledger snapshot. */
-  async confirmAction(invocationId: string): Promise<ActionResult> {
+  /**
+   * Confirm a previously bound pending action. The ledger already holds the
+   * validated intent, so no payload is re-sent (schema outputs such as `Date`
+   * never go through request validation again).
+   */
+  async confirmAction(
+    invocationId: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<ActionResult> {
     const binding = this.actionRegistry.getInvocation(invocationId)
     if (!binding) {
       return {
@@ -403,14 +464,16 @@ export class ConversationEngine {
         invocationId,
       }
     }
-    return this.runAction({
-      actionId: binding.actionId,
-      messageId: binding.messageId,
-      ...(binding.blockId !== undefined ? { blockId: binding.blockId } : {}),
-      payload: binding.payload,
-      confirmed: true,
-      invocationId,
-    })
+    return this.runAction(
+      {
+        actionId: binding.actionId,
+        messageId: binding.messageId,
+        ...(binding.blockId !== undefined ? { blockId: binding.blockId } : {}),
+        confirmed: true,
+        invocationId,
+      },
+      options,
+    )
   }
 
   cancelAction(invocationId: string): ActionResult | null {
@@ -418,14 +481,21 @@ export class ConversationEngine {
       conversationId: this.conversationId,
     })
     if (result) {
-      this.bus.emit({
-        type: 'action.completed',
-        actionId: result.actionId,
-        status: result.status,
-        ...(result.message !== undefined ? { message: result.message } : {}),
-      })
+      this.emitActionCompleted(result)
     }
     return result
+  }
+
+  private emitActionCompleted(result: ActionResult): void {
+    const completed = actionCompletedEventSchema.safeParse({
+      type: 'action.completed',
+      actionId: result.actionId,
+      status: result.status,
+      ...(result.message !== undefined ? { message: result.message } : {}),
+    })
+    if (completed.success) {
+      this.bus.emit(completed.data)
+    }
   }
 
   private releaseLockIf(generation: number): void {
@@ -480,6 +550,15 @@ export class ConversationEngine {
       }
     }
 
+    if (this.messages.some((m) => m.id === parsed.data.id)) {
+      const message = 'Message id already exists in the transcript'
+      return {
+        ok: false,
+        error: new Error(message),
+        errors: [validationError('id', 'duplicate_id', message)],
+      }
+    }
+
     const blocks: Block[] = []
     const customErrors: ValidationError[] = []
     for (const block of parsed.data.blocks) {
@@ -520,19 +599,20 @@ export class ConversationEngine {
     this.streamSession = session
     const controller = new AbortController()
     this.abortController = controller
-    this.status = 'streaming'
-    this.error = null
-    this.notify()
-
-    // Re-check after notify (subscriber may stop/clear).
-    if (generation !== this.sendGeneration || this.streamSession !== session) {
-      return
-    }
 
     let eventCount = 0
     let byteCount = 0
 
     try {
+      this.status = 'streaming'
+      this.error = null
+      this.notify()
+
+      // Re-check after notify (subscriber may stop/clear).
+      if (generation !== this.sendGeneration || this.streamSession !== session) {
+        return
+      }
+
       const stream = this.transport.send({
         messages: this.messages,
         input,
@@ -546,7 +626,7 @@ export class ConversationEngine {
 
         eventCount += 1
         if (eventCount > this.maxStreamEvents) {
-          this.handleStreamEvent(
+          this.commitStreamError(
             {
               type: 'error',
               code: 'stream_budget_exceeded',
@@ -554,20 +634,28 @@ export class ConversationEngine {
             },
             session,
             generation,
+            'budget',
           )
           controller.abort(abortError())
           break
         }
 
+        // Non-terminal transport diagnostic (e.g. NDJSON line that is not JSON).
+        if (isTransportDiagnostic(rawEvent)) {
+          this.bus.emit({ type: 'validation.failed', errors: [...rawEvent.errors] })
+          continue
+        }
+
+        const remaining = this.maxStreamBytes - byteCount
         const sized = estimateTrustedJsonBytes(rawEvent, {
           maxDepth: PROTOCOL_LIMITS.maxMetaDepth + 8,
           maxKeys: PROTOCOL_LIMITS.maxObjectKeys,
-          maxBytes: this.maxStreamBytes,
+          maxBytes: remaining,
         })
-        const eventBytes = sized.ok ? sized.bytes : this.maxStreamBytes + 1
-        byteCount += eventBytes
-        if (byteCount > this.maxStreamBytes) {
-          this.handleStreamEvent(
+        if (sized.ok) {
+          byteCount += sized.bytes
+        } else if (this.exceedsByteBudget(rawEvent)) {
+          this.commitStreamError(
             {
               type: 'error',
               code: 'stream_budget_exceeded',
@@ -575,10 +663,13 @@ export class ConversationEngine {
             },
             session,
             generation,
+            'budget',
           )
           controller.abort(abortError())
           break
         }
+        // Structurally invalid (depth, non-JSON value, dangerous key…): not a
+        // budget breach — validation rejects it below with validation.failed.
 
         this.handleStreamEvent(rawEvent, session, generation)
 
@@ -589,34 +680,17 @@ export class ConversationEngine {
         }
       }
 
-      if (generation !== this.sendGeneration) {
-        return
-      }
-
-      this.lastOwnedMessageIds = new Set(session.getOwnedMessageIds())
-
-      if (session.reason === 'error' || session.reason === 'budget') {
-        // Status already set in applyValidatedEvent / budget handler.
-        this.notify()
-        return
-      }
-
-      if (session.reason === 'done') {
-        if (this.status === 'streaming') {
-          this.status = 'idle'
-          this.error = null
-        }
-        this.notify()
+      if (generation !== this.sendGeneration || session.isTerminal) {
+        // Superseded, or done / error / budget already committed and notified.
         return
       }
 
       // Abort or EOF without done: incomplete stream — keep partial drafts, idle.
+      session.markTerminal(controller.signal.aborted ? 'abort' : 'done')
+      this.finishStream(session, generation)
       if (this.status === 'streaming') {
         this.status = 'idle'
         this.error = null
-      }
-      if (!session.isTerminal) {
-        session.markTerminal(controller.signal.aborted ? 'abort' : 'done')
       }
       this.notify()
     } catch (err) {
@@ -624,29 +698,28 @@ export class ConversationEngine {
         return
       }
 
-      this.lastOwnedMessageIds = new Set(session.getOwnedMessageIds())
-
-      if (isAbortError(err) || controller.signal.aborted) {
-        if (this.status === 'streaming') {
-          this.status = 'idle'
-          this.error = null
-        }
+      if (controller.signal.aborted) {
         if (!session.isTerminal) {
           session.markTerminal('abort')
+          this.finishStream(session, generation)
+          if (this.status === 'streaming') {
+            this.status = 'idle'
+            this.error = null
+          }
+          this.notify()
         }
-        this.notify()
         return
       }
 
       // Late errors after a logical terminal must not overwrite the result.
       if (session.isTerminal) {
-        this.notify()
         return
       }
 
+      session.markTerminal('error')
+      this.finishStream(session, generation)
       this.status = 'error'
       this.error = err instanceof Error ? err : new Error(String(err))
-      session.markTerminal('error')
       this.notify()
     } finally {
       if (this.abortController === controller) {
@@ -658,22 +731,76 @@ export class ConversationEngine {
     }
   }
 
+  /** True when `rawEvent` is structurally valid JSON but larger than the remaining byte budget. */
+  private exceedsByteBudget(rawEvent: unknown): boolean {
+    return estimateTrustedJsonBytes(rawEvent, {
+      maxDepth: PROTOCOL_LIMITS.maxMetaDepth + 8,
+      maxKeys: PROTOCOL_LIMITS.maxObjectKeys,
+      maxBytes: Number.MAX_SAFE_INTEGER,
+    }).ok
+  }
+
+  /**
+   * Bookkeeping when a generation reaches its terminal state, done **before**
+   * the terminal notification so a subscriber reacting to `idle` / `error`
+   * can immediately `send()` / `retry()`.
+   */
+  private finishStream(session: StreamSession, generation: number): void {
+    this.lastOwnedMessageIds = new Set(session.getOwnedMessageIds())
+    this.releaseLockIf(generation)
+  }
+
   private handleStreamEvent(rawEvent: unknown, session: StreamSession, generation: number): void {
     if (generation !== this.sendGeneration || session.isTerminal) {
       return
     }
 
-    const validated = validateStreamEvent(rawEvent)
-    if (!validated.success) {
-      this.bus.emit({
-        type: 'validation.failed',
-        errors: validated.errors,
-      })
+    const validated = validateStreamEvent(rawEvent, 'strict')
+    if (validated.success) {
+      this.applyValidatedEvent(validated.data, session, generation)
       return
     }
 
-    const event = validated.data
-    this.applyValidatedEvent(event, session, generation)
+    // Always report what was wrong, even when lenient mode recovers.
+    this.bus.emit({
+      type: 'validation.failed',
+      errors: validated.errors,
+    })
+    if (this.validationMode !== 'lenient') {
+      return
+    }
+    // Lenient: an unknown / invalid block in block.append / block.replace
+    // becomes a `fallback` with the same id instead of disappearing.
+    const recovered = validateStreamEvent(rawEvent, 'lenient')
+    if (recovered.success) {
+      this.applyValidatedEvent(recovered.data, session, generation)
+    }
+  }
+
+  /** Commit a stream `error` (from the transport or a budget breach) as terminal. */
+  private commitStreamError(
+    event: StreamErrorEvent,
+    session: StreamSession,
+    generation: number,
+    reason: 'error' | 'budget',
+  ): void {
+    if (generation !== this.sendGeneration || session.isTerminal) {
+      return
+    }
+    const epoch = this.sessionEpoch
+    const applied = applyStreamEvent(this.messages, event, {
+      validationMode: this.validationMode,
+      blockRegistry: this.blockRegistry,
+    })
+    if (!this.canCommitStream(session, generation, epoch)) {
+      return
+    }
+    this.messages = applied.messages
+    session.markTerminal(reason)
+    this.finishStream(session, generation)
+    this.status = 'error'
+    this.error = new Error(event.message)
+    this.notify()
   }
 
   /**
@@ -700,18 +827,7 @@ export class ConversationEngine {
     const epoch = this.sessionEpoch
 
     if (event.type === 'error') {
-      const applied = applyStreamEvent(this.messages, event, {
-        validationMode: this.validationMode,
-        blockRegistry: this.blockRegistry,
-      })
-      if (!this.canCommitStream(session, generation, epoch)) {
-        return
-      }
-      this.messages = applied.messages
-      this.status = 'error'
-      this.error = new Error(event.message)
-      session.markTerminal('error')
-      this.notify()
+      this.commitStreamError(event, session, generation, 'error')
       return
     }
 
@@ -719,13 +835,14 @@ export class ConversationEngine {
       if (!this.canCommitStream(session, generation, epoch)) {
         return
       }
-      // Finalize logical streaming state immediately (F02-R5).
+      // Finalize logical streaming state immediately (F02-R5); the lock is
+      // released before notify so subscribers may start the next turn.
       session.markTerminal('done')
+      this.finishStream(session, generation)
       if (this.status === 'streaming') {
         this.status = 'idle'
         this.error = null
       }
-      this.lastOwnedMessageIds = new Set(session.getOwnedMessageIds())
       this.notify()
       return
     }
@@ -733,6 +850,19 @@ export class ConversationEngine {
     // Ownership: only message.start may introduce ids; later events must target owned ids.
     if (event.type === 'message.start') {
       if (session.owns(event.messageId)) {
+        return
+      }
+      if (!this.allowedStreamRoles.has(event.role)) {
+        this.bus.emit({
+          type: 'validation.failed',
+          errors: [
+            validationError(
+              'role',
+              'role_not_allowed',
+              `message.start role "${event.role}" is not allowed from the stream`,
+            ),
+          ],
+        })
         return
       }
       if (this.messages.some((m) => m.id === event.messageId)) {
