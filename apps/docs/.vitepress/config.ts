@@ -60,6 +60,7 @@ const conversationItems = [
   { text: 'Suggestions', link: '/components/suggestions' },
   { text: 'ExecutionState', link: '/components/execution-state' },
   { text: 'ChatLauncher', link: '/components/chat-launcher' },
+  { text: 'FloatingConversation', link: '/components/floating-conversation' },
 ]
 
 const designSystemSidebar = [
@@ -151,6 +152,7 @@ export default defineConfig({
             { text: 'Theming', link: '/guide/theming' },
             { text: 'Security', link: '/guide/security' },
             { text: 'Loading & Feedback', link: '/guide/loading-feedback' },
+            { text: 'Playground V2', link: '/guide/playground' },
             { text: 'Contributing to the catalog', link: '/guide/contributing' },
             { text: 'Roadmap', link: '/guide/roadmap' },
           ],

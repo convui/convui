@@ -637,6 +637,43 @@ export declare const ChatLauncher: ConvuiComponent<
   ChatLauncherSlots
 >
 
+export type FloatingConversationProps = {
+  /** Controlled open state; omit for uncontrolled. */
+  modelValue?: boolean
+  /** Uncontrolled initial open (ignored when `modelValue` is provided). */
+  defaultOpen?: boolean
+  unreadCount?: number
+  disabled?: boolean
+  theme?: ThemeName
+  placement?: 'fixed-start' | 'fixed-end' | 'contained'
+  closeOnEscape?: boolean
+  /** Non-modal outside dismiss (default off). */
+  closeOnOutside?: boolean
+  launcherLabel?: string
+  closeLabel?: string
+  /** Id for the panel (`aria-controls`); auto-generated when omitted. */
+  panelId?: string
+}
+export type FloatingConversationEmits = {
+  'update:modelValue': (open: boolean) => void
+  open: () => void
+  close: () => void
+}
+export type FloatingConversationSlots = {
+  header?: EmptySlot
+  messages?: EmptySlot
+  default?: EmptySlot
+  composer?: EmptySlot
+  footer?: EmptySlot
+  'launcher-icon'?: EmptySlot
+  'launcher-close-icon'?: EmptySlot
+}
+export declare const FloatingConversation: ConvuiComponent<
+  FloatingConversationProps,
+  FloatingConversationEmits,
+  FloatingConversationSlots
+>
+
 /** Block renderers */
 export type BlockComponentProps<TBlock extends Block> = { block: TBlock }
 

@@ -55,7 +55,7 @@ fork five independent Conversation implementations.
 | Value | Notes |
 | --- | --- |
 | `embedded` | Bordered surface shell (default) |
-| `floating` | Adds floating elevation; pair with [ChatLauncher](./chat-launcher) |
+| `floating` | Adds floating elevation; floating hosts should use [FloatingConversation](./floating-conversation) rather than composing [ChatLauncher](./chat-launcher) alone |
 | `fullscreen` | Borderless; host centers the shell |
 | `split` | Same shell; host adds a contextual pane |
 | `inline` | Borderless for inline generated UI |
@@ -114,6 +114,26 @@ const send = (value: string) => {
 
 See the main Playground at `/` for live composition switching, and
 [Getting started](/guide/getting-started).
+
+## Errors and recovery
+
+Keep fetch / stream feedback distinct from action execution:
+
+| Situation | Presentation | Retry |
+| --- | --- | --- |
+| Streaming in progress | [ExecutionState](./execution-state) `streaming` (or `StreamingIndicator`) | Host `stop` on Composer |
+| Individual response failure (stream error after `message.start`) | Keep any partial assistant blocks; place [ErrorState](../guide/loading-feedback) under that turn with Retry | Host `conversation.retry()` — engine drops the failed owned assistant draft and re-sends the last user turn |
+| Conversation-level failure (no assistant turn to attach) | Rail-aligned `ErrorState` beside `MessageList` (same max width as the Composer rail) | Host `retry` when `lastUserInput` exists |
+| Action execution failure | [ExecutionState](./execution-state) `error` with optional Retry | Host re-runs the authorized action |
+
+Do not stack a conversation-level `ErrorState` on top of a response-scoped one
+for the same failure. Keep Composer available. Hide [MessageActions](./message-actions)
+copy / feedback when the assistant turn has no content. Suppress contextual
+[Suggestions](./suggestions) until a successful assistant response exists.
+
+`--convui-conversation-rail-width` (falls back to `--convui-message-max-width`)
+sizes conversation-level `ErrorState` / `ExecutionState` siblings of
+`MessageList` so they share the centered content rail with messages and Composer.
 
 ## API
 
@@ -176,8 +196,8 @@ near the bottom. Set `autoScroll={false}` to opt out.
 - Keep a single internal scroll region for the message list; avoid page scroll
   when the shell should contain overflow.
 - Header actions (close, menu) must use IconButton accessible names.
-- Pair floating shells with [ChatLauncher](./chat-launcher) `aria-expanded` /
-  `aria-controls`.
+- Pair floating shells with [FloatingConversation](./floating-conversation) (or
+  [ChatLauncher](./chat-launcher) `aria-expanded` / `aria-controls` when composing manually).
 
 ## Usage guidelines
 
@@ -188,7 +208,8 @@ near the bottom. Set `autoScroll={false}` to opt out.
 
 ## Limitations
 
-- Focus trap, Escape-to-close, and panel lifecycle for floating widgets remain
-  host responsibilities (ChatLauncher is the trigger only).
+- For a full floating panel, prefer [FloatingConversation](./floating-conversation)
+  (Escape / optional outside dismiss + launcher). ChatLauncher alone is the trigger;
+  modal focus traps remain a host responsibility when required.
 - Auto-scroll lives on MessageList when it is the scroll container inside the
   messages region.

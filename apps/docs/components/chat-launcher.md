@@ -25,7 +25,9 @@ Launcher control that toggles a host-owned chat surface. **Implemented**;
 **Conversation V2 alignment pending**. Historical master:
 [Conversation / ChatLauncher](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=59-945).
 **Only the launcher**: it is not a floating window. Unread badge shows while closed.
-`open` is controlled by the host (`v-model:open`).
+`open` is controlled by the host (`v-model:open`). For the full floating panel
+(Conversation + launcher), use [FloatingConversation](./floating-conversation), which
+composes ChatLauncher.
 
 ## Playground
 
@@ -202,8 +204,9 @@ Override size or stacking from the host:
 
 ## Usage guidelines
 
-- Own the panel, focus trap and escape handling in the host. The launcher only toggles
-  `open`.
+- Own the panel, focus trap and escape handling in the host when using ChatLauncher alone.
+  Prefer [FloatingConversation](./floating-conversation) for the composed floating panel
+  (it wires Escape, optional outside dismiss, and `aria-controls`).
 - Clear or hide unread when the panel opens if those messages are now visible.
 - Use `fixed-end` / `fixed-start` in product shells; keep `inline` for toolbars and docs
   specimens.

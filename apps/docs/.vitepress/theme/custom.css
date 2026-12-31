@@ -418,6 +418,23 @@
   min-width: min(14rem, 100%);
 }
 
+/*
+ * Keep the fixed top nav opaque so tall interactive specimens (FloatingConversation
+ * stages, sticky demos) cannot show through the transparent VitePress chrome while
+ * scrolling. Stacking for contained floating widgets is handled in @convui/ui.
+ */
+#app .VPNav {
+  background-color: var(--vp-nav-bg-color, var(--vp-c-bg));
+}
+
+#app .VPNavBar {
+  background-color: var(--vp-nav-bg-color, var(--vp-c-bg));
+}
+
+#app .VPNavBar .content-body {
+  background-color: var(--vp-nav-bg-color, var(--vp-c-bg));
+}
+
 /* Docs chrome: fixed sidebar width and fluid content column (site-wide). */
 @media (min-width: 960px) {
   :root {
@@ -1076,6 +1093,33 @@
 .convui-launcher-stage__cell .convui-chat-launcher {
   /* Keep unread badges inside the specimen without clipping. */
   margin: 0.35rem;
+}
+
+/* Relative host for FloatingConversation placement="contained" demos. */
+.convui-floating-stage {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 40rem;
+  min-width: 0;
+  height: 28rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--convui-border);
+  border-radius: var(--convui-radius-lg);
+  background: var(--convui-background);
+  overflow: hidden;
+}
+
+.convui-floating-stage--compact {
+  height: 10rem;
+}
+
+.convui-floating-stage .convui-floating-conversation--contained {
+  /* Keep the specimen panel from overflowing the catalog column. */
+  --convui-floating-panel-width: min(100%, 20rem);
 }
 
 @media (max-width: 36rem) {

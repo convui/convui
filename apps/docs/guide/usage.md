@@ -31,7 +31,7 @@ installDefaultBlockComponents()
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { MockTransport } from '@convui/core'
 import type { ActionItem, Block } from '@convui/protocol'
 import { useConversation } from '@convui/vue'
@@ -61,6 +61,14 @@ const {
 } = useConversation({
   transport,
   conversationId: 'demo',
+})
+
+const failedAssistantId = computed(() => {
+  if (!error.value || isStreaming.value) return null
+  for (let i = messages.value.length - 1; i >= 0; i -= 1) {
+    if (messages.value[i]?.role === 'assistant') return messages.value[i]!.id
+  }
+  return null
 })
 
 /** Confirmation the user still has to answer (never auto-confirmed). */
@@ -99,11 +107,6 @@ function onUserCancel() {
 <template>
   <Conversation theme="default">
     <template #messages>
-      <ErrorState v-if="error" :message="error.message">
-        <template #retry>
-          <Button variant="secondary" size="sm" @click="retry">Retry</Button>
-        </template>
-      </ErrorState>
       <MessageList :messages="messages">
         <template #empty>
           <EmptyState title="No messages" description="Send a message to begin." />
@@ -113,9 +116,23 @@ function onUserCancel() {
             :message="message"
             @action="(item, block) => onAction(message.id, item, block)"
           />
+          <ErrorState
+            v-if="error && message.id === failedAssistantId"
+            title="Response failed"
+            :error="error"
+          >
+            <template #retry>
+              <Button variant="secondary" size="sm" @click="retry">Retry</Button>
+            </template>
+          </ErrorState>
         </template>
       </MessageList>
       <StreamingIndicator v-if="isStreaming" />
+      <ErrorState v-if="error && !failedAssistantId" title="Connection error" :error="error">
+        <template #retry>
+          <Button variant="secondary" size="sm" @click="retry">Retry</Button>
+        </template>
+      </ErrorState>
       <div v-if="pending" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
         <p id="confirm-title">Run “{{ pending.label }}”?</p>
         <Button variant="danger" @click="onUserConfirm">Confirm</Button>

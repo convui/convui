@@ -51,6 +51,7 @@ export { default as AttachmentComposer } from './components/AttachmentComposer.v
 export { default as Suggestions } from './components/Suggestions.vue'
 export { default as ExecutionState } from './components/ExecutionState.vue'
 export { default as ChatLauncher } from './components/ChatLauncher.vue'
+export { default as FloatingConversation } from './components/FloatingConversation.vue'
 
 export type {
   MessageActionItem,

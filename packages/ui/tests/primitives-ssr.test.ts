@@ -12,6 +12,7 @@ import {
   Button,
   ChatLauncher,
   ExecutionState,
+  FloatingConversation,
   Icon,
   IconButton,
   Menu,
@@ -64,6 +65,11 @@ const CASES: Case[] = [
   ],
   ['ExecutionState', ExecutionState, { state: 'processing', progress: 40 }],
   ['ChatLauncher', ChatLauncher, { open: false, unreadCount: 2, controls: 'chat' }],
+  [
+    'FloatingConversation',
+    FloatingConversation,
+    { defaultOpen: false, unreadCount: 2, placement: 'contained' },
+  ],
   [
     'MessageActions',
     MessageActions,

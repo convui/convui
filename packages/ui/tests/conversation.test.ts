@@ -1433,3 +1433,18 @@ describe('ChatLauncher', () => {
     expect(declarations('.convui-chat-launcher--fixed-start').has('left')).toBe(false)
   })
 })
+
+describe('Conversation error / execution rail (R11)', () => {
+  test('conversation-level ErrorState and ExecutionState share the content rail', () => {
+    const errorRail = declarations('.convui-conversation__messages > .convui-error')
+    const execRail = declarations('.convui-conversation__messages > .convui-execution-state')
+    expect(errorRail.get('max-width')).toBe(
+      'var(--convui-conversation-rail-width, var(--convui-message-max-width))',
+    )
+    expect(errorRail.get('margin-inline')).toBe('auto')
+    expect(execRail.get('max-width')).toBe(
+      'var(--convui-conversation-rail-width, var(--convui-message-max-width))',
+    )
+    expect(execRail.get('margin-inline')).toBe('auto')
+  })
+})

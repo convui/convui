@@ -1,53 +1,336 @@
-import { MockTransport, type Transport, type TransportSendInput } from '@convui/core'
-import type { StreamEvent } from '@convui/protocol'
+import { MockTransport, createId, type Transport, type TransportSendInput } from '@convui/core'
+import { PROTOCOL_VERSION, type Message, type StreamEvent } from '@convui/protocol'
 
 import { fullDemoEvents } from './fullDemoEvents'
 
-export type PlaygroundScenario = 'demo' | 'error' | 'slow' | 'success'
+export type PlaygroundScenario =
+  | 'overview'
+  | 'demo'
+  | 'error'
+  | 'slow'
+  | 'success'
+  | 'empty'
+  | 'attachments'
+  | 'execution'
+  | 'long'
+  | 'suggestions'
+
+export type ScenarioOption = {
+  id: PlaygroundScenario
+  label: string
+  description: string
+}
+
+export const SCENARIO_OPTIONS: ScenarioOption[] = [
+  {
+    id: 'overview',
+    label: 'Project overview',
+    description: 'Status summary with a StatsBlock reply.',
+  },
+  {
+    id: 'demo',
+    label: 'Demo all blocks',
+    description: 'Streams the full protocol block catalog.',
+  },
+  {
+    id: 'slow',
+    label: 'Slow streaming',
+    description: 'Same catalog with a slower chunk delay.',
+  },
+  {
+    id: 'error',
+    label: 'Error scenario',
+    description: 'Streams a partial reply, then fails so Retry attaches to that turn.',
+  },
+  {
+    id: 'success',
+    label: 'Short success',
+    description: 'A brief assistant reply.',
+  },
+  {
+    id: 'empty',
+    label: 'Empty conversation',
+    description: 'Clears the session without sending.',
+  },
+  {
+    id: 'attachments',
+    label: 'Attachment flow',
+    description: 'Prompts a reply that references attachments.',
+  },
+  {
+    id: 'execution',
+    label: 'Execution states',
+    description: 'Streams a short reply while the host shows ExecutionState.',
+  },
+  {
+    id: 'long',
+    label: 'Long conversation',
+    description: 'Several turns for scroll and grouping behavior.',
+  },
+  {
+    id: 'suggestions',
+    label: 'Follow-up suggestions',
+    description: 'Ends with a short reply suited for suggestion chips.',
+  },
+]
+
+function textMessageEvents(content: string): StreamEvent[] {
+  const messageId = createId('msg')
+  return [
+    {
+      type: 'message.start',
+      messageId,
+      role: 'assistant',
+      protocolVersion: PROTOCOL_VERSION,
+    },
+    {
+      type: 'block.append',
+      messageId,
+      block: {
+        id: createId('blk'),
+        type: 'markdown',
+        data: { content },
+      },
+    },
+    { type: 'message.complete', messageId },
+    { type: 'done', messageId },
+  ]
+}
+
+/** Partial assistant content then a stream error — keeps the draft for Retry. */
+function partialThenErrorEvents(): StreamEvent[] {
+  const messageId = createId('msg')
+  return [
+    {
+      type: 'message.start',
+      messageId,
+      role: 'assistant',
+      protocolVersion: PROTOCOL_VERSION,
+    },
+    {
+      type: 'block.append',
+      messageId,
+      block: {
+        id: createId('blk'),
+        type: 'markdown',
+        data: {
+          content:
+            'I started drafting the status update, but the stream interrupted before finishing.',
+        },
+      },
+    },
+    {
+      type: 'error',
+      messageId,
+      code: 'mock_error',
+      message: 'MockTransport error scenario',
+    },
+    { type: 'done', messageId },
+  ]
+}
+
+/**
+ * Figma 140:224 specimen — assistant reply with StatsBlock (Tasks 24 / Progress 78%).
+ * User turn is the host send prompt; this stream is the assistant response only.
+ */
+function projectOverviewEvents(): StreamEvent[] {
+  const messageId = createId('msg')
+  return [
+    {
+      type: 'message.start',
+      messageId,
+      role: 'assistant',
+      protocolVersion: PROTOCOL_VERSION,
+    },
+    {
+      type: 'block.append',
+      messageId,
+      block: {
+        id: createId('blk'),
+        type: 'text',
+        data: { content: 'Here is your latest overview.' },
+      },
+    },
+    {
+      type: 'block.append',
+      messageId,
+      block: {
+        id: createId('blk'),
+        type: 'stats',
+        data: {
+          items: [
+            { label: 'Tasks', value: '24', hint: 'Completed' },
+            { label: 'Progress', value: '78%', hint: 'Sprint goal' },
+          ],
+        },
+      },
+    },
+    { type: 'message.complete', messageId },
+    { type: 'done', messageId },
+  ]
+}
+
+/** Markdown-only stream; ExecutionState is a presentation component shown by the host. */
+function executionStateEvents(): StreamEvent[] {
+  return textMessageEvents(
+    'Host demo: use the ExecutionState presentation below while streaming, then inspect success/error/cancelled via scenarios and Stop.',
+  )
+}
+
+function longConversationSeed(): Message[] {
+  const turns: { role: 'user' | 'assistant'; text: string }[] = [
+    { role: 'user', text: 'Summarize the project status.' },
+    {
+      role: 'assistant',
+      text: 'Design system tokens are stable. Conversation V2 compositions are ready for visual review.',
+    },
+    { role: 'user', text: 'Any open risks?' },
+    {
+      role: 'assistant',
+      text: 'Maintainer visual approval is still pending for Playground V2 and a few Figma alignments.',
+    },
+    { role: 'user', text: 'What should we validate next?' },
+    {
+      role: 'assistant',
+      text: 'Scroll ownership, floating open/close, Inspector tabs, and attachment upload simulation.',
+    },
+  ]
+  return turns.map((turn) => ({
+    id: createId('msg'),
+    role: turn.role,
+    protocolVersion: PROTOCOL_VERSION,
+    createdAt: new Date().toISOString(),
+    blocks: [
+      {
+        id: createId('blk'),
+        type: 'markdown',
+        data: { content: turn.text },
+      },
+    ],
+  }))
+}
 
 /**
  * Transport that rebuilds a MockTransport per send so demo event ids stay unique.
+ * Optional `onStreamEvent` surfaces real protocol events to the Playground Inspector.
  */
 export class ScenarioTransport implements Transport {
-  scenario: PlaygroundScenario = 'demo'
+  scenario: PlaygroundScenario = 'overview'
   delayMs = 80
+  onStreamEvent: ((event: StreamEvent) => void) | null = null
   private queued: StreamEvent[] | null = null
 
   queueEvents(events: StreamEvent[]): void {
     this.queued = events
   }
 
+  /** Seed messages for scenarios that need an existing conversation without streaming. */
+  seedMessages(): Message[] {
+    if (this.scenario === 'long') return longConversationSeed()
+    return []
+  }
+
   async *send(input: TransportSendInput): AsyncIterable<StreamEvent> {
     if (this.queued) {
       const events = this.queued
       this.queued = null
-      const transport = new MockTransport({ events, delayMs: 0 })
-      yield* transport.send(input)
+      yield* this.forward(new MockTransport({ events, delayMs: 0 }), input)
+      return
+    }
+
+    if (this.scenario === 'overview') {
+      yield* this.forward(
+        new MockTransport({ events: projectOverviewEvents(), delayMs: this.delayMs }),
+        input,
+      )
       return
     }
 
     if (this.scenario === 'demo') {
-      const transport = new MockTransport({
-        events: fullDemoEvents(),
-        delayMs: this.delayMs,
-      })
-      yield* transport.send(input)
+      yield* this.forward(
+        new MockTransport({ events: fullDemoEvents(), delayMs: this.delayMs }),
+        input,
+      )
       return
     }
 
     if (this.scenario === 'slow') {
-      const transport = new MockTransport({
-        events: fullDemoEvents(),
-        delayMs: 220,
-      })
-      yield* transport.send(input)
+      yield* this.forward(
+        new MockTransport({
+          events: fullDemoEvents(),
+          delayMs: Math.max(this.delayMs, 220),
+        }),
+        input,
+      )
       return
     }
 
-    const transport = new MockTransport({
-      scenario: this.scenario,
-      delayMs: this.delayMs,
-    })
-    yield* transport.send(input)
+    if (this.scenario === 'error') {
+      yield* this.forward(
+        new MockTransport({ events: partialThenErrorEvents(), delayMs: this.delayMs }),
+        input,
+      )
+      return
+    }
+
+    if (this.scenario === 'success') {
+      yield* this.forward(new MockTransport({ scenario: 'success', delayMs: this.delayMs }), input)
+      return
+    }
+
+    if (this.scenario === 'attachments') {
+      yield* this.forward(
+        new MockTransport({
+          events: textMessageEvents(
+            'Attachment simulation is host-controlled. Add files in the composer to see upload progress.',
+          ),
+          delayMs: this.delayMs,
+        }),
+        input,
+      )
+      return
+    }
+
+    if (this.scenario === 'execution') {
+      yield* this.forward(
+        new MockTransport({ events: executionStateEvents(), delayMs: this.delayMs }),
+        input,
+      )
+      return
+    }
+
+    if (this.scenario === 'long' || this.scenario === 'suggestions') {
+      yield* this.forward(
+        new MockTransport({
+          events: textMessageEvents(
+            this.scenario === 'long'
+              ? 'This turn continues the longer thread so MessageList stick-to-bottom stays easy to verify.'
+              : 'Here is a concise reply. Use the suggestion chips for a follow-up.',
+          ),
+          delayMs: this.delayMs,
+        }),
+        input,
+      )
+      return
+    }
+
+    // empty — callers should clear without sending; fall through to a no-op reply.
+    yield* this.forward(
+      new MockTransport({
+        events: textMessageEvents('Conversation is ready.'),
+        delayMs: this.delayMs,
+      }),
+      input,
+    )
+  }
+
+  private async *forward(
+    transport: MockTransport,
+    input: TransportSendInput,
+  ): AsyncIterable<StreamEvent> {
+    for await (const event of transport.send(input)) {
+      this.onStreamEvent?.(event)
+      yield event
+    }
   }
 }

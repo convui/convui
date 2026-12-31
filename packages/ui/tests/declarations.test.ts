@@ -32,6 +32,7 @@ import type AttachmentComposerSfc from '../src/components/AttachmentComposer.vue
 import type ButtonSfc from '../src/components/Button.vue'
 import type ChatLauncherSfc from '../src/components/ChatLauncher.vue'
 import type ComposerSfc from '../src/components/Composer.vue'
+import type FloatingConversationSfc from '../src/components/FloatingConversation.vue'
 import type ConversationSfc from '../src/components/Conversation.vue'
 import type EmptyStateSfc from '../src/components/EmptyState.vue'
 import type ErrorStateSfc from '../src/components/ErrorState.vue'
@@ -106,6 +107,7 @@ type Components = {
   Suggestions: [typeof SuggestionsSfc, typeof D.Suggestions]
   ExecutionState: [typeof ExecutionStateSfc, typeof D.ExecutionState]
   ChatLauncher: [typeof ChatLauncherSfc, typeof D.ChatLauncher]
+  FloatingConversation: [typeof FloatingConversationSfc, typeof D.FloatingConversation]
   TextBlock: [typeof TextBlockSfc, typeof D.TextBlock]
   MarkdownBlock: [typeof MarkdownBlockSfc, typeof D.MarkdownBlock]
   StatsBlock: [typeof StatsBlockSfc, typeof D.StatsBlock]
@@ -143,6 +145,7 @@ type DeclaredSlots = {
   Suggestions: D.SuggestionsSlots
   ExecutionState: D.ExecutionStateSlots
   ChatLauncher: D.ChatLauncherSlots
+  FloatingConversation: D.FloatingConversationSlots
   CustomBlock: D.CustomBlockSlots
 }
 
@@ -171,6 +174,15 @@ const declaredSlotNames = {
   Suggestions: ['default', 'item', 'heading'],
   ExecutionState: ['default', 'icon', 'actions'],
   ChatLauncher: ['icon', 'close-icon'],
+  FloatingConversation: [
+    'header',
+    'messages',
+    'default',
+    'composer',
+    'footer',
+    'launcher-icon',
+    'launcher-close-icon',
+  ],
   CustomBlock: ['default'],
 } as const satisfies { [K in keyof DeclaredSlots]: readonly (keyof DeclaredSlots[K])[] }
 
@@ -242,6 +254,7 @@ const declaredValueExports: Record<keyof typeof D, true> = {
   Suggestions: true,
   ExecutionState: true,
   ChatLauncher: true,
+  FloatingConversation: true,
   TextBlock: true,
   MarkdownBlock: true,
   StatsBlock: true,
@@ -278,6 +291,7 @@ const sfcFiles: Record<keyof DeclaredSlots, string> = {
   Suggestions: 'components/Suggestions.vue',
   ExecutionState: 'components/ExecutionState.vue',
   ChatLauncher: 'components/ChatLauncher.vue',
+  FloatingConversation: 'components/FloatingConversation.vue',
   CustomBlock: 'blocks/CustomBlock.vue',
 }
 

@@ -777,7 +777,12 @@
   display: flex;
   align-items: center;
   gap: var(--convui-space-3);
-  padding: var(--convui-space-4);
+  box-sizing: border-box;
+  /* Figma Conversation header — fixed: 64px (Playground 140:269) */
+  height: 4rem;
+  min-height: 4rem;
+  max-height: 4rem;
+  padding: 0 var(--convui-space-4);
   border-bottom: var(--convui-border-width) solid var(--convui-border);
 }
 
@@ -804,10 +809,25 @@
   overscroll-behavior: contain;
 }
 
+/*
+ * Conversation-level ErrorState / ExecutionState siblings of MessageList share the
+ * content rail with messages and Composer. Response-scoped errors belong inside the
+ * failed turn (host responsibility) so they inherit that turn's width.
+ */
+.convui-conversation__messages > .convui-error,
+.convui-conversation__messages > .convui-execution-state {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--convui-conversation-rail-width, var(--convui-message-max-width));
+  margin-inline: auto;
+  flex-shrink: 0;
+}
+
 .convui-conversation__composer {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
+  /* Figma Composer rail 140:336 — pad 12, gap 8 between suggestions and composer */
   gap: var(--convui-space-2);
   padding: var(--convui-space-3);
   background: var(--convui-surface);
@@ -1368,35 +1388,50 @@
   font-style: italic;
 }
 
+/* Figma Blocks / StatsBlock 9:84 — 2-up cards, pad 16, radius 12, value 36 */
 .convui-block-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-  gap: var(--convui-space-3);
+  /* 11.5rem floor → two columns inside the 30rem / 480px specimen rail */
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: var(--convui-space-2);
   margin: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
 }
 
 .convui-block-stats__item {
-  padding: var(--convui-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-2);
+  box-sizing: border-box;
+  padding: var(--convui-space-4);
   border: var(--convui-border-width) solid var(--convui-border);
-  border-radius: var(--convui-radius-md);
+  border-radius: var(--convui-radius-lg);
   background: var(--convui-surface);
 }
 
 .convui-block-stats__label {
   margin: 0;
   font-size: var(--convui-font-size-sm);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small);
   color: var(--convui-muted);
 }
 
 .convui-block-stats__value {
-  margin: var(--convui-space-1) 0 0;
-  font-size: var(--convui-font-size-lg);
-  font-weight: 600;
+  margin: 0;
+  color: var(--convui-foreground);
+  font-size: 2.25rem;
+  font-weight: var(--convui-font-weight-semibold);
+  line-height: 2.625rem;
 }
 
 .convui-block-stats__hint {
-  margin: var(--convui-space-1) 0 0;
+  margin: 0;
   font-size: var(--convui-font-size-sm);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small);
   color: var(--convui-muted);
 }
 
@@ -2300,6 +2335,96 @@
   color: var(--convui-disabled-foreground);
   box-shadow: none;
   cursor: not-allowed;
+}
+
+/* ── FloatingConversation ───────────────────────────────────────── */
+
+.convui-floating-conversation {
+  --convui-floating-panel-width: 32.5rem; /* 520px — Figma 148:3152 */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--convui-space-3);
+  box-sizing: border-box;
+}
+
+.convui-floating-conversation--fixed-end,
+.convui-floating-conversation--fixed-start {
+  position: fixed;
+  inset-block-end: calc(var(--convui-space-5) + env(safe-area-inset-bottom, 0px));
+  /* High stack only for viewport-fixed hosts — contained must stay local. */
+  z-index: var(--convui-chat-launcher-z-index, 900);
+}
+
+.convui-floating-conversation--fixed-end {
+  inset-inline-end: calc(var(--convui-space-5) + env(safe-area-inset-right, 0px));
+}
+
+.convui-floating-conversation--fixed-start {
+  inset-inline-start: calc(var(--convui-space-5) + env(safe-area-inset-left, 0px));
+  align-items: flex-start;
+}
+
+.convui-floating-conversation--contained {
+  position: absolute;
+  inset-block-end: var(--convui-space-5);
+  inset-inline-end: var(--convui-space-5);
+  height: calc(100% - var(--convui-space-5));
+  max-height: calc(100% - var(--convui-space-5));
+  justify-content: flex-end;
+}
+
+.convui-floating-conversation__panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--convui-floating-panel-width, 32.5rem);
+  max-width: 100%;
+  min-height: 0;
+  /* Shadow lives on Conversation[data-composition=floating] — avoid double elevation. */
+}
+
+.convui-floating-conversation--fixed-end .convui-floating-conversation__panel,
+.convui-floating-conversation--fixed-start .convui-floating-conversation__panel {
+  height: min(
+    43.75rem,
+    calc(
+      100dvh - var(--convui-chat-launcher-size, 3.5rem) - var(--convui-space-3) -
+        (var(--convui-space-5) * 2) - env(safe-area-inset-top, 0px) -
+        env(safe-area-inset-bottom, 0px)
+    )
+  );
+  max-height: min(
+    43.75rem,
+    calc(
+      100dvh - var(--convui-chat-launcher-size, 3.5rem) - var(--convui-space-3) -
+        (var(--convui-space-5) * 2) - env(safe-area-inset-top, 0px) -
+        env(safe-area-inset-bottom, 0px)
+    )
+  );
+}
+
+.convui-floating-conversation--contained .convui-floating-conversation__panel {
+  flex: 1 1 auto;
+  height: min(
+    43.75rem,
+    calc(100% - var(--convui-chat-launcher-size, 3.5rem) - var(--convui-space-3))
+  );
+  max-height: min(
+    43.75rem,
+    calc(100% - var(--convui-chat-launcher-size, 3.5rem) - var(--convui-space-3))
+  );
+}
+
+.convui-floating-conversation__panel > .convui-conversation {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.convui-floating-conversation__launcher {
+  flex: none;
+  display: inline-flex;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -30,6 +30,12 @@ The Figma Loading & Feedback matrix is the visual reference:
 - **Streaming loading** keeps a visible status label and three animated dots.
 - **ExecutionState** presents protocol-backed action and streaming states,
   including progress, success, cancelled and error representations.
+- **ErrorState** is the conversation / response recovery surface (`role="alert"`).
+  Use it for stream or connection failures with a host-provided Retry control.
+  Place response failures under the affected assistant turn; place
+  conversation-level failures as a rail-aligned sibling of `MessageList`.
+  Do not use ErrorState for in-flight streaming (use ExecutionState /
+  StreamingIndicator) or for action-mutation spinners (use Button loading).
 
 Refetch, background loading, and a complete operation-feedback matrix remain
 application responsibilities unless a matching primitive is added in a future

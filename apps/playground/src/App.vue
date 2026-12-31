@@ -1,29 +1,21 @@
 <script setup lang="ts">
 import { ActionRegistry, createId } from '@convui/core'
-import type { ActionItem, ActionResult, Block, Message } from '@convui/protocol'
+import type { ActionItem, ActionResult, Block, Message, StreamEvent } from '@convui/protocol'
 import { ConversationProvider } from '@convui/vue'
-import {
-  AttachmentComposer,
-  ChatLauncher,
-  Composer,
-  Conversation,
-  EmptyState,
-  ErrorState,
-  Message as MessageView,
-  MessageList,
-  Suggestions,
-  StreamingIndicator,
-  type AttachmentItem,
-  type SuggestionItem,
-  type ThemeName,
-} from '@convui/ui'
+import { type AttachmentItem, type SuggestionItem, type ThemeName } from '@convui/ui'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
-import ControlPanel from './components/ControlPanel.vue'
-import JsonInspector from './components/JsonInspector.vue'
-import MessageEditor from './components/MessageEditor.vue'
-import ThemeTokenEditor from './components/ThemeTokenEditor.vue'
-import ComponentCatalog from './components/ComponentCatalog.vue'
+import EventsInspector from './components/inspector/EventsInspector.vue'
+import JsonInspectorPanel from './components/inspector/JsonInspectorPanel.vue'
+import PlaygroundInspector from './components/inspector/PlaygroundInspector.vue'
+import ScenarioInspector from './components/inspector/ScenarioInspector.vue'
+import ThemeInspector from './components/inspector/ThemeInspector.vue'
+import ConversationPreview, {
+  type ConversationApi,
+} from './components/shell/ConversationPreview.vue'
+import PlaygroundNav from './components/shell/PlaygroundNav.vue'
+import PlaygroundToolbar from './components/shell/PlaygroundToolbar.vue'
+import PreviewStage from './components/shell/PreviewStage.vue'
 import { messageToStreamEvents } from './demo/fullDemoEvents'
 import { ScenarioTransport, type PlaygroundScenario } from './demo/ScenarioTransport'
 import {
@@ -33,42 +25,85 @@ import {
   resolveConfirmationBlockBinding,
   type PendingConfirmation,
 } from './pendingConfirmation'
+import {
+  RESPONSE_SPEED_OPTIONS,
+  type CompositionMode,
+  type EventFilter,
+  type InspectorTab,
+  type ResponseSpeed,
+  type SessionEvent,
+  type ViewportPreset,
+} from './playgroundTypes'
 
 const transport = new ScenarioTransport()
 const actionRegistry = new ActionRegistry()
 
-/** Docs URL: unified proxy `/docs/`, or override via `VITE_CONVUI_DOCS_URL` for production. */
 const docsUrl = (import.meta.env.VITE_CONVUI_DOCS_URL as string | undefined) || '/docs/'
-/** Foundations live in the VitePress catalog (F04 Primitives), not in the Playground. */
-const foundationsUrl = `${docsUrl.replace(/\/+$/, '')}/design-system/foundations`
+const githubUrl = 'https://github.com/convui/convui'
 
 const theme = ref<ThemeName>('default')
-const catalogOpen = ref(false)
-const scenario = ref<PlaygroundScenario>('demo')
+const scenario = ref<PlaygroundScenario>('overview')
 const draft = ref('')
-const actionLog = ref<string[]>([])
 const toast = ref<string | null>(null)
 const selectedMessageId = ref<string | null>(null)
-const conversationHost = ref<HTMLElement | null>(null)
 const themeTarget = ref<HTMLElement | null>(null)
 const pendingDelete = ref<PendingConfirmation | null>(null)
 const actionBusy = ref(false)
 const attachments = ref<AttachmentItem[]>([])
-const attachmentComposerRef = ref<{ openPicker: () => void } | null>(null)
 const floatingOpen = ref(false)
 const floatingUnread = ref(0)
-const composition = ref<'embedded' | 'floating' | 'fullscreen' | 'split' | 'inline'>('embedded')
-/** Host-side upload progress simulation (not a real backend). */
+const composition = ref<CompositionMode>('embedded')
+const viewport = ref<ViewportPreset>('desktop')
+const inspectorOpen = ref(true)
+const inspectorTab = ref<InspectorTab>('scenarios')
 const simulateUploadProgress = ref(true)
+const responseSpeed = ref<ResponseSpeed>('normal')
+const sessionEvents = ref<SessionEvent[]>([])
+const eventFilter = ref<EventFilter>('all')
+const previewRef = ref<{
+  conversationHost: HTMLElement | null
+  openPicker: () => void
+} | null>(null)
 
 const playgroundSuggestions: SuggestionItem[] = [
-  { id: 's1', label: 'Show every block type' },
-  { id: 's2', label: 'Trigger the error scenario' },
+  { id: 's1', label: 'Review upcoming tasks' },
+  { id: 's2', label: 'Show every block type' },
   { id: 's3', label: 'Stream the demo slowly' },
 ]
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+let eventSeq = 0
 const uploadTimers = new Map<string, ReturnType<typeof setInterval>>()
+
+function pushEvent(entry: Omit<SessionEvent, 'id' | 'at'> & { at?: number }) {
+  eventSeq += 1
+  sessionEvents.value = [
+    {
+      id: `evt_${eventSeq}`,
+      at: entry.at ?? Date.now(),
+      kind: entry.kind,
+      label: entry.label,
+      detail: entry.detail,
+      streamType: entry.streamType,
+    },
+    ...sessionEvents.value,
+  ].slice(0, 80)
+}
+
+transport.onStreamEvent = (event: StreamEvent) => {
+  const detail =
+    'block' in event && event.block && typeof event.block === 'object'
+      ? String((event.block as { type?: string }).type ?? '')
+      : 'messageId' in event
+        ? String((event as { messageId?: string }).messageId ?? '')
+        : undefined
+  pushEvent({
+    kind: 'stream',
+    label: event.type,
+    detail: detail || undefined,
+    streamType: event.type,
+  })
+}
 
 function clearUploadTimer(id: string) {
   const timer = uploadTimers.get(id)
@@ -92,7 +127,6 @@ function simulateHostUpload(items: AttachmentItem[]) {
     if (uploadTimers.has(item.id)) continue
     const index = attachments.value.findIndex((entry) => entry.id === item.id)
     if (index < 0) continue
-    // Explicit simulation: host invents progress for Playground UX only.
     attachments.value[index] = {
       ...attachments.value[index]!,
       status: 'uploading',
@@ -126,7 +160,11 @@ function simulateHostUpload(items: AttachmentItem[]) {
           progress: undefined,
         }
         clearUploadTimer(item.id)
-        pushLog(`upload simulation ready: ${prev.name}`)
+        pushEvent({
+          kind: 'session',
+          label: 'upload.ready',
+          detail: prev.name,
+        })
         return
       }
       attachments.value[currentIndex] = {
@@ -142,12 +180,8 @@ function simulateHostUpload(items: AttachmentItem[]) {
 onBeforeUnmount(() => {
   stopUploadSimulation()
   if (toastTimer) clearTimeout(toastTimer)
+  transport.onStreamEvent = null
 })
-
-function pushLog(entry: string) {
-  const stamp = new Date().toLocaleTimeString()
-  actionLog.value = [`${stamp}  ${entry}`, ...actionLog.value].slice(0, 40)
-}
 
 function showToast(message: string) {
   toast.value = message
@@ -159,7 +193,11 @@ function showToast(message: string) {
 
 actionRegistry.register('retry_demo', {
   handler: async (request) => {
-    pushLog(`retry_demo ok (${request.messageId})`)
+    pushEvent({
+      kind: 'action',
+      label: 'retry_demo',
+      detail: `ok (${request.messageId})`,
+    })
     showToast('retry_demo completed')
     return { actionId: 'retry_demo', status: 'ok', message: 'Retry acknowledged' }
   },
@@ -167,7 +205,11 @@ actionRegistry.register('retry_demo', {
 
 actionRegistry.register('export_demo', {
   handler: async (request) => {
-    pushLog(`export_demo ok (${request.messageId})`)
+    pushEvent({
+      kind: 'action',
+      label: 'export_demo',
+      detail: `ok (${request.messageId})`,
+    })
     showToast('export ready')
     return {
       actionId: 'export_demo',
@@ -181,7 +223,11 @@ actionRegistry.register('export_demo', {
 actionRegistry.register('delete_demo', {
   requiresConfirmation: true,
   handler: async (request) => {
-    pushLog(`delete_demo confirmed (${request.messageId})`)
+    pushEvent({
+      kind: 'action',
+      label: 'delete_demo',
+      detail: `confirmed (${request.messageId})`,
+    })
     showToast('delete_demo confirmed')
     pendingDelete.value = null
     return { actionId: 'delete_demo', status: 'ok', message: 'Deleted' }
@@ -189,7 +235,17 @@ actionRegistry.register('delete_demo', {
 })
 
 const isDark = computed(() => theme.value === 'dark')
-const shellClass = computed(() => ['playground', isDark.value ? 'playground--dark' : null])
+const shellClass = computed(() => [
+  'playground',
+  isDark.value ? 'playground--dark' : null,
+  inspectorOpen.value ? null : 'playground--inspector-hidden',
+])
+
+function applyResponseSpeed(speed: ResponseSpeed) {
+  responseSpeed.value = speed
+  const option = RESPONSE_SPEED_OPTIONS.find((entry) => entry.id === speed)
+  transport.delayMs = option?.delayMs ?? 80
+}
 
 function toggleTheme() {
   if (themeTarget.value) {
@@ -209,6 +265,7 @@ function toggleTheme() {
 
 function selectMessage(message: Message) {
   selectedMessageId.value = message.id
+  inspectorTab.value = 'json'
 }
 
 function inspectedMessage(messages: readonly Message[]): Message | null {
@@ -225,11 +282,11 @@ function inspectedMessage(messages: readonly Message[]): Message | null {
 
 async function syncThemeTarget() {
   await nextTick()
-  themeTarget.value =
-    conversationHost.value?.querySelector<HTMLElement>('[data-convui-conversation]') ?? null
+  const host = previewRef.value?.conversationHost ?? null
+  themeTarget.value = host?.querySelector<HTMLElement>('[data-convui-conversation]') ?? null
 }
 
-watch([conversationHost, theme], () => {
+watch([previewRef, theme, composition, floatingOpen], () => {
   void syncThemeTarget()
 })
 
@@ -237,7 +294,6 @@ watch(floatingOpen, (open) => {
   if (open) floatingUnread.value = 0
 })
 
-/** Driven from the ConversationProvider slot; empty conversations stay at 0 unread. */
 const trackedMessageCount = ref(0)
 
 function syncTrackedMessageCount(length: number): string {
@@ -255,28 +311,6 @@ watch(trackedMessageCount, (length, previous) => {
   if (length > prev) floatingUnread.value += length - prev
 })
 
-type ConversationApi = {
-  clear: () => void
-  reset: () => void
-  send: (input: string | Message) => Promise<void>
-  stop: () => void
-  retry: () => Promise<void>
-  runAction: (request: {
-    actionId: string
-    messageId: string
-    blockId?: string
-    payload?: unknown
-    confirmed?: boolean
-    invocationId?: string
-  }) => Promise<ActionResult>
-  confirmAction: (invocationId: string) => Promise<ActionResult>
-  cancelAction: (invocationId: string) => ActionResult | null
-  isStreaming: { value: boolean }
-  status: { value: string }
-  error: { value: Error | null }
-  messages: { value: readonly Message[] }
-}
-
 async function runScenario(next: PlaygroundScenario, conversation: ConversationApi) {
   if (conversation.isStreaming.value) return
   scenario.value = next
@@ -286,20 +320,40 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
   pendingDelete.value = null
   stopUploadSimulation()
   attachments.value = []
+  pushEvent({ kind: 'session', label: 'scenario.run', detail: next })
+
+  if (next === 'empty') {
+    floatingUnread.value = 0
+    return
+  }
+
+  if (next === 'long') {
+    // Seed via successive injects would re-stream; send a continuing prompt instead.
+  }
+
   const prompts: Record<PlaygroundScenario, string> = {
+    overview: 'Summarize project status.',
     demo: 'Show me every block type.',
     error: 'Trigger the error scenario.',
     slow: 'Stream the demo slowly.',
     success: 'Say hello.',
+    empty: '',
+    attachments: 'How do attachments work here?',
+    execution: 'Show execution state presentation.',
+    long: 'Continue the project status thread.',
+    suggestions: 'Give me a short reply with follow-ups.',
   }
-  pushLog(`scenario → ${next}`)
   await conversation.send(prompts[next])
 }
 
 async function onComposerSubmit(value: string, conversation: ConversationApi) {
   if (!value.trim() || conversation.isStreaming.value) return
   if (attachments.value.length) {
-    pushLog(`attachments with send: ${attachments.value.map((a) => a.name).join(', ')}`)
+    pushEvent({
+      kind: 'session',
+      label: 'attachments.send',
+      detail: attachments.value.map((a) => a.name).join(', '),
+    })
     stopUploadSimulation()
     attachments.value = []
   }
@@ -308,11 +362,11 @@ async function onComposerSubmit(value: string, conversation: ConversationApi) {
 
 function onComposerStop(conversation: ConversationApi) {
   conversation.stop()
-  pushLog('streaming interrupted from composer')
+  pushEvent({ kind: 'session', label: 'stream.stop', detail: 'composer' })
 }
 
 function onComposerAttach() {
-  attachmentComposerRef.value?.openPicker()
+  previewRef.value?.openPicker()
 }
 
 function onAttachmentsUpdate(items: AttachmentItem[]) {
@@ -332,20 +386,20 @@ function clearConversationSession(conversation: ConversationApi) {
   stopUploadSimulation()
   attachments.value = []
   floatingUnread.value = 0
-  pushLog('session cleared')
+  pushEvent({ kind: 'session', label: 'session.clear' })
 }
 
 function onSuggestionSelect(item: SuggestionItem, conversation: ConversationApi) {
   if (conversation.isStreaming.value) return
   draft.value = item.label
-  pushLog(`suggestion → ${item.label}`)
+  pushEvent({ kind: 'session', label: 'suggestion.select', detail: item.label })
 }
 
 function onAttachmentReject(payload: {
   code: 'type' | 'size' | 'count' | 'disabled'
   message: string
 }) {
-  pushLog(`attachment reject: ${payload.code}`)
+  pushEvent({ kind: 'session', label: 'attachment.reject', detail: payload.code })
   showToast(payload.message)
 }
 
@@ -358,7 +412,6 @@ async function handleAction(
   if (actionBusy.value) return
   actionBusy.value = true
   try {
-    // Second click: exact message + origin block + actionId + payload (incl. absence).
     if (
       item.id === 'delete_demo' &&
       matchesOriginConfirmation(pendingDelete.value, {
@@ -368,18 +421,24 @@ async function handleAction(
         payload: item.payload,
       })
     ) {
-      const result = await conversation.confirmAction(pendingDelete.value!.invocationId)
+      const result = (await conversation.confirmAction(
+        pendingDelete.value!.invocationId,
+      )) as ActionResult
       pendingDelete.value = null
-      pushLog(`${item.id} → ${result.status}${result.message ? `: ${result.message}` : ''}`)
+      pushEvent({
+        kind: 'action',
+        label: item.id,
+        detail: `${result.status}${result.message ? `: ${result.message}` : ''}`,
+      })
       return
     }
 
-    const result = await conversation.runAction({
+    const result = (await conversation.runAction({
       actionId: item.id,
       messageId: message.id,
       blockId: block.id,
       payload: item.payload,
-    })
+    })) as ActionResult
 
     if (result.status === 'pending_confirmation' && result.invocationId) {
       const binding = resolveConfirmationBlockBinding(message, item.id)
@@ -391,18 +450,23 @@ async function handleAction(
         payload: item.payload,
         ...(binding.status === 'bound' ? { confirmationBlockId: binding.confirmationBlockId } : {}),
       })
-      if (binding.status === 'ambiguous') {
-        pushLog(
-          `${item.id} → pending_confirmation (${result.invocationId}); confirmation UI ambiguous — use second click`,
-        )
-      } else {
-        pushLog(`${item.id} → pending_confirmation (${result.invocationId})`)
-      }
+      pushEvent({
+        kind: 'action',
+        label: item.id,
+        detail:
+          binding.status === 'ambiguous'
+            ? `pending_confirmation (${result.invocationId}); confirmation UI ambiguous — use second click`
+            : `pending_confirmation (${result.invocationId})`,
+      })
       showToast('confirmation required')
       return
     }
 
-    pushLog(`${item.id} → ${result.status}${result.message ? `: ${result.message}` : ''}`)
+    pushEvent({
+      kind: 'action',
+      label: item.id,
+      detail: `${result.status}${result.message ? `: ${result.message}` : ''}`,
+    })
   } finally {
     actionBusy.value = false
   }
@@ -412,7 +476,6 @@ async function handleConfirm(block: Block, message: Message, conversation: Conve
   if (block.type !== 'confirmation') return
   if (actionBusy.value) return
   const pending = pendingDelete.value
-  // Explicit confirmation-block binding only — never infer from actionId/payload echo.
   if (
     !matchesConfirmationControl(pending, {
       actionId: block.data.actionId,
@@ -420,19 +483,23 @@ async function handleConfirm(block: Block, message: Message, conversation: Conve
       confirmationBlockId: block.id,
     })
   ) {
-    pushLog(
-      `confirm ${block.data.actionId} @ ${message.id}/${block.id} → error: no explicit pending binding`,
-    )
+    pushEvent({
+      kind: 'action',
+      label: `confirm ${block.data.actionId}`,
+      detail: 'error: no explicit pending binding',
+    })
     showToast('no matching confirmation')
     return
   }
   actionBusy.value = true
   try {
-    const result = await conversation.confirmAction(pending!.invocationId)
+    const result = (await conversation.confirmAction(pending!.invocationId)) as ActionResult
     pendingDelete.value = null
-    pushLog(
-      `confirm ${block.data.actionId} @ ${message.id} → ${result.status}${result.message ? `: ${result.message}` : ''}`,
-    )
+    pushEvent({
+      kind: 'action',
+      label: `confirm ${block.data.actionId}`,
+      detail: `${result.status}${result.message ? `: ${result.message}` : ''}`,
+    })
   } finally {
     actionBusy.value = false
   }
@@ -448,18 +515,21 @@ function handleCancel(block: Block, message: Message, conversation: Conversation
       confirmationBlockId: block.id,
     })
   ) {
-    const result = conversation.cancelAction(pending!.invocationId)
-    pushLog(
-      `cancel ${block.data.actionId} @ ${message.id} → ${result?.status ?? 'gone'}${result?.message ? `: ${result.message}` : ''}`,
-    )
+    const result = conversation.cancelAction(pending!.invocationId) as ActionResult | null
+    pushEvent({
+      kind: 'action',
+      label: `cancel ${block.data.actionId}`,
+      detail: `${result?.status ?? 'gone'}${result?.message ? `: ${result.message}` : ''}`,
+    })
     pendingDelete.value = null
     showToast('action cancelled')
     return
   }
-  // Foreign / unbound confirmation control — do not clear another pending binding.
-  pushLog(
-    `cancel ${block.data.actionId} @ ${message.id}/${block.id} → ignored (no explicit binding)`,
-  )
+  pushEvent({
+    kind: 'action',
+    label: `cancel ${block.data.actionId}`,
+    detail: 'ignored (no explicit binding)',
+  })
   showToast('no matching confirmation')
 }
 
@@ -477,10 +547,12 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
     })),
   }
   transport.queueEvents(messageToStreamEvents(fresh))
-  pushLog(`inject message ${fresh.id}`)
+  pushEvent({ kind: 'session', label: 'message.inject', detail: fresh.id })
   await conversation.send('(injected from editor)')
   selectedMessageId.value = fresh.id
 }
+
+applyResponseSpeed('normal')
 </script>
 
 <template>
@@ -491,247 +563,107 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
       validation-mode="lenient"
     >
       <template #default="{ conversation }">
-        <!-- Keep floating unread in sync; empty conversations report 0. -->
         <span class="visually-hidden" aria-hidden="true">{{
           syncTrackedMessageCount(conversation.messages.value.length)
         }}</span>
-        <header class="playground__header">
-          <div class="playground__brand">
-            <img
-              class="playground__logo"
-              :src="isDark ? '/brand/logo-dark.svg' : '/brand/logo-light.svg'"
-              alt="Convui"
-              height="28"
-            />
-            <div>
-              <p class="playground__tagline">playground · protocol blocks · no api keys</p>
-            </div>
-          </div>
-          <div class="playground__header-actions">
-            <a
-              class="playground__theme-toggle playground__nav-link"
-              :href="docsUrl"
-              rel="noopener"
-              title="Documentation"
+
+        <PlaygroundNav
+          :theme="theme"
+          :docs-url="docsUrl"
+          :github-url="githubUrl"
+          @toggle-theme="toggleTheme"
+        />
+        <div class="playground__divider" aria-hidden="true" />
+
+        <PlaygroundToolbar
+          v-model:composition="composition"
+          v-model:viewport="viewport"
+          v-model:inspector-open="inspectorOpen"
+        />
+        <div class="playground__divider" aria-hidden="true" />
+
+        <div class="playground__workspace">
+          <main class="playground__preview-pane">
+            <PreviewStage
+              :composition="composition"
+              :viewport="viewport"
+              :floating-open="floatingOpen"
             >
-              <span class="playground__nav-icon" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5v-13ZM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13V4Z"
-                    stroke="currentColor"
-                    stroke-width="1.75"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </span>
-              Documentation
-            </a>
-            <button
-              type="button"
-              class="playground__theme-toggle"
-              :aria-pressed="catalogOpen"
-              @click="catalogOpen = !catalogOpen"
-            >
-              {{ catalogOpen ? 'playground' : 'components' }}
-            </button>
-            <a
-              class="playground__theme-toggle playground__nav-link"
-              :href="foundationsUrl"
-              title="Design tokens in the documentation"
-            >
-              foundations
-            </a>
-            <span class="playground__status-pill">
-              <span
-                class="playground__status-dot"
-                :data-state="
-                  conversation.error.value
-                    ? 'error'
-                    : conversation.isStreaming.value
-                      ? 'streaming'
-                      : 'idle'
+              <ConversationPreview
+                ref="previewRef"
+                v-model:draft="draft"
+                v-model:floating-open="floatingOpen"
+                :attachments="attachments"
+                :theme="theme"
+                :composition="composition"
+                :scenario="scenario"
+                :conversation="conversation"
+                :suggestions="playgroundSuggestions"
+                :selected-message-id="selectedMessageId"
+                :floating-unread="floatingUnread"
+                @select-message="selectMessage"
+                @submit="(value) => onComposerSubmit(value, conversation)"
+                @stop="onComposerStop(conversation)"
+                @attach="onComposerAttach"
+                @update:attachments="onAttachmentsUpdate"
+                @attachment-reject="onAttachmentReject"
+                @action="(item, block, message) => handleAction(item, block, message, conversation)"
+                @confirm="(block, message) => handleConfirm(block, message, conversation)"
+                @cancel="(block, message) => handleCancel(block, message, conversation)"
+                @run-demo="runScenario('overview', conversation)"
+                @suggestion-select="(item) => onSuggestionSelect(item, conversation)"
+                @message-action="
+                  (item, message) => {
+                    pushEvent({
+                      kind: 'action',
+                      label: `message.${item.id}`,
+                      detail: message.id,
+                    })
+                    showToast(item.label)
+                  }
                 "
+                @retry="conversation.retry()"
               />
-              {{ conversation.status.value }}
-            </span>
-            <button
-              type="button"
-              class="playground__theme-toggle"
-              :aria-pressed="isDark"
-              @click="toggleTheme"
-            >
-              {{ isDark ? 'light' : 'dark' }} theme
-            </button>
-          </div>
-        </header>
-
-        <ComponentCatalog v-if="catalogOpen" :theme="theme" />
-
-        <div v-else class="playground__body">
-          <main class="playground__main">
-            <div ref="conversationHost" class="playground__conversation">
-              <div class="playground__composition-bar">
-                <label>
-                  composition
-                  <select v-model="composition" aria-label="Conversation composition">
-                    <option value="embedded">embedded</option>
-                    <option value="floating">floating</option>
-                    <option value="fullscreen">fullscreen</option>
-                    <option value="split">split</option>
-                    <option value="inline">inline</option>
-                  </select>
-                </label>
-                <label class="playground__composition-bar-check">
-                  <input v-model="simulateUploadProgress" type="checkbox" />
-                  simulate upload progress (host demo)
-                </label>
-              </div>
-
-              <div
-                class="playground__conversation-stage"
-                :data-composition="composition"
-                :data-floating-open="floatingOpen ? 'true' : undefined"
-              >
-                <Conversation
-                  v-show="composition !== 'floating' || floatingOpen"
-                  :theme="theme"
-                  :composition="composition"
-                >
-                  <template #header>
-                    <div class="playground-conv-header">
-                      <strong>Conversation</strong>
-                      <span class="playground-conv-header__meta">
-                        Project assistant · {{ scenario }}
-                      </span>
-                    </div>
-                  </template>
-
-                  <template #messages>
-                    <MessageList :messages="conversation.messages.value">
-                      <template #empty>
-                        <EmptyState
-                          title="no messages yet"
-                          description="Run a scenario or send a message to stream blocks from MockTransport."
-                        >
-                          <template #action>
-                            <button
-                              type="button"
-                              class="playground__theme-toggle"
-                              :disabled="conversation.isStreaming.value"
-                              @click="runScenario('demo', conversation)"
-                            >
-                              demo all blocks
-                            </button>
-                          </template>
-                        </EmptyState>
-                      </template>
-
-                      <template #message="{ message }">
-                        <div
-                          :class="{
-                            'playground__message-selected': selectedMessageId === message.id,
-                          }"
-                          @click="selectMessage(message)"
-                        >
-                          <MessageView
-                            :message="message"
-                            @action="
-                              (item, block) => handleAction(item, block, message, conversation)
-                            "
-                            @confirm="(block) => handleConfirm(block, message, conversation)"
-                            @cancel="(block) => handleCancel(block, message, conversation)"
-                          />
-                        </div>
-                      </template>
-                    </MessageList>
-
-                    <StreamingIndicator v-if="conversation.isStreaming.value" />
-
-                    <ErrorState
-                      v-if="conversation.error.value && !conversation.isStreaming.value"
-                      title="stream error"
-                      :error="conversation.error.value"
-                    >
-                      <template #retry>
-                        <button
-                          type="button"
-                          class="playground__theme-toggle"
-                          @click="conversation.retry()"
-                        >
-                          retry
-                        </button>
-                      </template>
-                    </ErrorState>
-                  </template>
-
-                  <template #composer>
-                    <Suggestions
-                      v-if="!conversation.messages.value.length"
-                      variant="chips"
-                      :items="playgroundSuggestions"
-                      :disabled="conversation.isStreaming.value"
-                      @select="(item) => onSuggestionSelect(item, conversation)"
-                    />
-                    <Composer
-                      v-model="draft"
-                      :streaming="conversation.isStreaming.value"
-                      placeholder="Ask anything…"
-                      @submit="(value) => onComposerSubmit(value, conversation)"
-                      @stop="onComposerStop(conversation)"
-                      @attach="onComposerAttach"
-                    >
-                      <template #attachments>
-                        <AttachmentComposer
-                          ref="attachmentComposerRef"
-                          :model-value="attachments"
-                          embedded
-                          hide-trigger
-                          :disabled="conversation.isStreaming.value"
-                          @update:model-value="onAttachmentsUpdate"
-                          @reject="onAttachmentReject"
-                        />
-                      </template>
-                    </Composer>
-                  </template>
-                </Conversation>
-
-                <ChatLauncher
-                  v-if="composition === 'floating'"
-                  v-model:open="floatingOpen"
-                  shape="icon"
-                  placement="fixed-end"
-                  :unread-count="floatingUnread"
-                />
-              </div>
-            </div>
+            </PreviewStage>
           </main>
 
-          <aside class="playground__side" aria-label="Playground controls">
-            <section class="playground__panel">
-              <ControlPanel
-                :scenario="scenario"
+          <PlaygroundInspector
+            v-if="inspectorOpen"
+            v-model:active-tab="inspectorTab"
+            @hide="inspectorOpen = false"
+          >
+            <template #scenarios>
+              <ScenarioInspector
+                v-model:scenario="scenario"
+                v-model:response-speed="responseSpeed"
+                v-model:simulate-upload="simulateUploadProgress"
                 :is-streaming="conversation.isStreaming.value"
                 :status="conversation.status.value"
-                :action-log="actionLog"
-                @run-scenario="(s) => runScenario(s, conversation)"
-                @cancel="conversation.stop()"
-                @clear="() => clearConversationSession(conversation)"
-                @clear-log="actionLog = []"
+                @update:response-speed="applyResponseSpeed"
+                @run="runScenario(scenario, conversation)"
+                @stop="conversation.stop()"
+                @clear="clearConversationSession(conversation)"
               />
-            </section>
-
-            <section class="playground__panel">
-              <ThemeTokenEditor :key="theme" :target="themeTarget" />
-            </section>
-
-            <section class="playground__panel">
-              <JsonInspector :message="inspectedMessage(conversation.messages.value)" />
-            </section>
-
-            <section class="playground__panel">
-              <MessageEditor @inject="(msg) => injectMessage(msg, conversation)" />
-            </section>
-          </aside>
+            </template>
+            <template #theme>
+              <ThemeInspector v-model:theme="theme" :target="themeTarget" />
+            </template>
+            <template #json>
+              <JsonInspectorPanel
+                :message="inspectedMessage(conversation.messages.value)"
+                :messages="conversation.messages.value"
+                @inject="(msg) => injectMessage(msg, conversation)"
+                @select-message="(id) => (selectedMessageId = id)"
+              />
+            </template>
+            <template #events>
+              <EventsInspector
+                v-model:filter="eventFilter"
+                :events="sessionEvents"
+                @clear="sessionEvents = []"
+              />
+            </template>
+          </PlaygroundInspector>
         </div>
       </template>
     </ConversationProvider>
@@ -741,119 +673,6 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
 </template>
 
 <style scoped>
-.playground__composition-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
-  margin-bottom: 0.75rem;
-  color: var(--convui-muted);
-  font-size: 0.8125rem;
-}
-
-.playground__composition-bar select {
-  margin-inline-start: 0.35rem;
-  font: inherit;
-  color: var(--convui-foreground);
-  background: var(--convui-surface);
-  border: 1px solid var(--convui-border);
-  border-radius: 0.5rem;
-  padding: 0.25rem 0.5rem;
-}
-
-.playground__composition-bar-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.playground__conversation-stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 0;
-  width: 100%;
-  max-width: 100%;
-  height: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
-}
-
-.playground__conversation-stage[data-composition='floating'] {
-  min-height: 28rem;
-  align-items: stretch;
-}
-
-.playground__conversation-stage[data-composition='floating'] :deep(.convui-conversation) {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: min(32rem, 100%);
-  margin-inline-start: auto;
-  margin-inline-end: 0;
-  height: min(36rem, 70vh);
-  max-height: 100%;
-  overflow: hidden;
-  box-shadow: var(--convui-shadow-floating);
-}
-
-.playground__conversation-stage[data-composition='fullscreen'] :deep(.convui-conversation) {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: min(40rem, 100%);
-  margin-inline: auto;
-  height: min(42rem, 78vh);
-  overflow: hidden;
-}
-
-.playground__conversation-stage[data-composition='split'] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
-  gap: 1rem;
-  align-items: stretch;
-}
-
-.playground__conversation-stage[data-composition='split'] :deep(.convui-conversation) {
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-}
-
-.playground__conversation-stage[data-composition='split']::after {
-  content: 'Contextual preview';
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--convui-border);
-  border-radius: var(--convui-radius-lg);
-  background: var(--convui-surface);
-  color: var(--convui-muted);
-  font-size: 0.875rem;
-}
-
-@media (max-width: 767px) {
-  .playground__conversation-stage[data-composition='floating'] {
-    min-height: 22rem;
-  }
-
-  .playground__conversation-stage[data-composition='floating'] :deep(.convui-conversation) {
-    max-width: 100%;
-    margin-inline: 0;
-    height: min(28rem, 65vh);
-  }
-
-  .playground__conversation-stage[data-composition='split'] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .playground__conversation-stage[data-composition='split']::after {
-    min-height: 6rem;
-  }
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -864,39 +683,5 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-.playground-conv-header {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.playground-conv-header strong {
-  font-size: var(--convui-font-size-h3);
-  font-weight: var(--convui-font-weight-semibold);
-  line-height: var(--convui-line-height-h3);
-  color: var(--convui-foreground);
-}
-
-.playground-conv-header__meta {
-  color: var(--convui-muted);
-  font-size: var(--convui-font-size-small);
-  font-weight: var(--convui-font-weight-medium);
-  line-height: var(--convui-line-height-small);
-}
-
-.playground__nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  text-decoration: none;
-}
-
-.playground__nav-icon {
-  display: inline-flex;
-  line-height: 0;
 }
 </style>

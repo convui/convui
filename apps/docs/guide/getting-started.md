@@ -35,7 +35,7 @@ installDefaultBlockComponents()
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { MockTransport } from '@convui/core'
 import type { ActionItem, Block } from '@convui/protocol'
 import { useConversation } from '@convui/vue'
@@ -56,6 +56,15 @@ const { messages, isStreaming, error, send, retry, runAction, confirmAction, can
     transport,
     conversationId: 'demo',
   })
+
+/** Last assistant turn owns a response failure; otherwise treat as conversation-level. */
+const failedAssistantId = computed(() => {
+  if (!error.value || isStreaming.value) return null
+  for (let i = messages.value.length - 1; i >= 0; i -= 1) {
+    if (messages.value[i]?.role === 'assistant') return messages.value[i]!.id
+  }
+  return null
+})
 
 /** Confirmation the user still has to answer (never auto-confirmed). */
 const pending = ref<{ invocationId: string; label: string } | null>(null)
@@ -93,11 +102,6 @@ function onUserCancel() {
 <template>
   <Conversation theme="default">
     <template #messages>
-      <ErrorState v-if="error" :message="error.message">
-        <template #retry>
-          <Button variant="secondary" size="sm" @click="retry">Retry</Button>
-        </template>
-      </ErrorState>
       <MessageList :messages="messages">
         <template #empty>
           <EmptyState title="No messages" description="Send a message to begin." />
@@ -107,9 +111,25 @@ function onUserCancel() {
             :message="message"
             @action="(item, block) => onAction(message.id, item, block)"
           />
+          <!-- Response failure: keep partial blocks; Retry calls engine.retry(). -->
+          <ErrorState
+            v-if="error && message.id === failedAssistantId"
+            title="Response failed"
+            :error="error"
+          >
+            <template #retry>
+              <Button variant="secondary" size="sm" @click="retry">Retry</Button>
+            </template>
+          </ErrorState>
         </template>
       </MessageList>
       <StreamingIndicator v-if="isStreaming" />
+      <!-- Conversation-level failure when no assistant turn owns the error. -->
+      <ErrorState v-if="error && !failedAssistantId" title="Connection error" :error="error">
+        <template #retry>
+          <Button variant="secondary" size="sm" @click="retry">Retry</Button>
+        </template>
+      </ErrorState>
       <div v-if="pending" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
         <p id="confirm-title">Run “{{ pending.label }}”?</p>
         <Button variant="danger" @click="onUserConfirm">Confirm</Button>

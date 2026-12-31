@@ -43,6 +43,7 @@ pending**. Historical Conversation masters remain linked from each page for refe
 | [Suggestions](./suggestions) | Follow-up chips / list / cards | Implemented (V2 pending) |
 | [ExecutionState](./execution-state) | Action / stream lifecycle presentation | Implemented (V2 pending) |
 | [ChatLauncher](./chat-launcher) | Controlled launcher with unread badge (not the panel) | Implemented (V2 pending) |
+| [FloatingConversation](./floating-conversation) | Floating panel composing Conversation + ChatLauncher | Implemented (V2 pending) |
 | MessageList | Scrollable message collection | Planned |
 | StreamingIndicator / EmptyState / ErrorState | Status surfaces | Partial / planned |
 

@@ -141,6 +141,10 @@ Default actions when `actions` is omitted:
 | --- | --- | --- |
 | `copy` | Copy | `copy` |
 | `retry` | Retry | `retry` |
+
+Do not render copy or feedback actions for an empty assistant shell (no
+blocks / blank text). Associate stream Retry with [ErrorState](../guide/loading-feedback)
+on the failed turn instead of inventing MessageActions-only recovery.
 | `feedback-positive` | Helpful | `check` |
 | `feedback-negative` | Not helpful | `alert` |
 | `inspect` | Inspect | `code` |

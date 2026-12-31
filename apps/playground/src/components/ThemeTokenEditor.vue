@@ -97,11 +97,16 @@ defineExpose({ readFromTarget, resetTokens })
 <template>
   <div class="token-editor">
     <div class="token-editor__header">
-      <h3 class="token-editor__title">tokens</h3>
-      <button type="button" class="token-editor__reset" @click="resetTokens">reset</button>
+      <h3 class="token-editor__title">Resolved values</h3>
+      <button type="button" class="token-editor__reset" @click="resetTokens">Reset tokens</button>
     </div>
     <ul class="token-editor__list">
       <li v-for="item in TOKEN_DEFS" :key="item.key" class="token-editor__row">
+        <span
+          class="token-editor__swatch"
+          :style="{ background: values[item.key] }"
+          aria-hidden="true"
+        />
         <label class="token-editor__label" :for="item.key">{{ item.label }}</label>
         <input
           :id="item.key"
@@ -140,20 +145,18 @@ defineExpose({ readFromTarget, resetTokens })
 
 .token-editor__title {
   margin: 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: lowercase;
-  color: #52606d;
+  font-size: var(--convui-font-size-sm, 0.8125rem);
+  font-weight: var(--convui-font-weight-medium, 500);
+  color: var(--convui-muted, #52606d);
 }
 
 .token-editor__reset {
-  border: 1px solid #c8ced6;
-  border-radius: 0.25rem;
-  background: #fff;
-  color: #3c526d;
+  border: var(--convui-border-width, 1px) solid var(--convui-border, #c8ced6);
+  border-radius: var(--convui-radius-sm, 0.25rem);
+  background: var(--convui-surface, #fff);
+  color: var(--convui-primary, #3c526d);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--convui-font-size-sm, 0.8125rem);
   padding: 0.2rem 0.5rem;
   cursor: pointer;
 }
@@ -164,26 +167,33 @@ defineExpose({ readFromTarget, resetTokens })
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  gap: 0.5rem;
 }
 
 .token-editor__row {
   display: grid;
-  grid-template-columns: 5.5rem 2rem 1fr;
+  grid-template-columns: 1.5rem minmax(4.5rem, auto) 2rem minmax(0, 1fr);
   align-items: center;
-  gap: 0.375rem;
+  gap: 0.5rem;
+}
+
+.token-editor__swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.25rem;
+  border: var(--convui-border-width, 1px) solid var(--convui-border, #c8ced6);
 }
 
 .token-editor__label {
-  font-size: 0.75rem;
-  color: #52606d;
+  font-size: var(--convui-font-size-sm, 0.8125rem);
+  color: var(--convui-muted, #52606d);
 }
 
 .token-editor__color {
   width: 2rem;
   height: 1.5rem;
   padding: 0;
-  border: 1px solid #c8ced6;
+  border: var(--convui-border-width, 1px) solid var(--convui-border, #c8ced6);
   border-radius: 0.25rem;
   background: transparent;
   cursor: pointer;
@@ -191,12 +201,12 @@ defineExpose({ readFromTarget, resetTokens })
 
 .token-editor__text {
   min-width: 0;
-  border: 1px solid #c8ced6;
+  border: var(--convui-border-width, 1px) solid var(--convui-border, #c8ced6);
   border-radius: 0.25rem;
   padding: 0.25rem 0.375rem;
-  font-family: ui-monospace, 'Cascadia Code', Menlo, monospace;
+  font-family: var(--convui-font-mono, ui-monospace, Menlo, monospace);
   font-size: 0.75rem;
-  color: #202a36;
-  background: #fff;
+  color: var(--convui-foreground, #202a36);
+  background: var(--convui-surface, #fff);
 }
 </style>
