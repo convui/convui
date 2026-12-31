@@ -45,17 +45,20 @@ VitePress site (guide + live component demos):
 pnpm docs:dev
 ```
 
-Markdown sources also live under [`docs/`](./docs/):
+The Markdown sources are under [`apps/docs/guide/`](./apps/docs/guide/) (the
+`docs/*.md` files are symlinks to them). Links between guide pages use VitePress
+routes, so they work on the VitePress site, not when browsing the files on GitHub.
 
-- [Architecture](./docs/architecture.md)
-- [Protocol](./docs/protocol.md)
-- [Usage](./docs/usage.md)
-- [Public API](./docs/public-api.md)
-- [TypeScript](./docs/typescript.md)
-- [Vue integration](./docs/vue-integration.md)
-- [Custom blocks](./docs/custom-blocks.md) · [Custom actions](./docs/custom-actions.md) · [Custom transports](./docs/custom-transports.md)
-- [Security](./docs/security.md)
-- [Roadmap](./docs/roadmap.md)
+- [Getting started](./apps/docs/guide/getting-started.md)
+- [Architecture](./apps/docs/guide/architecture.md)
+- [Protocol](./apps/docs/guide/protocol.md)
+- [Usage](./apps/docs/guide/usage.md)
+- [Public API](./apps/docs/guide/public-api.md)
+- [TypeScript](./apps/docs/guide/typescript.md)
+- [Vue integration](./apps/docs/guide/vue-integration.md)
+- [Custom blocks](./apps/docs/guide/custom-blocks.md) · [Custom actions](./apps/docs/guide/custom-actions.md) · [Custom transports](./apps/docs/guide/custom-transports.md)
+- [Security](./apps/docs/guide/security.md)
+- [Roadmap](./apps/docs/guide/roadmap.md)
 - [Progress](./docs/progress.md)
 - [Contributing](./CONTRIBUTING.md)
 

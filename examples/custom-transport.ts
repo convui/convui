@@ -1,7 +1,7 @@
 /**
  * Example: custom Transport implementation (no AI SDK).
  */
-import { ConversationEngine, type Transport, type TransportSendInput } from '@convui/core'
+import { ConversationEngine, createId, type Transport, type TransportSendInput } from '@convui/core'
 import { PROTOCOL_VERSION, type StreamEvent } from '@convui/protocol'
 
 /** Echoes the user text as a single assistant text block. */
@@ -17,7 +17,8 @@ export class EchoTransport implements Transport {
               .join('\n')
           : ''
 
-    const messageId = `msg_${Date.now()}`
+    // Unique per send, even for two sends in the same millisecond.
+    const messageId = createId('msg')
     yield {
       type: 'message.start',
       messageId,
@@ -28,7 +29,7 @@ export class EchoTransport implements Transport {
       type: 'block.append',
       messageId,
       block: {
-        id: `blk_${Date.now()}`,
+        id: createId('blk'),
         type: 'text',
         data: { content: `Echo: ${text}` },
       },

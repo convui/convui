@@ -4,7 +4,9 @@ import { themeClassNames } from '../../../packages/ui/src/theme'
 
 /**
  * Overlapping guides are canonical under `apps/docs/guide/`.
- * Repo-root `docs/*.md` symlinks to those files for GitHub browsing.
+ * Repo-root `docs/*.md` symlinks to those files. Links between pages use
+ * VitePress routes (no `.md`, site-absolute paths), so they resolve on the site,
+ * not when the files are browsed on GitHub; the README links the sources directly.
  * VitePress-only pages (getting-started, theming, components) stay here.
  *
  * `CONVUI_DOCS_BASE` selects the public base path:
