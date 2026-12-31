@@ -2,7 +2,9 @@
 import type { CustomBlock } from '@convui/protocol'
 import { computed } from 'vue'
 
+import TableGrid from '../blocks/TableGrid.vue'
 import Button from '../components/Button.vue'
+import type { GenerativeIntent } from './interactions'
 import { parseGenerativePayload } from './parse'
 import type { DataTablePayload } from './schemas'
 
@@ -13,8 +15,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   filter: [id?: string]
-  sort: []
+  sort: [id?: string]
   next: []
+  interaction: [intent: GenerativeIntent<'data-table'>]
 }>()
 
 const payload = computed((): DataTablePayload | null => {
@@ -29,29 +32,31 @@ const payload = computed((): DataTablePayload | null => {
   return null
 })
 
-const showToolbar = computed(() => {
-  const data = payload.value
-  if (!data) return false
-  return Boolean(data.filterLabel || data.sortLabel || (data.filters && data.filters.length))
-})
+type TableControl = { id?: string; label: string }
 
-function cellText(cell: string | number | boolean | null): string {
-  return cell === null ? '' : String(cell)
+/** Only controls the payload declares; the kind never depends on the id text. */
+function controls(list: TableControl[] | undefined, label: string | undefined): TableControl[] {
+  if (list?.length) return list
+  return label ? [{ label }] : []
 }
 
-function statusToken(cell: string | number | boolean | null): string | undefined {
-  const tokens = payload.value?.statusTokens
-  if (!tokens) return undefined
-  const text = cellText(cell)
-  return tokens[text]
+const filters = computed(() => controls(payload.value?.filters, payload.value?.filterLabel))
+const sorts = computed(() => controls(payload.value?.sorts, payload.value?.sortLabel))
+const showToolbar = computed(() => filters.value.length + sorts.value.length > 0)
+
+function onFilter(filterId: string | undefined) {
+  emit('filter', filterId)
+  emit('interaction', { intent: 'filter', payload: filterId === undefined ? {} : { filterId } })
 }
 
-function onFilterClick(id?: string) {
-  if (id && id.toLowerCase().includes('sort')) {
-    emit('sort')
-    return
-  }
-  emit('filter', id)
+function onSort(sortId: string | undefined) {
+  emit('sort', sortId)
+  emit('interaction', { intent: 'sort', payload: sortId === undefined ? {} : { sortId } })
+}
+
+function onNext() {
+  emit('next')
+  emit('interaction', { intent: 'next' })
 }
 </script>
 
@@ -67,26 +72,28 @@ function onFilterClick(id?: string) {
 
       <div v-if="showToolbar || payload.resultSummary" class="convui-gblock-data-table__toolbar">
         <div v-if="showToolbar" class="convui-gblock-data-table__toolbar-actions">
-          <template v-if="payload.filters?.length">
-            <Button
-              v-for="item in payload.filters"
-              :key="item.id"
-              type="button"
-              variant="secondary"
-              size="md"
-              @click="onFilterClick(item.id)"
-            >
-              {{ item.label }}
-            </Button>
-          </template>
-          <template v-else>
-            <Button type="button" variant="secondary" size="md" @click="emit('filter')">
-              {{ payload.filterLabel ?? 'Filter' }}
-            </Button>
-            <Button type="button" variant="secondary" size="md" @click="emit('sort')">
-              {{ payload.sortLabel ?? 'Sort' }}
-            </Button>
-          </template>
+          <Button
+            v-for="item in filters"
+            :key="`filter:${item.id ?? ''}`"
+            type="button"
+            variant="secondary"
+            size="md"
+            data-table-control="filter"
+            @click="onFilter(item.id)"
+          >
+            {{ item.label }}
+          </Button>
+          <Button
+            v-for="item in sorts"
+            :key="`sort:${item.id ?? ''}`"
+            type="button"
+            variant="secondary"
+            size="md"
+            data-table-control="sort"
+            @click="onSort(item.id)"
+          >
+            {{ item.label }}
+          </Button>
         </div>
         <p v-if="payload.resultSummary" class="convui-gblock-data-table__summary">
           {{ payload.resultSummary }}
@@ -100,37 +107,13 @@ function onFilterClick(id?: string) {
       />
 
       <div class="convui-gblock-data-table__wrap">
-        <table class="convui-gblock-data-table__table">
-          <caption v-if="payload.caption">
-            {{
-              payload.caption
-            }}
-          </caption>
-          <thead>
-            <tr>
-              <th v-for="(col, index) in payload.columns" :key="index" scope="col">
-                {{ col }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(row, rowIndex) in payload.rows" :key="rowIndex">
-              <td
-                v-for="(cell, cellIndex) in row"
-                :key="cellIndex"
-                :data-col="cellIndex"
-                :data-status="statusToken(cell)"
-                :class="
-                  statusToken(cell)
-                    ? `convui-gblock-data-table__status convui-gblock-data-table__status--${statusToken(cell)}`
-                    : undefined
-                "
-              >
-                {{ cellText(cell) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <TableGrid
+          class="convui-gblock-data-table__table"
+          :columns="payload.columns"
+          :rows="payload.rows"
+          :caption="payload.caption"
+          :status-tokens="payload.statusTokens"
+        />
       </div>
 
       <div v-if="payload.pageLabel || payload.hasNext" class="convui-gblock-data-table__pagination">
@@ -143,7 +126,8 @@ function onFilterClick(id?: string) {
           variant="secondary"
           size="md"
           icon-end="chevron-right"
-          @click="emit('next')"
+          data-table-control="next"
+          @click="onNext"
         >
           {{ payload.nextLabel ?? 'Next' }}
         </Button>

@@ -1,8 +1,8 @@
 # Form
 
 <script setup>
-import { reactive } from 'vue'
-import { ProtocolBlockSkeleton, Form } from '@convui/ui'
+import { onBeforeUnmount, reactive } from 'vue'
+import { GenerativeBlockSkeleton, Form } from '@convui/ui'
 
 const specimen = {
   id: 'blk_form_1',
@@ -74,13 +74,26 @@ const submittedSpecimen = {
 
 const last = reactive({ default: '', dark: '' })
 
+// Simulated host: rejects an address without a domain, accepts the rest.
+const host = reactive({ default: { status: 'ready' }, dark: { status: 'ready' } })
+const timers = {}
+
 function onSubmit(theme, values) {
   last[theme] = `submit:${JSON.stringify(values)}`
+  host[theme] = { status: 'submitting' }
+  timers[theme] = setTimeout(() => {
+    host[theme] = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)
+      ? { status: 'submitted', message: 'Received by the simulated host.' }
+      : { status: 'invalid', errors: { email: 'Enter a valid work email.' } }
+  }, 600)
 }
 
-function onCancel(theme) {
-  last[theme] = 'cancel'
+function reset(theme, kind) {
+  last[theme] = kind
+  host[theme] = { status: 'ready' }
 }
+
+onBeforeUnmount(() => Object.values(timers).forEach(clearTimeout))
 </script>
 
 Generative form shell (`data.name: 'form'`) built on [TextField](./text-field)
@@ -91,15 +104,17 @@ Overview: [Generative Blocks](/design-system/generative-blocks).
 
 ## Demo
 
-Ready (Figma Form `34:128`):
+Ready (Figma Form `34:128`). Submit with `alex@acme` to see the rejection, fix it
+and submit again:
 
 <ThemeCompare direction="column">
   <template #default="{ theme }">
     <div class="convui-demo__stack convui-demo__stack--wide">
       <Form
         :block="specimen"
+        :host-state="host[theme]"
         @submit="(values) => onSubmit(theme, values)"
-        @cancel="() => onCancel(theme)"
+        @cancel="() => reset(theme, 'cancel')"
       />
       <p class="convui-demo__meta" role="status">Last emit: {{ last[theme] || '—' }}</p>
     </div>
@@ -108,8 +123,9 @@ Ready (Figma Form `34:128`):
 
 ## States
 
-`state`: `ready` (default), `invalid` (field `errors` — Submit disabled while
-errors are present), `submitted` (success row + Done; no fields).
+Payload `state`: `ready` (default), `invalid` (field `errors`), `submitted`
+(success row + Done; no fields). An error belongs to the value it was reported
+for: editing the field clears it and enables Submit again.
 
 <ThemeCompare direction="column">
   <div class="convui-demo__stack convui-demo__stack--wide">
@@ -117,6 +133,26 @@ errors are present), `submitted` (success row + Done; no fields).
     <Form :block="submittedSpecimen" />
   </div>
 </ThemeCompare>
+
+### Submission
+
+After Submit the form waits for the host and refuses a second submission. The
+host answers with `hostState`, which takes precedence over the payload `state`:
+
+| `hostState.status` | Shows |
+| --- | --- |
+| `ready` | The payload state |
+| `submitting` | Submit loading, Cancel disabled |
+| `invalid` | Field `errors` and optional `message`; values kept |
+| `error` | `message` as an alert; values kept, Submit enabled |
+| `submitted` | Success row with `message`, then Done |
+
+Hosts that do not use `hostState` answer by updating the payload (`state`,
+`errors`, `successMessage` or `fields`). If no answer arrives within
+`submitTimeout`, the form says so and can be sent again, so make the handler
+idempotent.
+
+Payload updates that do not change a field value keep what the user typed.
 
 ## Custom envelope
 
@@ -146,8 +182,11 @@ errors are present), `submitted` (success row + Done; no fields).
 
 ```vue
 <script setup lang="ts">
-import { Form } from '@convui/ui'
+import { ref } from 'vue'
+import { Form, type FormHostState } from '@convui/ui'
 import type { CustomBlock } from '@convui/protocol'
+
+const hostState = ref<FormHostState>({ status: 'ready' })
 
 const block: CustomBlock = {
   id: 'blk_form_1',
@@ -156,20 +195,25 @@ const block: CustomBlock = {
     name: 'form',
     payload: {
       title: 'Schedule a consultation',
-      fields: [
-        { id: 'email', label: 'Email', type: 'email', required: true },
-      ],
+      fields: [{ id: 'email', label: 'Email', type: 'email', required: true }],
     },
   },
 }
 
-function onSubmit(values: Record<string, string>): void {
-  // Host validates and persists; update block payload state as needed.
+async function onSubmit(values: Record<string, string>): Promise<void> {
+  hostState.value = { status: 'submitting' }
+  const response = await fetch('/api/consultations', {
+    method: 'POST',
+    body: JSON.stringify(values),
+  }).catch(() => undefined)
+  hostState.value = response?.ok
+    ? { status: 'submitted', message: 'Request received.' }
+    : { status: 'error', message: 'Could not send. Try again.' }
 }
 </script>
 
 <template>
-  <Form :block="block" @submit="onSubmit" @cancel="() => {}" />
+  <Form :block="block" :host-state="hostState" @submit="onSubmit" @cancel="() => {}" />
 </template>
 ```
 
@@ -181,19 +225,24 @@ function onSubmit(values: Record<string, string>): void {
 | --- | --- | --- | --- |
 | `block` | `CustomBlock` | — | Prefer in streams |
 | `data` | `FormPayload` | — | Standalone when `block` is omitted |
+| `hostState` | `FormHostState` | — | Host answer; never read from the payload |
+| `submitTimeout` | `number` | `30000` | Milliseconds before an unanswered form can be sent again |
 
 `FormPayload`: `title`, optional `description`, `fields[]` (max 20;
 `id`, `label`, optional `type` `text` \| `email`, `value`, `required`,
 `disabled`), optional labels (`submitLabel`, `cancelLabel`, `doneLabel`),
-`state`, `errors`, `successMessage`.
+`state`, `errors`, `successMessage`. Field ids are unique and cannot be
+`__proto__`, `constructor` or `prototype`; `errors` keys must be field ids.
 
 ### Emits
 
 | Event | Payload | Notes |
 | --- | --- | --- |
-| `submit` | `Record<string, string>` | Current field values; ignored when `state === 'submitted'` |
-| `cancel` | — | Secondary Cancel / also Done dismiss alias |
+| `submit` | `Record<string, string>` | Values of the enabled fields |
+| `cancel` | — | Cancel; also emitted by Done |
 | `done` | — | Submitted Done button |
+| `action` | `ActionItem` | Same three events as an item with id `submit`, `cancel` or `done`; standalone use only, `Message` does not forward it |
+| `interaction` | `{ intent, payload? }` | `submit` / `cancel` / `done`; what `Message` forwards with block and message ids |
 
 ### Slots
 
@@ -224,15 +273,18 @@ None. Field UI reuses [TextField](./text-field).
 
 ## Limitations and security
 
-- Field types are `text` and `email` only.
+- Field types are `text` and `email` only. Values are limited to 200 characters;
+  a longer value is reported on the field and blocks Submit.
+- Disabled fields are never sent.
 - Submit is not authorization or persistence.
 - Never render raw HTML from field values.
 
 ## Loading
 
-Use ProtocolBlockSkeleton `custom` until the form payload arrives. Do not flash
-an interactive form for privileged writes without a bound host handler.
+Use [GenerativeBlockSkeleton](./skeleton#generative-blocks) `form` until the form
+payload arrives. A submission in progress is `hostState.status: 'submitting'`, not
+a skeleton.
 
 <ThemeCompare direction="column">
-  <ProtocolBlockSkeleton kind="custom" label="Loading form" />
+  <GenerativeBlockSkeleton kind="form" label="Loading form" />
 </ThemeCompare>

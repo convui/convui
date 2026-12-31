@@ -113,7 +113,18 @@ export type {
   ParseGenerativeFailure,
 } from './generative/parse'
 export { registerGenerativeBlocks } from './generative/registerGenerativeBlocks'
-export type { RegisterGenerativeBlocksOptions } from './generative/registerGenerativeBlocks'
+export type {
+  RegisterGenerativeBlocksOptions,
+  RegisterGenerativeBlocksResult,
+} from './generative/registerGenerativeBlocks'
+export { parseGenerativeInteraction } from './generative/interactions'
+export type {
+  GenerativeIntent,
+  GenerativeInteraction,
+  InteractiveGenerativeBlockName,
+  ParseGenerativeInteractionResult,
+} from './generative/interactions'
+export type { ApprovalHostState, FormHostState, GenerativeHostState } from './generative/hostState'
 
 export { default as EntityCard } from './generative/EntityCard.vue'
 export { default as Chart } from './generative/Chart.vue'

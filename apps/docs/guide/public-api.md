@@ -72,11 +72,27 @@ Core does **not** depend on Vue, DOM, or any AI SDK.
 
 `UseConversationOptions` is a discriminated union: pass **either** `transport` **or** `engine`, not both. `ConversationProvider` enforces the same rule at runtime (both or neither throws) and exports `ConversationProviderSlots` for its typed default slot.
 
+**Implemented (pending review, F06.1):** `BlockInteraction`, `BlockInteractionDraft`, `MessageInteraction`, `BlockHostStates`, `createBlockInteraction`, `getBlockHostState`; the `interaction` emit and `hostState` / `blockStates` props of `BlockRenderer` and `MessageRenderer`.
+
 ## `@convui/ui`
 
 **Stable:** Conversation shell components, `installDefaultBlockComponents`, `themeClassNames`, `parseSafeMarkdown`, and protocol block SFC contracts: `TextBlock`, `MarkdownBlock`, `StatsBlock`, `ListBlock`, `TableBlock`, `ProgressBlock`, `ChecklistBlock`, `ActionsBlock`, `ConfirmationBlock`, `FallbackBlock`, `CustomBlock` (catalog: [Protocol Blocks](/design-system/protocol-blocks)).
 
 **Implemented (not Stable until maintainer visual approval):** F04 conversation presentation components, Composer V2, Conversation shell compositions, MessageList auto-scroll, AttachmentItem progress, **FloatingConversation** (Playground V2 floating composition — not Stable), Playground V2 host, and EmptyState / ErrorState / StreamingIndicator. Public props/emits are typed and tested; do not claim unqualified Figma-aligned / Stable status before review. Visual polish of protocol block SFCs remains pending maintainer approval (F05).
+
+**Generative Blocks (F06 / F06.1, pending review and visual approval):** the eleven SFCs, `GenerativeBlockSkeleton`, `generativeSchemas`, `parseGenerativePayload`, `registerGenerativeBlocks` (returns `{ registered, skipped }`), `parseGenerativeInteraction`, and the types `GenerativeInteraction`, `GenerativeIntent`, `GenerativeHostState`, `FormHostState`, `ApprovalHostState`. Catalog: [Generative Blocks](/design-system/generative-blocks).
+
+Breaking changes in F06.1:
+
+| Before | Now |
+| --- | --- |
+| `EntityCard` emits `action(id: string)` | `action(item: ActionItem)` |
+| `Approval` emits `confirm` / `cancel` aliases | Removed; use `approve` / `reject` |
+| Approval payload `approved` / `rejected` shown as the user's decision | Shown as unverified without `hostState` |
+| `Message` forwards `cancel` / `confirm` from Form, Attachment, Schedule and Approval | Forwards `interaction` instead |
+| DataTable `filters` id containing `sort` emits `sort` | Use `sorts` |
+| `registerGenerativeBlocks` overwrites existing names | Throws; see `onConflict` |
+| Repeated ids, unknown selections and invalid dates accepted | Payload rejected, fallback shown |
 
 **CSS entrypoints:**
 

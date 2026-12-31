@@ -2,7 +2,7 @@
 
 <script setup>
 import { reactive } from 'vue'
-import { ProtocolBlockSkeleton, AttachmentBlock } from '@convui/ui'
+import { GenerativeBlockSkeleton, AttachmentBlock } from '@convui/ui'
 
 const empty = {
   id: 'blk_att_empty',
@@ -152,11 +152,7 @@ const block: CustomBlock = {
 </script>
 
 <template>
-  <AttachmentBlock
-    :block="block"
-    @remove="(id) => {}"
-    @retry="() => {}"
-  />
+  <AttachmentBlock :block="block" @remove="(id) => {}" @retry="() => {}" />
 </template>
 ```
 
@@ -172,7 +168,8 @@ const block: CustomBlock = {
 `AttachmentPayload`: required `state` (`empty` \| `uploading` \| `ready` \|
 `failed`), optional `title` / `description` / `acceptHint` / `browseLabel` /
 `emptyMessage`, `items[]` (max 20; `id`, `name`, optional `sizeLabel`,
-`progress` 0–100, `error`). Ready hints use `{sizeLabel} · ready`.
+`progress` 0–100, `error`). Item ids are unique. Ready hints use
+`{sizeLabel} · ready`.
 
 ### Emits
 
@@ -182,6 +179,10 @@ const block: CustomBlock = {
 | `cancel` | — | Uploading |
 | `remove` | `string` (item id) | Ready |
 | `retry` | — | Failed |
+| `interaction` | `{ intent, payload? }` | `browse` / `cancel` / `remove` / `retry`, with `itemId` when the payload has an item; what `Message` forwards |
+
+`cancel` stops an upload. It is not an answer to a
+[ConfirmationBlock](./confirmation-block), and `Message` never reports it as one.
 
 ### Slots
 
@@ -207,14 +208,16 @@ None. Uses [Button](./button), [Icon](./icon) (`system` / `check` / `alert`).
 
 ## Limitations and security
 
-- No file input or binary handling in this block.
+- No file input or binary handling in this block. The panel presents one item, the
+  first of `items[]`.
 - Item counts and names follow generative Zod budgets.
 - Never treat model-supplied paths as filesystem trust.
 
 ## Loading
 
-Approximate with ProtocolBlockSkeleton `list`.
+Use [GenerativeBlockSkeleton](./skeleton#generative-blocks) `attachment` until the
+block arrives. An upload in progress is `state: 'uploading'`, not a skeleton.
 
 <ThemeCompare direction="column">
-  <ProtocolBlockSkeleton kind="list" label="Loading attachments" />
+  <GenerativeBlockSkeleton kind="attachment" label="Loading attachments" />
 </ThemeCompare>

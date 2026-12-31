@@ -80,12 +80,45 @@ Prefer `createBlockComponentRegistry()` per app or SSR request instead of mutati
 }
 ```
 
+## 4. Report user intents
+
+A renderer can tell the host what the user did by declaring `interaction` in its
+emits:
+
+```ts
+const RatingView = defineComponent({
+  props: { block: { type: Object as PropType<CustomBlock>, required: true } },
+  emits: ['interaction'],
+  setup(_props, { emit }) {
+    return () =>
+      h(
+        'button',
+        { onClick: () => emit('interaction', { intent: 'rate', payload: { stars: 5 } }) },
+        'Rate 5 stars',
+      )
+  },
+})
+```
+
+`BlockRenderer` adds `blockId` and `name`; `MessageRenderer` and `Message` add
+`messageId`. Drafts with a malformed intent, or a payload that is not bounded
+plain JSON, are dropped with a development warning. The host still validates the
+content: an interaction is not an action request or consent.
+
+Declaring `interaction` also changes what is forwarded: `action`, `confirm` and
+`cancel` of that component stay local. Renderers that do not declare it keep
+forwarding those three, as before.
+
+A renderer that declares a `hostState` prop receives the matching entry of
+`Message` / `MessageRenderer` `block-states`, a channel the stream cannot write.
+
 ## Generative Blocks (F06)
 
 `@convui/ui` ships an opt-in set of generative custom names (`entity-card`,
 `chart`, `form`, …). Register them with `registerGenerativeBlocks({
 blockRegistry, blockComponents })` on host-provided registries — they are not
-installed by `installDefaultBlockComponents()`. Wire format remains
+installed by `installDefaultBlockComponents()`. Names your app already uses are
+never overwritten silently; see `onConflict` in the catalog. Wire format remains
 `type: 'custom'` + `data.name` + `data.payload`.
 
 Catalog and security notes: [Generative Blocks](/design-system/generative-blocks).

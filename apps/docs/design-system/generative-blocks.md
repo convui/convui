@@ -57,6 +57,23 @@ registerGenerativeBlocks({
 })
 ```
 
+- Without `include`, all eleven names are registered. `include: []` registers
+  none. An unknown name throws.
+- Schema and component are always registered as a pair.
+- If your app already registered a different schema or component under one of the
+  names, `onConflict` decides:
+
+| `onConflict` | Behavior |
+| --- | --- |
+| `'error'` (default) | Throws before registering anything |
+| `'skip'` | Keeps your schema and component; the name is listed in `skipped` |
+| `'replace'` | Overwrites both |
+
+The call returns `{ registered, skipped }`. Calling it again with the same
+registries is not a conflict.
+
+**Breaking (F06.1):** collisions used to overwrite your registration silently.
+
 Pass the same registries into `useConversation` / your `BlockRenderer` host.
 `installDefaultBlockComponents()` does **not** register generative names —
 registration is explicit and opt-in.
@@ -78,6 +95,40 @@ registration is explicit and opt-in.
 | [CustomRenderer](/components/custom-renderer) | `custom-renderer` | Named host-extension shell |
 
 Loading placeholders: [Skeleton · Generative Blocks](/components/skeleton#generative-blocks).
+
+## Interactions
+
+Inside `Message`, blocks report user intents through one event, `interaction`,
+with `messageId` and `blockId`. See [Message](/components/message#interactions)
+for the handler.
+
+| `name` | `intent` → `payload` |
+| --- | --- |
+| `form` | `submit` → `{ values }` · `cancel` · `done` |
+| `choice` | `select` → `{ selected }` · `commit` → `{ selected }` |
+| `attachment` | `browse` · `cancel` → `{ itemId? }` · `remove` → `{ itemId }` · `retry` → `{ itemId? }` |
+| `approval` | `approve` → `{ invocationId? }` · `reject` → `{ invocationId? }` · `done` · `revise` |
+| `schedule` | `select-date` → `{ date }` · `select-time` → `{ timeId }` · `confirm` → `{ date, timeId? }` |
+| `data-table` | `filter` → `{ filterId? }` · `sort` → `{ sortId? }` · `next` |
+
+`entity-card` emits `action` with an `ActionItem`, handled like
+[ActionsBlock](/components/actions-block). `chart`, `references`, `steps` and
+`custom-renderer` emit nothing.
+
+`parseGenerativeInteraction(interaction, block)` checks the intent and that every
+id it mentions exists, enabled, in `block`. Pass the block your app holds, with
+the state the user saw. Success means well-formed, never authorized.
+
+The host answers in one of two ways:
+
+- **Payload**: choice, attachment, schedule and data-table are controlled. Render
+  the message with the updated payload.
+- **Host state**: form and approval take results through `Message`
+  [`block-states`](/components/message#host-state).
+
+Interactions do not run anything. For privileged work the host calls `runAction`
+and follows the confirmation flow; see
+[Approval](/components/approval#binding-to-an-invocation).
 
 ## Loading mapping
 
@@ -112,6 +163,10 @@ progress — those are component or host states (Button loading, Attachment
   the matching Zod schema at the renderer boundary.
 - Generative string and collection budgets are **stricter** than the protocol
   envelope (`SHORT` / `MEDIUM` / id and array caps in `generativeSchemas`).
+- A payload that breaks its own references (repeated ids, an unknown selection, an
+  invalid date) is rejected as a whole and shows the fallback.
+- `state: 'approved'` in a payload is shown as unverified. Only `hostState` can
+  present an approval as the user's decision.
 - Emits (`action`, `submit`, `approve`, …) are UI intents only. Hosts must
   bind them to `ActionRegistry` / engine APIs; AI-generated approval is **not**
   user consent.

@@ -31,6 +31,7 @@
 | F05.1 | Protocol Blocks stabilization: fetch-loading lifecycle, MessageActions/Suggestions phase, ProtocolBlockSkeleton geometry, docs | Approved (Done with visual approval) |
 | F05.1.1 | Targeted fixes: FloatingConversation pointer pass-through, fetch-loading generation ownership | Approved (Done with visual approval) |
 | F06 | Generative Blocks (`type: 'custom'` + `registerGenerativeBlocks`) UI, schemas, VitePress catalog | Implemented (pending review and visual approval) |
+| F06.1 | Generative Blocks stabilization: interaction contract, approval trust model, form / choice / schedule / table / chart fixes, registry collision policy, interactive Playground | Implemented (pending review and visual approval) |
 
 ### Generated UI declarations (evaluated in F04 Primitives)
 

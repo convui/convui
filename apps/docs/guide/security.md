@@ -19,11 +19,16 @@ Model responses are **untrusted input**. They may be malformed, oversized, or ad
 11. **Transport-independent budgets** — `ConversationEngine` enforces per-response event/byte budgets regardless of transport; `HttpNdjsonTransport` also budgets raw response octets and line counts.
 12. **Custom name isolation** — Custom `data.name` values must not collide with native block types; Vue never routes custom blocks to native type renderers.
 
+13. **Intent is not consent** — Custom blocks report UI intents through `interaction`, with block and message identity attached by the renderer, not by the payload. They are never forwarded as `action`, `confirm` or `cancel`.
+14. **Host state is a separate channel** — Results such as “approved” or “submitted by the host” reach blocks through `blockStates` / `hostState`. A payload that claims an approval is shown as unverified.
+
 ## Host responsibilities
 
 - Sanitize further if you render Markdown with a third-party HTML pipeline.
 - Authorize actions with your own policy (`authorize` on the registry) **and** enforce privileged operations on the backend.
 - Drive confirmation UI from `pending_confirmation` + `invocationId`, then `confirmAction` / cancel — never treat model `confirmed` as consent.
+- Validate interactions with `parseGenerativeInteraction` (or your own schema) against the block you hold, and compare an approval's `invocationId` with your pending record before `confirmAction`.
+- Choose which `actionId` values an approval block may request; the payload only suggests one.
 - Local in-flight guards block duplicate concurrent invocations; they are **not** distributed idempotency.
 - Isolate Vue `BlockComponentRegistry` instances under SSR (`createBlockComponentRegistry`).
 - Do not put secrets in client-visible protocol payloads.

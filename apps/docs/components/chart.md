@@ -24,6 +24,26 @@ const specimen = {
     },
   },
 }
+
+const signed = {
+  id: 'blk_chart_2',
+  type: 'custom',
+  data: {
+    name: 'chart',
+    payload: {
+      title: 'Net seat change',
+      subtitle: 'Last 6 weeks',
+      points: [
+        { label: 'W1', value: 14 },
+        { label: 'W2', value: 13 },
+        { label: 'W3', value: -6 },
+        { label: 'W4', value: 19 },
+        { label: 'W5', value: -12 },
+        { label: 'W6', value: 0 },
+      ],
+    },
+  },
+}
 </script>
 
 Simple bar chart with an accessible (screen-reader-only) data table from
@@ -40,6 +60,16 @@ For tabular-only data prefer [DataTable](./data-table) or protocol
 <ThemeCompare direction="column">
   <div class="convui-demo__stack convui-demo__stack--wide">
     <Chart :block="specimen" />
+  </div>
+</ThemeCompare>
+
+Negative values hang below a zero baseline, which appears only when there is one
+to show. All bars share one linear scale that includes zero, so their lengths
+compare truthfully:
+
+<ThemeCompare direction="column">
+  <div class="convui-demo__stack convui-demo__stack--wide">
+    <Chart :block="signed" />
   </div>
 </ThemeCompare>
 

@@ -5,9 +5,6 @@ import { computed } from 'vue'
 import { parseGenerativePayload } from './parse'
 import type { ChartPayload } from './schemas'
 
-/** Figma Open bar track height (126px for value 14). */
-const BAR_TRACK_PX = 126
-
 const props = defineProps<{
   block?: CustomBlock
   data?: ChartPayload
@@ -32,20 +29,30 @@ const bars = computed(() => {
   return data.points.slice(0, Math.min(limit, 24))
 })
 
-const maxValue = computed(() => {
-  let max = 0
-  for (const point of bars.value) {
-    const abs = Math.abs(point.value)
-    if (abs > max) max = abs
-  }
-  return max > 0 ? max : 1
-})
+type BarGeometry = { bottom: string; height: string }
 
-function barHeightPx(value: number): string {
-  if (value === 0) return '0px'
-  const px = Math.round((Math.abs(value) / maxValue.value) * BAR_TRACK_PX)
-  return `${Math.max(px, 4)}px`
+function percent(ratio: number): string {
+  return `${Number((ratio * 100).toFixed(4))}%`
 }
+
+/**
+ * Bars are measured from zero on one linear scale, so lengths keep the ratio
+ * between values. With negative values zero moves up and those bars hang below.
+ */
+const scale = computed(() => {
+  const values = bars.value.map((point) => point.value)
+  const largest = Math.max(...values.map(Math.abs), 0) || 1
+  // Normalize first: `max - min` of two huge finite values can overflow.
+  const top = Math.max(...values, 0) / largest
+  const bottom = Math.min(...values, 0) / largest
+  const span = top - bottom || 1
+  const zero = -bottom / span
+  const geometry = values.map((value): BarGeometry => {
+    const length = Math.abs(value / largest) / span
+    return { bottom: percent(value < 0 ? zero - length : zero), height: percent(length) }
+  })
+  return { geometry, zero: percent(zero), hasNegative: bottom < 0 }
+})
 </script>
 
 <template>
@@ -70,7 +77,16 @@ function barHeightPx(value: number): string {
         <div v-for="(point, index) in bars" :key="index" class="convui-gblock-chart__col">
           <span class="convui-gblock-chart__value">{{ point.value }}</span>
           <div class="convui-gblock-chart__track" aria-hidden="true">
-            <div class="convui-gblock-chart__bar" :style="{ height: barHeightPx(point.value) }" />
+            <div
+              class="convui-gblock-chart__bar"
+              :data-negative="point.value < 0 ? 'true' : undefined"
+              :style="scale.geometry[index]"
+            />
+            <div
+              v-if="scale.hasNegative"
+              class="convui-gblock-chart__baseline"
+              :style="{ bottom: scale.zero }"
+            />
           </div>
           <span class="convui-gblock-chart__day">{{ point.label }}</span>
         </div>
@@ -80,25 +96,28 @@ function barHeightPx(value: number): string {
       <p v-if="payload.summary" class="convui-gblock-chart__summary">{{ payload.summary }}</p>
 
       <!-- Accessible alternative (Figma: values available independently of chart rendering) -->
-      <table v-if="bars.length" class="convui-gblock-chart__table convui-sr-only">
-        <caption>
-          {{
-            payload.title
-          }}
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Label</th>
-            <th scope="col">Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(point, index) in bars" :key="index">
-            <td>{{ point.label }}</td>
-            <td>{{ point.value }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <!-- A table ignores `width: 1px`, so the wrapper is what hides it. -->
+      <div v-if="bars.length" class="convui-sr-only">
+        <table class="convui-gblock-chart__table">
+          <caption>
+            {{
+              payload.title
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Label</th>
+              <th scope="col">Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(point, index) in bars" :key="index">
+              <td>{{ point.label }}</td>
+              <td>{{ point.value }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </template>
     <p v-else class="convui-gblock__fallback" role="status">Unable to display chart.</p>
   </article>

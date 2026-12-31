@@ -109,6 +109,7 @@ const message: ConversationMessage = {
 | --- | --- | --- | --- |
 | `message` | `Message` from `@convui/protocol` | Required | Protocol role and blocks |
 | `showRole` | `boolean` | `true` | Renders the default role icon and label |
+| `blockStates` | `Record<string, GenerativeHostState>` | — | Host-owned state by block id, see [Host state](#host-state) |
 
 ### Emits
 
@@ -117,6 +118,7 @@ const message: ConversationMessage = {
 | `action` | `(item: ActionItem, block: Block)` | Emits a protocol action |
 | `confirm` | `(block: Block)` | Emits confirmation for a protocol block |
 | `cancel` | `(block: Block)` | Emits cancellation for a protocol block |
+| `interaction` | `(interaction: MessageInteraction, block: Block)` | UI intent of a custom block, see [Interactions](#interactions) |
 
 ### Slots
 
@@ -125,6 +127,63 @@ const message: ConversationMessage = {
 | `header` | `{ message, role }` | Replaces the default role header |
 | `default` | `{ message }` | Replaces the whole message body |
 | `block` | `{ block, message }` | Replaces or wraps one block renderer |
+
+### Interactions
+
+A custom block that declares an `interaction` emit reports what the user did in
+its interface: a form submission, a selected date, a table filter. `Message`
+adds the identity and forwards it:
+
+```ts
+type MessageInteraction = {
+  messageId: string
+  blockId: string
+  name: string // custom block `data.name`
+  intent: string // for example `submit`
+  payload?: unknown // bounded, plain JSON data
+}
+```
+
+An interaction is not an action request and not consent. Such a block has **no**
+`action`, `confirm` or `cancel` forwarded, so its Cancel button cannot be
+mistaken for a [ConfirmationBlock](./confirmation-block) answer. Other custom
+blocks, including [EntityCard](./entity-card), keep the existing events.
+
+For generative blocks, validate the interaction before using it:
+
+```vue
+<script setup lang="ts">
+import type { Block, Message as ConversationMessage } from '@convui/protocol'
+import type { MessageInteraction } from '@convui/vue'
+import { ref } from 'vue'
+import { Message, parseGenerativeInteraction, type GenerativeHostState } from '@convui/ui'
+
+defineProps<{ message: ConversationMessage }>()
+
+const blockStates = ref<Record<string, GenerativeHostState>>({})
+
+function onInteraction(value: MessageInteraction, block: Block): void {
+  const result = parseGenerativeInteraction(value, block)
+  if (!result.ok) return
+  const { interaction } = result
+  if (interaction.name === 'form' && interaction.intent === 'submit') {
+    // interaction.payload.values: Record<string, string>
+    blockStates.value = { ...blockStates.value, [interaction.blockId]: { status: 'submitting' } }
+  }
+}
+</script>
+
+<template>
+  <Message :message="message" :block-states="blockStates" @interaction="onInteraction" />
+</template>
+```
+
+### Host state
+
+`blockStates` carries what only the host can know: whether a submission was
+accepted, or which invocation an approval is bound to. It is a separate channel
+from the message, so nothing the model writes can set it. [Form](./form-block)
+and [Approval](./approval) read it as `hostState`; other blocks ignore it.
 
 ## Tokens
 

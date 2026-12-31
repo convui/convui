@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CustomBlock } from '@convui/protocol'
+import type { ActionItem, CustomBlock } from '@convui/protocol'
 import { computed } from 'vue'
 
 import Button from '../components/Button.vue'
@@ -15,7 +15,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  action: [id: string]
+  /** Same contract as ActionsBlock, so BlockRenderer and Message can forward it. */
+  action: [item: ActionItem]
 }>()
 
 const payload = computed((): EntityCardPayload | null => {
@@ -73,7 +74,7 @@ const kindIcon = computed(() => (payload.value?.kind === 'service' ? 'system' : 
           size="md"
           icon-start="chevron-right"
           class="convui-gblock-entity-card__action"
-          @click="emit('action', payload.action.id)"
+          @click="emit('action', { id: payload.action.id, label: payload.action.label })"
         >
           {{ payload.action.label }}
         </Button>

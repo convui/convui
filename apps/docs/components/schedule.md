@@ -1,6 +1,7 @@
 # Schedule
 
 <script setup>
+import { reactive } from 'vue'
 import { GenerativeBlockSkeleton, Schedule } from '@convui/ui'
 
 const availableDays = new Set([11, 12, 13, 14, 15, 18, 19])
@@ -15,11 +16,23 @@ for (let d = 1; d <= 31; d += 1) {
     date: `2027-01-${String(d).padStart(2, '0')}`,
     label: String(d),
     available: availableDays.has(d),
-    selected: d === 12,
   })
 }
 
-const specimen = {
+const picked = reactive({
+  default: { date: '2027-01-12', timeId: 't2', last: '' },
+  dark: { date: '2027-01-12', timeId: 't2', last: '' },
+})
+
+function pickDate(theme, date) {
+  picked[theme] = { date, timeId: undefined, last: `select-date: ${date}` }
+}
+
+function pickTime(theme, timeId) {
+  picked[theme] = { ...picked[theme], timeId, last: `select-time: ${timeId}` }
+}
+
+const specimen = (theme) => ({
   id: 'blk_sched_1',
   type: 'custom',
   data: {
@@ -28,17 +41,17 @@ const specimen = {
       title: 'Choose a date',
       monthLabel: 'January 2027',
       weekdays: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
-      days: calendarDays,
+      days: calendarDays.map((day) => ({ ...day, selected: day.date === picked[theme].date })),
       timesLabel: 'Available times',
-      times: [
-        { id: 't1', label: '09:00 · Tue, Jan 12' },
-        { id: 't2', label: '10:30 · Tue, Jan 12', selected: true },
-        { id: 't3', label: '14:00 · Tue, Jan 12' },
-      ],
+      times: ['09:00', '10:30', '14:00'].map((time, index) => ({
+        id: `t${index + 1}`,
+        label: `${time} · Jan ${picked[theme].date.slice(-2)}`,
+        selected: picked[theme].timeId === `t${index + 1}`,
+      })),
       confirmLabel: 'Confirm slot',
     },
   },
-}
+})
 
 const listSpecimen = {
   id: 'blk_sched_list',
@@ -90,13 +103,21 @@ Overview: [Generative Blocks](/design-system/generative-blocks).
 
 ## Demo
 
-Calendar specimen (January 2027 · Monday-start · available 11–15, 18–19 ·
-selected 12):
+Calendar specimen (January 2027 · Monday-start · available 11–15, 18–19). The
+host clears the time when the date changes, so Confirm waits for a new one:
 
 <ThemeCompare direction="column">
-  <div class="convui-demo__stack convui-demo__stack--wide">
-    <Schedule :block="specimen" />
-  </div>
+  <template #default="{ theme }">
+    <div class="convui-demo__stack convui-demo__stack--wide">
+      <Schedule
+        :block="specimen(theme)"
+        @select-date="(date) => pickDate(theme, date)"
+        @select-time="(id) => pickTime(theme, id)"
+        @confirm="() => (picked[theme].last = 'confirm')"
+      />
+      <p class="convui-demo__meta" role="status">Last emit: {{ picked[theme].last || '—' }}</p>
+    </div>
+  </template>
 </ThemeCompare>
 
 ## List fallback
@@ -167,9 +188,7 @@ const block: CustomBlock = {
     payload: {
       title: 'Choose a date',
       monthLabel: 'January 2027',
-      days: [
-        { date: '2027-01-12', label: '12', available: true, selected: true },
-      ],
+      days: [{ date: '2027-01-12', label: '12', available: true, selected: true }],
       times: [{ id: 't2', label: '10:30 · Tue, Jan 12', selected: true }],
       confirmLabel: 'Confirm slot',
     },
@@ -207,13 +226,21 @@ const block: CustomBlock = {
 | `items` | `{ title, whenLabel, id?, meta? }[]?` | List fallback when calendar fields are absent (max 40) |
 | `emptyMessage` | `string?` | List empty copy |
 
+The payload is rejected (status fallback) when a day with a `label` has a `date`
+that is not a real `YYYY-MM-DD` date, when dates or time ids repeat, when more
+than one day or time is selected, or when a selected entry is unavailable.
+
 ### Emits
 
 | Event | Payload | Notes |
 | --- | --- | --- |
 | `select-date` | `date: string` | Available day with a non-empty label |
 | `select-time` | `id: string` | Time chip id |
-| `confirm` | — | Primary “Confirm slot” action |
+| `confirm` | — | Primary “Confirm slot” action; disabled without a selected day, and a selected time when `times` has entries |
+| `interaction` | `{ intent, payload }` | `select-date` `{ date }`, `select-time` `{ timeId }`, `confirm` `{ date, timeId? }`; what `Message` forwards |
+
+`confirm` reports the chosen slot. It is not an answer to a
+[ConfirmationBlock](./confirmation-block), and `Message` never reports it as one.
 
 No slots. Confirm uses [Button](./button) with `icon-start="check"`. List mode uses
 [Icon](./icon) as a decorative marker.
@@ -230,7 +257,11 @@ No slots. Confirm uses [Button](./button) with `icon-start="check"`. List mode u
 
 ## Accessibility
 
-- Calendar grid uses `role="listbox"` / `option` with `aria-selected`.
+- The calendar is a `grid` of weeks with column headers; days are `gridcell`
+  with `aria-selected`. It is one tab stop: arrow keys move by day and week, Home
+  and End go to the edges of the week, Enter or Space selects.
+- Times are a horizontal `listbox`, also one tab stop: arrow keys, Home and End
+  move between enabled times.
 - Empty leading cells stay in the grid (`visibility: hidden`) and are not
   focusable.
 - Unavailable days are `disabled`.

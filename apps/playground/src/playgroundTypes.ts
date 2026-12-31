@@ -45,7 +45,7 @@ export const MESSAGE_RAIL_MAX_PX = 680
 /** Inspector width from Figma Desktop composition. */
 export const INSPECTOR_WIDTH_PX = 332
 
-export type SessionEventKind = 'stream' | 'action' | 'session'
+export type SessionEventKind = 'stream' | 'action' | 'interaction' | 'session'
 
 export type SessionEvent = {
   id: string

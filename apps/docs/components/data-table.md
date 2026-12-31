@@ -1,6 +1,7 @@
 # DataTable
 
 <script setup>
+import { reactive } from 'vue'
 import { GenerativeBlockSkeleton, DataTable } from '@convui/ui'
 
 const specimen = {
@@ -30,6 +31,12 @@ const specimen = {
     },
   },
 }
+
+const last = reactive({ default: '', dark: '' })
+
+function note(theme, kind) {
+  last[theme] = kind
+}
 </script>
 
 Generative tabular data (`data.name: 'data-table'`). Row length must match
@@ -42,9 +49,17 @@ Overview: [Generative Blocks](/design-system/generative-blocks).
 ## Demo
 
 <ThemeCompare direction="column">
-  <div class="convui-demo__stack convui-demo__stack--wide">
-    <DataTable :block="specimen" />
-  </div>
+  <template #default="{ theme }">
+    <div class="convui-demo__stack convui-demo__stack--wide">
+      <DataTable
+        :block="specimen"
+        @filter="() => note(theme, 'filter')"
+        @sort="() => note(theme, 'sort')"
+        @next="() => note(theme, 'next')"
+      />
+      <p class="convui-demo__meta" role="status">Last emit: {{ last[theme] || '—' }}</p>
+    </div>
+  </template>
 </ThemeCompare>
 
 ## Custom envelope
@@ -119,21 +134,35 @@ const block: CustomBlock = {
 
 `DataTablePayload`: optional `title` / `caption` / `resultSummary`,
 `columns[]` (max 30), `rows[][]` (max 100 rows; cells `string` \| `number` \|
-`boolean` \| `null`), optional toolbar (`filterLabel` / `sortLabel` or
-`filters[]`), `statusTokens`, pagination (`pageLabel`, `hasNext`, `nextLabel`).
-Mismatched row lengths fail generative parse.
+`boolean` \| `null`), optional toolbar, `statusTokens`, pagination (`pageLabel`,
+`hasNext`, `nextLabel`). Mismatched row lengths fail generative parse.
+
+Only the controls the payload asks for are shown:
+
+| Field | Control | Emits |
+| --- | --- | --- |
+| `filterLabel` | One Filter button; ignored when `filters` has entries | `filter()` |
+| `filters[]` (`id`, `label`, max 12) | One button per entry | `filter(id)` |
+| `sortLabel` | One Sort button; ignored when `sorts` has entries | `sort()` |
+| `sorts[]` (`id`, `label`, max 12) | One button per entry | `sort(id)` |
+| `hasNext: true` | Next button | `next()` |
+
+A `filters` entry always filters, whatever its id says. Before F06.1 an id
+containing `sort` emitted `sort`; move such entries to `sorts`.
 
 ### Emits
 
 | Event | Payload | Notes |
 | --- | --- | --- |
 | `filter` | `string?` | Filter control activated |
-| `sort` | — | Sort control activated |
+| `sort` | `string?` | Sort control activated |
 | `next` | — | Pagination next |
+| `interaction` | `{ intent, payload? }` | `filter` `{ filterId? }`, `sort` `{ sortId? }`, `next`; what `Message` forwards |
 
 ### Slots
 
-None. Reuses [Button](./button).
+None. Reuses [Button](./button) and the table markup and styles of
+[TableBlock](./table-block).
 
 ## Tokens
 

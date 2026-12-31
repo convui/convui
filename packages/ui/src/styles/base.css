@@ -2975,17 +2975,26 @@
 }
 
 .convui-gblock-chart__track {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
+  position: relative;
   width: 3rem;
+  max-width: 100%;
   height: 7.875rem; /* 126px — Figma max bar */
 }
 
+/* Offset and height are inline percentages of the track: exact proportions. */
 .convui-gblock-chart__bar {
-  width: 3rem; /* 48px */
+  position: absolute;
+  inset-inline: 0; /* 48px track */
   border-radius: var(--convui-radius-md); /* 8px */
   background: var(--convui-primary);
+}
+
+/* Zero line, rendered only when the series has negative values. */
+.convui-gblock-chart__baseline {
+  position: absolute;
+  inset-inline: 0;
+  height: var(--convui-border-width);
+  background: var(--convui-muted);
 }
 
 .convui-gblock-chart__day {
@@ -3172,6 +3181,8 @@
   gap: var(--convui-space-3);
 }
 
+.convui-gblock-form__error,
+.convui-gblock-approval__error,
 .convui-gblock-choice__invalid {
   margin: 0;
   color: var(--convui-danger);
@@ -3400,6 +3411,11 @@
   width: 100%;
 }
 
+/* Rows exist for grid semantics; their cells stay on the 7-column layout. */
+.convui-gblock-schedule__row {
+  display: contents;
+}
+
 .convui-gblock-schedule__weekday {
   display: flex;
   align-items: center;
@@ -3569,10 +3585,7 @@
   overflow-x: auto;
 }
 
-.convui-gblock-data-table__table {
-  width: 100%;
-  border-collapse: collapse;
-}
+/* Extends .convui-block-table (shared with TableBlock) with the DataTable look. */
 
 .convui-gblock-data-table__table caption {
   caption-side: bottom;
@@ -3592,6 +3605,7 @@
 }
 
 .convui-gblock-data-table__table th {
+  background: transparent;
   color: var(--convui-muted);
   font-size: var(--convui-font-size-small);
   font-weight: var(--convui-font-weight-medium);
@@ -3605,7 +3619,7 @@
   line-height: var(--convui-line-height-small, 1.46154);
 }
 
-.convui-gblock-data-table__table td[data-col='0'] {
+.convui-gblock-data-table__table td:first-child {
   font-size: var(--convui-font-size-body);
   font-weight: var(--convui-font-weight-regular, 400);
   line-height: var(--convui-line-height-body);
@@ -3615,27 +3629,23 @@
   border-bottom: none;
 }
 
-.convui-gblock-data-table__status {
-  font-weight: var(--convui-font-weight-medium);
-}
-
-.convui-gblock-data-table__status--success {
+.convui-gblock-data-table__table td[data-status='success'] {
   color: var(--convui-success, var(--convui-primary));
 }
 
-.convui-gblock-data-table__status--warning {
+.convui-gblock-data-table__table td[data-status='warning'] {
   color: var(--convui-warning, var(--convui-foreground));
 }
 
-.convui-gblock-data-table__status--danger {
+.convui-gblock-data-table__table td[data-status='danger'] {
   color: var(--convui-danger);
 }
 
-.convui-gblock-data-table__status--muted {
+.convui-gblock-data-table__table td[data-status='muted'] {
   color: var(--convui-muted);
 }
 
-.convui-gblock-data-table__status--info {
+.convui-gblock-data-table__table td[data-status='info'] {
   color: var(--convui-primary);
 }
 

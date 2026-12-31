@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ActionItem, Block, Message } from '@convui/protocol'
+import type { ActionItem, ActionResult, Block, Message } from '@convui/protocol'
 import {
   AttachmentComposer,
   Button,
@@ -11,13 +11,13 @@ import {
   FloatingConversation,
   Icon,
   MessageList,
-  ProtocolBlockSkeleton,
   Suggestions,
   type AttachmentItem,
   type MessageActionItem,
   type SuggestionItem,
   type ThemeName,
 } from '@convui/ui'
+import type { MessageInteraction } from '@convui/vue'
 import { computed, ref } from 'vue'
 
 import type { CompositionMode } from '../../playgroundTypes'
@@ -27,6 +27,8 @@ import {
   resolveMessageActionsForPhase,
   shouldShowFollowUpSuggestions,
 } from '../../previewMessage'
+import type { GenerativeHost } from '../../generativeHost'
+import BlockFetchLoading from './BlockFetchLoading.vue'
 import HostWorkspaceContext from './HostWorkspaceContext.vue'
 import PreviewTurn from './PreviewTurn.vue'
 
@@ -43,9 +45,9 @@ export type ConversationApi = {
     payload?: unknown
     confirmed?: boolean
     invocationId?: string
-  }) => Promise<unknown>
-  confirmAction: (invocationId: string) => Promise<unknown>
-  cancelAction: (invocationId: string) => unknown
+  }) => Promise<ActionResult>
+  confirmAction: (invocationId: string) => Promise<ActionResult>
+  cancelAction: (invocationId: string) => ActionResult | null
   isStreaming: { value: boolean }
   status: { value: string }
   error: { value: Error | null }
@@ -58,6 +60,8 @@ const props = withDefaults(
     composition: CompositionMode
     scenario: string
     conversation: ConversationApi
+    /** Answers to generative interactions, kept outside the transcript. */
+    generativeHost: GenerativeHost
     draft: string
     attachments: AttachmentItem[]
     suggestions: SuggestionItem[]
@@ -91,6 +95,7 @@ const emit = defineEmits<{
     },
   ]
   action: [item: ActionItem, block: Block, message: Message]
+  interaction: [interaction: MessageInteraction, message: Message]
   confirm: [block: Block, message: Message]
   cancel: [block: Block, message: Message]
   'run-demo': []
@@ -249,9 +254,7 @@ defineExpose({
         <template #messages>
           <MessageList :messages="conversation.messages.value">
             <template #empty>
-              <div v-if="blockFetchLoading" class="pg-preview__block-loading">
-                <ProtocolBlockSkeleton kind="mixed" label="Loading blocks" />
-              </div>
+              <BlockFetchLoading v-if="blockFetchLoading" :scenario="scenario" />
               <EmptyState
                 v-else
                 title="Start a conversation"
@@ -271,7 +274,9 @@ defineExpose({
             </template>
             <template #message="{ message }">
               <PreviewTurn
-                :message="message"
+                :message="generativeHost.present(message)"
+                :block-states="generativeHost.blockStates(message.id)"
+                :host-note="generativeHost.note(message.id)"
                 :selected="selectedMessageId === message.id"
                 :meta="formatMessageMeta(message)"
                 :show-actions="showActionsFor(message)"
@@ -281,6 +286,7 @@ defineExpose({
                 :response-error="conversation.error.value"
                 @select="emit('select-message', message)"
                 @action="(item, block) => emit('action', item, block, message)"
+                @interaction="(interaction) => emit('interaction', interaction, message)"
                 @confirm="(block) => emit('confirm', block, message)"
                 @cancel="(block) => emit('cancel', block, message)"
                 @message-action="(item) => emit('message-action', item, message)"
@@ -368,9 +374,7 @@ defineExpose({
         <template #messages>
           <MessageList :messages="conversation.messages.value">
             <template #empty>
-              <div v-if="blockFetchLoading" class="pg-preview__block-loading">
-                <ProtocolBlockSkeleton kind="mixed" label="Loading blocks" />
-              </div>
+              <BlockFetchLoading v-if="blockFetchLoading" :scenario="scenario" />
               <EmptyState
                 v-else
                 title="Start a conversation"
@@ -390,7 +394,9 @@ defineExpose({
             </template>
             <template #message="{ message }">
               <PreviewTurn
-                :message="message"
+                :message="generativeHost.present(message)"
+                :block-states="generativeHost.blockStates(message.id)"
+                :host-note="generativeHost.note(message.id)"
                 :selected="selectedMessageId === message.id"
                 :meta="formatMessageMeta(message)"
                 :show-actions="showActionsFor(message)"
@@ -400,6 +406,7 @@ defineExpose({
                 :response-error="conversation.error.value"
                 @select="emit('select-message', message)"
                 @action="(item, block) => emit('action', item, block, message)"
+                @interaction="(interaction) => emit('interaction', interaction, message)"
                 @confirm="(block) => emit('confirm', block, message)"
                 @cancel="(block) => emit('cancel', block, message)"
                 @message-action="(item) => emit('message-action', item, message)"
@@ -475,9 +482,7 @@ defineExpose({
         <template #messages>
           <MessageList :messages="conversation.messages.value">
             <template #empty>
-              <div v-if="blockFetchLoading" class="pg-preview__block-loading">
-                <ProtocolBlockSkeleton kind="mixed" label="Loading blocks" />
-              </div>
+              <BlockFetchLoading v-if="blockFetchLoading" :scenario="scenario" />
               <EmptyState
                 v-else
                 title="Start a conversation"
@@ -497,7 +502,9 @@ defineExpose({
             </template>
             <template #message="{ message }">
               <PreviewTurn
-                :message="message"
+                :message="generativeHost.present(message)"
+                :block-states="generativeHost.blockStates(message.id)"
+                :host-note="generativeHost.note(message.id)"
                 :selected="selectedMessageId === message.id"
                 :meta="formatMessageMeta(message)"
                 :show-actions="showActionsFor(message)"
@@ -507,6 +514,7 @@ defineExpose({
                 :response-error="conversation.error.value"
                 @select="emit('select-message', message)"
                 @action="(item, block) => emit('action', item, block, message)"
+                @interaction="(interaction) => emit('interaction', interaction, message)"
                 @confirm="(block) => emit('confirm', block, message)"
                 @cancel="(block) => emit('cancel', block, message)"
                 @message-action="(item) => emit('message-action', item, message)"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ActionRegistry, createId } from '@convui/core'
-import type { ActionItem, ActionResult, Block, Message, StreamEvent } from '@convui/protocol'
+import type { ActionItem, Block, Message, StreamEvent } from '@convui/protocol'
 import { ConversationProvider } from '@convui/vue'
 import { type AttachmentItem, type SuggestionItem, type ThemeName } from '@convui/ui'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -28,6 +28,7 @@ import {
   type PendingConfirmation,
 } from './pendingConfirmation'
 import { createBlockFetchLoadingState } from './blockFetchLoading'
+import { createGenerativeHost } from './generativeHost'
 import {
   RESPONSE_SPEED_OPTIONS,
   type CompositionMode,
@@ -220,6 +221,7 @@ function simulateHostUpload(items: AttachmentItem[]) {
 }
 
 onBeforeUnmount(() => {
+  generativeHost.reset()
   stopUploadSimulation()
   resetBlockFetchLoading()
   if (toastTimer) clearTimeout(toastTimer)
@@ -275,6 +277,32 @@ actionRegistry.register('delete_demo', {
     pendingDelete.value = null
     return { actionId: 'delete_demo', status: 'ok', message: 'Deleted' }
   },
+})
+
+for (const [actionId, message] of [
+  ['open-project', 'Project opened in the demo host'],
+  ['view-service', 'Service opened in the demo host'],
+] as const) {
+  actionRegistry.register(actionId, {
+    handler: async () => {
+      showToast(message)
+      return { actionId, status: 'ok', message }
+    },
+  })
+}
+
+actionRegistry.register('deploy_prod', {
+  requiresConfirmation: true,
+  handler: async () => ({
+    actionId: 'deploy_prod',
+    status: 'ok',
+    message: 'Deployment simulated. Nothing was deployed.',
+  }),
+})
+
+const generativeHost = createGenerativeHost({
+  approvalActionIds: ['deploy_prod'],
+  report: ({ label, detail }) => pushEvent({ kind: 'interaction', label, detail }),
 })
 
 const isDark = computed(() => theme.value === 'dark')
@@ -354,11 +382,22 @@ watch(trackedMessageCount, (length, previous) => {
   if (length > prev) floatingUnread.value += length - prev
 })
 
+/** Send, then open the pending invocation of approvals in completed messages. */
+async function sendMessage(conversation: ConversationApi, send: () => Promise<void>) {
+  await send()
+  for (const message of conversation.messages.value) {
+    if (completedMessageIds.value.has(message.id)) {
+      await generativeHost.bindApprovals(message, conversation)
+    }
+  }
+}
+
 async function runScenario(next: PlaygroundScenario, conversation: ConversationApi) {
   if (conversation.isStreaming.value) return
   scenario.value = next
   transport.scenario = next
   conversation.clear()
+  generativeHost.reset()
   resetMessageActionTracking()
   selectedMessageId.value = null
   pendingDelete.value = null
@@ -415,11 +454,11 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
     const completed = await runBlockFetchLoading(delayMs)
     if (!completed || scenario.value !== next) return
     pushEvent({ kind: 'session', label: 'loading.skeleton', detail: 'clear' })
-    await conversation.send(prompts[next])
+    await sendMessage(conversation, () => conversation.send(prompts[next]))
     return
   }
 
-  await conversation.send(prompts[next])
+  await sendMessage(conversation, () => conversation.send(prompts[next]))
 }
 
 function onScenarioSelect(next: PlaygroundScenario, conversation: ConversationApi) {
@@ -445,7 +484,7 @@ async function onComposerSubmit(value: string, conversation: ConversationApi) {
     stopUploadSimulation()
     attachments.value = []
   }
-  await conversation.send(value)
+  await sendMessage(conversation, () => conversation.send(value))
 }
 
 function onComposerStop(conversation: ConversationApi) {
@@ -475,6 +514,7 @@ function onAttachmentsUpdate(items: AttachmentItem[]) {
 
 function clearConversationSession(conversation: ConversationApi) {
   conversation.clear()
+  generativeHost.reset()
   resetMessageActionTracking()
   selectedMessageId.value = null
   pendingDelete.value = null
@@ -517,9 +557,7 @@ async function handleAction(
         payload: item.payload,
       })
     ) {
-      const result = (await conversation.confirmAction(
-        pendingDelete.value!.invocationId,
-      )) as ActionResult
+      const result = await conversation.confirmAction(pendingDelete.value!.invocationId)
       pendingDelete.value = null
       pushEvent({
         kind: 'action',
@@ -529,12 +567,12 @@ async function handleAction(
       return
     }
 
-    const result = (await conversation.runAction({
+    const result = await conversation.runAction({
       actionId: item.id,
       messageId: message.id,
       blockId: block.id,
       payload: item.payload,
-    })) as ActionResult
+    })
 
     if (result.status === 'pending_confirmation' && result.invocationId) {
       const binding = resolveConfirmationBlockBinding(message, item.id)
@@ -589,7 +627,7 @@ async function handleConfirm(block: Block, message: Message, conversation: Conve
   }
   actionBusy.value = true
   try {
-    const result = (await conversation.confirmAction(pending!.invocationId)) as ActionResult
+    const result = await conversation.confirmAction(pending!.invocationId)
     pendingDelete.value = null
     pushEvent({
       kind: 'action',
@@ -611,7 +649,7 @@ function handleCancel(block: Block, message: Message, conversation: Conversation
       confirmationBlockId: block.id,
     })
   ) {
-    const result = conversation.cancelAction(pending!.invocationId) as ActionResult | null
+    const result = conversation.cancelAction(pending!.invocationId)
     pushEvent({
       kind: 'action',
       label: `cancel ${block.data.actionId}`,
@@ -644,7 +682,7 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
   }
   transport.queueEvents(messageToStreamEvents(fresh))
   pushEvent({ kind: 'session', label: 'message.inject', detail: fresh.id })
-  await conversation.send('(injected from editor)')
+  await sendMessage(conversation, () => conversation.send('(injected from editor)'))
   selectedMessageId.value = fresh.id
 }
 
@@ -696,6 +734,7 @@ applyResponseSpeed('normal')
                 :composition="composition"
                 :scenario="scenario"
                 :conversation="conversation"
+                :generative-host="generativeHost"
                 :suggestions="playgroundSuggestions"
                 :selected-message-id="selectedMessageId"
                 :floating-unread="floatingUnread"
@@ -709,6 +748,10 @@ applyResponseSpeed('normal')
                 @update:attachments="onAttachmentsUpdate"
                 @attachment-reject="onAttachmentReject"
                 @action="(item, block, message) => handleAction(item, block, message, conversation)"
+                @interaction="
+                  (interaction, message) =>
+                    generativeHost.handle(interaction, message, conversation)
+                "
                 @confirm="(block, message) => handleConfirm(block, message, conversation)"
                 @cancel="(block, message) => handleCancel(block, message, conversation)"
                 @run-demo="runScenario('overview', conversation)"
@@ -723,7 +766,7 @@ applyResponseSpeed('normal')
                     showToast(item.label)
                   }
                 "
-                @retry="conversation.retry()"
+                @retry="sendMessage(conversation, () => conversation.retry())"
               />
             </PreviewStage>
           </main>
@@ -753,8 +796,8 @@ applyResponseSpeed('normal')
             </template>
             <template #json>
               <JsonInspectorPanel
-                :message="inspectedMessage(conversation.messages.value)"
-                :messages="conversation.messages.value"
+                :message="inspectedMessage(conversation.messages.value.map(generativeHost.present))"
+                :messages="conversation.messages.value.map(generativeHost.present)"
                 @inject="(msg) => injectMessage(msg, conversation)"
                 @select-message="(id) => (selectedMessageId = id)"
               />

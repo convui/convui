@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { CustomBlock } from '@convui/protocol'
-import { computed } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 
 import Button from '../components/Button.vue'
 import Selection from '../components/Selection.vue'
+import type { GenerativeIntent } from './interactions'
 import { parseGenerativePayload } from './parse'
 import type { ChoicePayload } from './schemas'
 
@@ -15,7 +16,12 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:selected': [ids: string[]]
   commit: [ids: string[]]
+  interaction: [intent: GenerativeIntent<'choice'>]
 }>()
+
+/** Per instance: two renders of the same block must not share a native radio group. */
+const groupName = useId()
+const optionsRef = ref<HTMLElement | null>(null)
 
 const payload = computed((): ChoicePayload | null => {
   if (props.block) {
@@ -37,21 +43,48 @@ function isSelected(id: string): boolean {
   return selectedSet.value.has(id)
 }
 
+/** A single choice needs an answer; a multiple choice may be left empty. */
+const continueDisabled = computed(
+  () =>
+    payload.value?.invalid === true ||
+    (payload.value?.mode === 'single' && selectedIds.value.length === 0),
+)
+
+function select(ids: string[]) {
+  emit('update:selected', ids)
+  emit('interaction', { intent: 'select', payload: { selected: ids } })
+  void restoreControlledState()
+}
+
+/**
+ * Selection is controlled. Checking a radio natively unchecks its siblings, so
+ * when the host keeps the previous answer every input is put back in sync.
+ */
+async function restoreControlledState() {
+  await nextTick()
+  for (const input of optionsRef.value?.querySelectorAll('input') ?? []) {
+    input.checked = isSelected(input.value)
+  }
+}
+
 function toggle(id: string, checked: boolean) {
   const data = payload.value
   if (!data) return
   if (data.mode === 'single') {
-    emit('update:selected', checked ? [id] : [])
+    select(checked ? [id] : [])
     return
   }
   const next = new Set(data.selected ?? [])
   if (checked) next.add(id)
   else next.delete(id)
-  emit('update:selected', [...next])
+  select([...next])
 }
 
 function onContinue() {
-  emit('commit', [...selectedIds.value])
+  if (continueDisabled.value) return
+  const ids = [...selectedIds.value]
+  emit('commit', ids)
+  emit('interaction', { intent: 'commit', payload: { selected: ids } })
 }
 </script>
 
@@ -67,7 +100,12 @@ function onContinue() {
     <template v-if="payload">
       <h3 class="convui-gblock-choice__title">{{ payload.title }}</h3>
       <p v-if="payload.description" class="convui-gblock-choice__desc">{{ payload.description }}</p>
-      <div class="convui-gblock-choice__options" role="group" :aria-label="payload.title">
+      <div
+        ref="optionsRef"
+        class="convui-gblock-choice__options"
+        :role="payload.mode === 'single' ? 'radiogroup' : 'group'"
+        :aria-label="payload.title"
+      >
         <div
           v-for="option in payload.options"
           :key="option.id"
@@ -76,7 +114,7 @@ function onContinue() {
         >
           <Selection
             :type="payload.mode === 'single' ? 'radio' : 'checkbox'"
-            :name="block?.id ?? 'convui-choice'"
+            :name="groupName"
             :label="option.label"
             :value="option.id"
             :model-value="isSelected(option.id)"
@@ -101,7 +139,7 @@ function onContinue() {
           variant="primary"
           size="md"
           icon-end="chevron-right"
-          :disabled="payload.invalid === true"
+          :disabled="continueDisabled"
           @click="onContinue"
         >
           {{ payload.continueLabel ?? 'Continue' }}

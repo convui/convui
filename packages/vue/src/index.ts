@@ -38,6 +38,15 @@ export { MessageRenderer } from './components/MessageRenderer'
 export { ConversationProvider } from './components/ConversationProvider'
 export type { ConversationProviderSlots } from './components/ConversationProvider'
 
+// --- Custom block interactions (F06.1) ---------------------------------------
+export { createBlockInteraction, getBlockHostState } from './interaction'
+export type {
+  BlockHostStates,
+  BlockInteraction,
+  BlockInteractionDraft,
+  MessageInteraction,
+} from './interaction'
+
 // --- Stable: Vue block component registry ------------------------------------
 export {
   BlockComponentRegistry,

@@ -275,7 +275,7 @@ describe('Choice', () => {
 })
 
 describe('Approval', () => {
-  test('pending emits approve/confirm and reject/cancel aliases', async () => {
+  test('pending emits approve / reject without confirmation aliases', async () => {
     const wrapper = mount(Approval, {
       props: {
         data: {
@@ -289,14 +289,15 @@ describe('Approval', () => {
     expect(wrapper.find('.convui-gblock-approval__detail-code').text()).toBe('publish_report')
     await wrapper.find('[data-approval-approve]').trigger('click')
     expect(wrapper.emitted('approve')).toHaveLength(1)
-    expect(wrapper.emitted('confirm')).toHaveLength(1)
     await wrapper.find('[data-approval-reject]').trigger('click')
     expect(wrapper.emitted('reject')).toHaveLength(1)
-    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    // F06.1 R2: these names belong to ConfirmationBlock.
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    expect(wrapper.emitted('cancel')).toBeUndefined()
     wrapper.unmount()
   })
 
-  test('approved and rejected copy with Done / Revise actions', async () => {
+  test('host-approved and host-rejected copy with Done / Revise actions', async () => {
     const approved = mount(Approval, {
       props: {
         data: {
@@ -305,6 +306,7 @@ describe('Approval', () => {
           detail: { code: 'deploy.prod', meta: { build: '1.4.2', env: 'production' } },
           approvedMessage: 'This action was authorized by you.',
         },
+        hostState: { status: 'approved' },
       },
     })
     expect(approved.text()).toContain('authorized by you')
@@ -312,7 +314,7 @@ describe('Approval', () => {
     expect(approved.find('.convui-gblock-approval__detail-meta').text()).toContain('build: 1.4.2')
     await approved.find('[data-approval-done]').trigger('click')
     expect(approved.emitted('done')).toHaveLength(1)
-    expect(approved.emitted('cancel')).toHaveLength(1)
+    expect(approved.emitted('cancel')).toBeUndefined()
     approved.unmount()
 
     const rejected = mount(Approval, {
@@ -321,6 +323,7 @@ describe('Approval', () => {
           state: 'rejected',
           title: 'Deploy to production?',
         },
+        hostState: { status: 'rejected' },
       },
     })
     expect(rejected.text()).toContain('No action was executed.')
@@ -495,10 +498,8 @@ describe('DataTable', () => {
           columns: ['Task', 'Due', 'Status'],
           rows: [['API review', 'Jan 04', 'Ready']],
           statusTokens: { Ready: 'success' },
-          filters: [
-            { id: 'status', label: 'All statuses' },
-            { id: 'sort-due', label: 'Sort by due date' },
-          ],
+          filters: [{ id: 'status', label: 'All statuses' }],
+          sorts: [{ id: 'due', label: 'Sort by due date' }],
           pageLabel: 'Page 1 of 4',
           hasNext: true,
         },
@@ -510,7 +511,7 @@ describe('DataTable', () => {
     await buttons[0]!.trigger('click')
     expect(wrapper.emitted('filter')?.[0]?.[0]).toBe('status')
     await buttons[1]!.trigger('click')
-    expect(wrapper.emitted('sort')).toHaveLength(1)
+    expect(wrapper.emitted('sort')).toEqual([['due']])
     await buttons[2]!.trigger('click')
     expect(wrapper.emitted('next')).toHaveLength(1)
     wrapper.unmount()

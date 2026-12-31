@@ -4,6 +4,7 @@
  * copies identical to the first ```vue block of each guide, so an example that
  * drifts from the public contracts fails `pnpm typecheck`.
  */
+import { GENERATIVE_BLOCK_NAMES } from '@convui/ui'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,6 +19,21 @@ function firstVueBlock(markdownPath: string): string {
   if (!match?.[1]) throw new Error(`No vue block in ${markdownPath}`)
   return match[1]
 }
+
+/** F06.1 — generative pages, with the `data.name` / skeleton kind each documents. */
+const GENERATIVE_PAGES = [
+  ['entity-card', 'entity-card', 'EntityCard'],
+  ['chart', 'chart', 'Chart'],
+  ['form-block', 'form', 'Form'],
+  ['choice', 'choice', 'Choice'],
+  ['attachment-block', 'attachment', 'AttachmentBlock'],
+  ['references', 'references', 'References'],
+  ['steps', 'steps', 'Steps'],
+  ['approval', 'approval', 'Approval'],
+  ['schedule', 'schedule', 'Schedule'],
+  ['data-table', 'data-table', 'DataTable'],
+  ['custom-renderer', 'custom-renderer', 'CustomRenderer'],
+] as const
 
 describe('guide Vue examples are compiled fixtures', () => {
   test.each([
@@ -58,6 +74,17 @@ describe('guide Vue examples are compiled fixtures', () => {
     expect(copy).toBe(firstVueBlock(page))
   })
 
+  test.each(GENERATIVE_PAGES)('F06 generative: %s usage example', (page, _kind, component) => {
+    const copy = readFileSync(join(here, '..', `fixtures/docs/Docs${component}Example.vue`), 'utf8')
+    expect(copy).toBe(firstVueBlock(`apps/docs/components/${page}.md`))
+  })
+
+  test('message interaction example', () => {
+    const source = readFileSync(join(repoRoot, 'apps/docs/components/message.md'), 'utf8')
+    const copy = readFileSync(join(here, '../fixtures/docs/DocsMessageInteractionExample.vue'))
+    expect(source).toContain(`\`\`\`vue\n${copy.toString()}\`\`\``)
+  })
+
   test.each(['apps/docs/guide/usage.md', 'apps/docs/guide/getting-started.md'])(
     '%s never confirms in the pending_confirmation handler',
     (guide) => {
@@ -69,4 +96,19 @@ describe('guide Vue examples are compiled fixtures', () => {
       expect(block).toContain('function onUserCancel')
     },
   )
+})
+
+describe('generative pages document their own skeleton', () => {
+  test('every generative block has a page', () => {
+    expect(GENERATIVE_PAGES.map(([, kind]) => kind).sort()).toEqual(
+      [...GENERATIVE_BLOCK_NAMES].sort(),
+    )
+  })
+
+  test.each(GENERATIVE_PAGES)('%s uses kind %s', (page, kind) => {
+    const source = readFileSync(join(repoRoot, `apps/docs/components/${page}.md`), 'utf8')
+    const kinds = [...source.matchAll(/<GenerativeBlockSkeleton[^>]*\bkind="([^"]+)"/g)]
+    expect(kinds.map((match) => match[1])).toEqual([kind])
+    expect(source).not.toContain('ProtocolBlockSkeleton')
+  })
 })

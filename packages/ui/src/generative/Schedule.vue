@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { CustomBlock } from '@convui/protocol'
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import Button from '../components/Button.vue'
 import Icon from '../components/Icon.vue'
+import type { GenerativeIntent } from './interactions'
 import { parseGenerativePayload } from './parse'
 import type { SchedulePayload } from './schemas'
 
@@ -18,7 +19,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   'select-date': [date: string]
   'select-time': [id: string]
+  /** Slot chosen in the UI. Not a ConfirmationBlock answer. */
   confirm: []
+  interaction: [intent: GenerativeIntent<'schedule'>]
 }>()
 
 const payload = computed((): SchedulePayload | null => {
@@ -46,6 +49,160 @@ const days = computed(() => payload.value?.days ?? [])
 const times = computed(() => payload.value?.times ?? [])
 
 const listItems = computed(() => payload.value?.items ?? [])
+
+type ScheduleDay = NonNullable<SchedulePayload['days']>[number]
+
+const DAYS_PER_WEEK = 7
+
+const weeks = computed(() => {
+  const rows: ScheduleDay[][] = []
+  for (let i = 0; i < days.value.length; i += DAYS_PER_WEEK) {
+    rows.push(days.value.slice(i, i + DAYS_PER_WEEK))
+  }
+  return rows
+})
+
+function isSelectable(day: ScheduleDay): boolean {
+  return day.available !== false && day.label !== ''
+}
+
+const selectedDate = computed(() => days.value.find((day) => day.selected)?.date)
+const selectedTime = computed(() => times.value.find((slot) => slot.selected)?.id)
+
+/** A day is required, and a time too when times are offered. */
+const canConfirm = computed(
+  () =>
+    selectedDate.value !== undefined &&
+    (times.value.length === 0 || selectedTime.value !== undefined),
+)
+
+// Roving tabindex: one tab stop per widget, arrows move inside it.
+const focusedDate = ref<string>()
+const focusedTime = ref<string>()
+
+function tabStop(
+  ids: string[],
+  focused: string | undefined,
+  selected: string | undefined,
+): string | undefined {
+  if (focused !== undefined && ids.includes(focused)) return focused
+  return selected ?? ids[0]
+}
+
+const selectableTimes = computed(() =>
+  times.value.filter((slot) => !slot.disabled).map((slot) => slot.id),
+)
+const dateTabStop = computed(() =>
+  tabStop(
+    days.value.filter(isSelectable).map((day) => day.date),
+    focusedDate.value,
+    selectedDate.value,
+  ),
+)
+const timeTabStop = computed(() =>
+  tabStop(selectableTimes.value, focusedTime.value, selectedTime.value),
+)
+
+/** Nearest selectable day from `from` in steps of `step`, or undefined at the edge. */
+function findDay(from: number, step: number): ScheduleDay | undefined {
+  for (let i = from; i >= 0 && i < days.value.length; i += step) {
+    const day = days.value[i]
+    if (day && isSelectable(day)) return day
+  }
+  return undefined
+}
+
+async function focusCell(event: KeyboardEvent, id: string) {
+  event.preventDefault()
+  const container = event.currentTarget
+  await nextTick()
+  if (!(container instanceof HTMLElement)) return
+  for (const cell of container.querySelectorAll<HTMLElement>('[data-schedule-id]')) {
+    if (cell.dataset.scheduleId === id) cell.focus()
+  }
+}
+
+/** Grid keys: arrows by day and week, Home / End within the week. */
+function dayForKey(key: string, index: number): ScheduleDay | undefined {
+  const weekStart = index - (index % DAYS_PER_WEEK)
+  const weekEnd = Math.min(weekStart + DAYS_PER_WEEK, days.value.length) - 1
+  switch (key) {
+    case 'ArrowLeft':
+      return findDay(index - 1, -1)
+    case 'ArrowRight':
+      return findDay(index + 1, 1)
+    case 'ArrowUp':
+      return findDay(index - DAYS_PER_WEEK, -DAYS_PER_WEEK)
+    case 'ArrowDown':
+      return findDay(index + DAYS_PER_WEEK, DAYS_PER_WEEK)
+    // `index` itself is selectable, so these stay within the week.
+    case 'Home':
+      return findDay(weekStart, 1)
+    case 'End':
+      return findDay(weekEnd, -1)
+    default:
+      return undefined
+  }
+}
+
+function onGridKeydown(event: KeyboardEvent) {
+  const index = days.value.findIndex((day) => day.date === dateTabStop.value)
+  const target = index < 0 ? undefined : dayForKey(event.key, index)
+  if (!target) return
+  focusedDate.value = target.date
+  void focusCell(event, target.date)
+}
+
+/** Listbox keys: arrows to the previous / next enabled time, Home / End. */
+function timeForKey(key: string, index: number): string | undefined {
+  const ids = selectableTimes.value
+  switch (key) {
+    case 'ArrowLeft':
+    case 'ArrowUp':
+      return ids[index - 1]
+    case 'ArrowRight':
+    case 'ArrowDown':
+      return ids[index + 1]
+    case 'Home':
+      return ids[0]
+    case 'End':
+      return ids.at(-1)
+    default:
+      return undefined
+  }
+}
+
+function onTimesKeydown(event: KeyboardEvent) {
+  const index = selectableTimes.value.indexOf(timeTabStop.value ?? '')
+  const target = index < 0 ? undefined : timeForKey(event.key, index)
+  if (target === undefined) return
+  focusedTime.value = target
+  void focusCell(event, target)
+}
+
+function onSelectDate(day: ScheduleDay) {
+  if (!isSelectable(day)) return
+  focusedDate.value = day.date
+  emit('select-date', day.date)
+  emit('interaction', { intent: 'select-date', payload: { date: day.date } })
+}
+
+function onSelectTime(timeId: string) {
+  focusedTime.value = timeId
+  emit('select-time', timeId)
+  emit('interaction', { intent: 'select-time', payload: { timeId } })
+}
+
+function onConfirm() {
+  const date = selectedDate.value
+  const timeId = selectedTime.value
+  if (!canConfirm.value || date === undefined) return
+  emit('confirm')
+  emit('interaction', {
+    intent: 'confirm',
+    payload: timeId === undefined ? { date } : { date, timeId },
+  })
+}
 </script>
 
 <template>
@@ -73,39 +230,46 @@ const listItems = computed(() => payload.value?.items ?? [])
       <template v-if="showCalendar">
         <div
           class="convui-gblock-schedule__calendar"
-          role="group"
+          role="grid"
           :aria-label="payload.monthLabel ?? payload.title ?? 'Calendar'"
+          @keydown="onGridKeydown"
         >
-          <div class="convui-gblock-schedule__weekdays" aria-hidden="true">
+          <div class="convui-gblock-schedule__weekdays" role="row">
             <span
               v-for="(day, index) in weekdays"
               :key="index"
               class="convui-gblock-schedule__weekday"
+              role="columnheader"
             >
               {{ day }}
             </span>
           </div>
-          <div
-            class="convui-gblock-schedule__grid"
-            role="listbox"
-            :aria-label="payload.monthLabel ?? 'Dates'"
-          >
-            <button
-              v-for="day in days"
-              :key="day.date"
-              type="button"
-              class="convui-gblock-schedule__day"
-              role="option"
-              :aria-selected="day.selected === true"
-              :aria-label="day.date"
-              :disabled="day.available === false || !day.label"
-              :data-available="day.available === false ? 'false' : 'true'"
-              :data-selected="day.selected ? 'true' : undefined"
-              :data-empty="!day.label ? 'true' : undefined"
-              @click="day.available !== false && day.label && emit('select-date', day.date)"
+          <div class="convui-gblock-schedule__grid" role="rowgroup">
+            <div
+              v-for="(week, weekIndex) in weeks"
+              :key="weekIndex"
+              class="convui-gblock-schedule__row"
+              role="row"
             >
-              {{ day.label }}
-            </button>
+              <button
+                v-for="day in week"
+                :key="day.date"
+                type="button"
+                class="convui-gblock-schedule__day"
+                role="gridcell"
+                :tabindex="day.date === dateTabStop ? 0 : -1"
+                :aria-selected="day.selected === true"
+                :aria-label="day.label ? day.date : undefined"
+                :disabled="!isSelectable(day)"
+                :data-schedule-id="day.date"
+                :data-available="day.available === false ? 'false' : 'true'"
+                :data-selected="day.selected ? 'true' : undefined"
+                :data-empty="!day.label ? 'true' : undefined"
+                @click="onSelectDate(day)"
+              >
+                {{ day.label }}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -116,7 +280,9 @@ const listItems = computed(() => payload.value?.items ?? [])
           <div
             class="convui-gblock-schedule__time-list"
             role="listbox"
-            aria-label="Available times"
+            aria-orientation="horizontal"
+            :aria-label="payload.timesLabel ?? 'Available times'"
+            @keydown="onTimesKeydown"
           >
             <button
               v-for="slot in times"
@@ -124,10 +290,12 @@ const listItems = computed(() => payload.value?.items ?? [])
               type="button"
               class="convui-gblock-schedule__time"
               role="option"
+              :tabindex="slot.id === timeTabStop ? 0 : -1"
               :aria-selected="slot.selected === true"
               :disabled="slot.disabled"
+              :data-schedule-id="slot.id"
               :data-selected="slot.selected ? 'true' : undefined"
-              @click="emit('select-time', slot.id)"
+              @click="onSelectTime(slot.id)"
             >
               {{ slot.label }}
             </button>
@@ -140,7 +308,8 @@ const listItems = computed(() => payload.value?.items ?? [])
             variant="primary"
             size="md"
             icon-start="check"
-            @click="emit('confirm')"
+            :disabled="!canConfirm"
+            @click="onConfirm"
           >
             {{ payload.confirmLabel ?? 'Confirm slot' }}
           </Button>

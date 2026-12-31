@@ -44,14 +44,14 @@ const serviceSpecimen = {
 
 const last = ref({ default: '', dark: '' })
 
-function note(theme, id) {
-  last.value[theme] = id
+function note(theme, item) {
+  last.value[theme] = `${item.id} (${item.label})`
 }
 </script>
 
 Project or service summary card from generative `entity-card` payloads. Optional
-secondary action emits `action` with the registered action id — the host must
-authorize and execute. **Implemented** (pending review and visual approval).
+secondary action emits `action` with an `ActionItem`, like
+[ActionsBlock](./actions-block) — the host must authorize and execute. **Implemented** (pending review and visual approval).
 
 Overview: [Generative Blocks](/design-system/generative-blocks).
 
@@ -60,7 +60,7 @@ Overview: [Generative Blocks](/design-system/generative-blocks).
 <ThemeCompare direction="column">
   <template #default="{ theme }">
     <div class="convui-demo__stack convui-demo__stack--wide">
-      <EntityCard :block="specimen" @action="(id) => note(theme, id)" />
+      <EntityCard :block="specimen" @action="(item) => note(theme, item)" />
       <p class="convui-demo__meta" role="status">Last action: {{ last[theme] || '—' }}</p>
     </div>
   </template>
@@ -105,7 +105,7 @@ Overview: [Generative Blocks](/design-system/generative-blocks).
 ```vue
 <script setup lang="ts">
 import { EntityCard } from '@convui/ui'
-import type { CustomBlock } from '@convui/protocol'
+import type { ActionItem, CustomBlock } from '@convui/protocol'
 
 const block: CustomBlock = {
   id: 'blk_entity_1',
@@ -121,8 +121,11 @@ const block: CustomBlock = {
   },
 }
 
-function onAction(id: string): void {
-  // Host: ActionRegistry / engine — clicking is not authorization.
+const emit = defineEmits<{ request: [actionId: string] }>()
+
+function onAction(item: ActionItem): void {
+  // Parent: runAction({ actionId, … }) — clicking is not authorization.
+  emit('request', item.id)
 }
 </script>
 
@@ -152,7 +155,10 @@ Register with `registerGenerativeBlocks` so `BlockRenderer` resolves
 
 | Event | Payload | Notes |
 | --- | --- | --- |
-| `action` | `string` (action id) | User activated the optional action button |
+| `action` | `ActionItem` (`{ id, label }`) | User activated the optional action button; `Message` forwards it as its own `action` |
+
+**Breaking (F06.1):** the payload was the action id string, which did not match
+the `ActionItem` that `Message` declares. Use `item.id`.
 
 ### Slots
 

@@ -25,7 +25,7 @@ import type {
   TableBlock as TableBlockModel,
   TextBlock as TextBlockModel,
 } from '@convui/protocol'
-import type { BlockComponentRegistry } from '@convui/vue'
+import type { BlockComponentRegistry, MessageInteraction } from '@convui/vue'
 import type { z } from 'zod'
 import type {
   ComponentOptionsMixin,
@@ -129,11 +129,15 @@ export declare const MessageList: ConvuiComponent<
 export type MessageProps = {
   message: Message
   showRole?: boolean
+  /** Host-owned state by block id, for generative blocks that accept `hostState`. */
+  blockStates?: Readonly<Record<string, GenerativeHostState>>
 }
 export type MessageEmits = {
   action: (item: ActionItem, block: Block) => void
   confirm: (block: Block) => void
   cancel: (block: Block) => void
+  /** UI intent from a custom block. Never an action request or consent by itself. */
+  interaction: (interaction: MessageInteraction, block: Block) => void
 }
 export type MessageSlots = {
   header?: (props: { message: Message; role: Message['role'] }) => VNodeChild
@@ -865,6 +869,7 @@ export type DataTablePayload = {
   filterLabel?: string
   sortLabel?: string
   filters?: { id: string; label: string }[]
+  sorts?: { id: string; label: string }[]
   pageLabel?: string
   hasNext?: boolean
   nextLabel?: string
@@ -923,9 +928,93 @@ export declare function parseGenerativePayload<TName extends GenerativeBlockName
 export type RegisterGenerativeBlocksOptions = {
   blockRegistry: BlockRegistry
   blockComponents: BlockComponentRegistry
+  /** Only these names are registered; an empty list registers none. Omit for all. */
   include?: readonly GenerativeBlockName[]
+  /**
+   * What to do when a name already has a different schema or component:
+   * `error` (default) throws before registering anything, `skip` keeps the
+   * consumer registration, `replace` overwrites schema and component.
+   */
+  onConflict?: 'error' | 'skip' | 'replace'
 }
-export declare function registerGenerativeBlocks(options: RegisterGenerativeBlocksOptions): void
+export type RegisterGenerativeBlocksResult = {
+  registered: readonly GenerativeBlockName[]
+  skipped: readonly GenerativeBlockName[]
+}
+export declare function registerGenerativeBlocks(
+  options: RegisterGenerativeBlocksOptions,
+): RegisterGenerativeBlocksResult
+
+/** Intents each interactive generative block emits as `interaction`. */
+type GenerativeIntentMap = {
+  form:
+    | { intent: 'submit'; payload: { values: Record<string, string> } }
+    | { intent: 'cancel' }
+    | { intent: 'done' }
+  choice:
+    | { intent: 'select'; payload: { selected: string[] } }
+    | { intent: 'commit'; payload: { selected: string[] } }
+  attachment:
+    | { intent: 'browse' }
+    | { intent: 'cancel'; payload: { itemId?: string | undefined } }
+    | { intent: 'remove'; payload: { itemId: string } }
+    | { intent: 'retry'; payload: { itemId?: string | undefined } }
+  approval:
+    | { intent: 'approve'; payload: { invocationId?: string | undefined } }
+    | { intent: 'reject'; payload: { invocationId?: string | undefined } }
+    | { intent: 'done' }
+    | { intent: 'revise' }
+  schedule:
+    | { intent: 'select-date'; payload: { date: string } }
+    | { intent: 'select-time'; payload: { timeId: string } }
+    | { intent: 'confirm'; payload: { date: string; timeId?: string | undefined } }
+  'data-table':
+    | { intent: 'filter'; payload: { filterId?: string | undefined } }
+    | { intent: 'sort'; payload: { sortId?: string | undefined } }
+    | { intent: 'next' }
+}
+export type InteractiveGenerativeBlockName = keyof GenerativeIntentMap
+export type GenerativeIntent<TName extends InteractiveGenerativeBlockName> =
+  GenerativeIntentMap[TName]
+
+/** Typed interaction with block and message identity, discriminated by `name` and `intent`. */
+export type GenerativeInteraction = {
+  [K in InteractiveGenerativeBlockName]: GenerativeIntent<K> & {
+    messageId: string
+    blockId: string
+    name: K
+  }
+}[InteractiveGenerativeBlockName]
+
+export type ParseGenerativeInteractionResult =
+  { ok: true; interaction: GenerativeInteraction } | { ok: false; reason: string }
+
+/**
+ * Validate an interaction received from `Message` against the block the host
+ * holds for that id. Success means well-formed and consistent, never authorized.
+ */
+export declare function parseGenerativeInteraction(
+  value: MessageInteraction,
+  block: Block,
+): ParseGenerativeInteractionResult
+
+/** Lifecycle of a form submission, as decided by the host. */
+export type FormHostState = {
+  status: 'ready' | 'submitting' | 'invalid' | 'submitted' | 'error'
+  /** Success text (`submitted`) or form-level error (`invalid` / `error`). */
+  message?: string
+  /** Field errors by field id. */
+  errors?: Record<string, string>
+}
+/**
+ * State of an approval, derived by the host from `ActionRegistry` results.
+ * `pending` and `executing` require the invocation the decision is bound to.
+ */
+export type ApprovalHostState =
+  | { status: 'pending' | 'executing'; invocationId: string; message?: string }
+  | { status: 'approved' | 'rejected' | 'error'; invocationId?: string; message?: string }
+/** State accepted by `Message` `block-states`, keyed by block id. */
+export type GenerativeHostState = FormHostState | ApprovalHostState
 
 export type GenerativeBlockProps<TPayload> = {
   block?: CustomBlockModel
@@ -933,7 +1022,7 @@ export type GenerativeBlockProps<TPayload> = {
 }
 
 export type EntityCardEmits = {
-  action: (id: string) => void
+  action: (item: ActionItem) => void
 }
 export declare const EntityCard: ConvuiComponent<
   GenerativeBlockProps<EntityCardPayload>,
@@ -947,12 +1036,20 @@ export type FormEmits = {
   cancel: () => void
   done: () => void
   action: (item: ActionItem) => void
+  interaction: (intent: GenerativeIntent<'form'>) => void
 }
-export declare const Form: ConvuiComponent<GenerativeBlockProps<FormPayload>, FormEmits>
+export type FormProps = GenerativeBlockProps<FormPayload> & {
+  /** Host answer to the submission; takes precedence over the payload `state`. */
+  hostState?: FormHostState
+  /** Milliseconds to wait for a host answer before the form can be sent again. */
+  submitTimeout?: number
+}
+export declare const Form: ConvuiComponent<FormProps, FormEmits>
 
 export type ChoiceEmits = {
   'update:selected': (ids: string[]) => void
   commit: (ids: string[]) => void
+  interaction: (intent: GenerativeIntent<'choice'>) => void
 }
 export declare const Choice: ConvuiComponent<GenerativeBlockProps<ChoicePayload>, ChoiceEmits>
 
@@ -961,6 +1058,7 @@ export type AttachmentBlockEmits = {
   cancel: () => void
   retry: () => void
   remove: (id: string) => void
+  interaction: (intent: GenerativeIntent<'attachment'>) => void
 }
 export declare const AttachmentBlock: ConvuiComponent<
   GenerativeBlockProps<AttachmentPayload>,
@@ -973,24 +1071,33 @@ export declare const Steps: ConvuiComponent<GenerativeBlockProps<StepsPayload>>
 export type ApprovalEmits = {
   approve: () => void
   reject: () => void
-  confirm: () => void
-  cancel: () => void
   done: () => void
   revise: () => void
+  interaction: (intent: GenerativeIntent<'approval'>) => void
 }
-export declare const Approval: ConvuiComponent<GenerativeBlockProps<ApprovalPayload>, ApprovalEmits>
+export type ApprovalProps = GenerativeBlockProps<ApprovalPayload> & {
+  /**
+   * State the host derived from its ActionRegistry. Only this can show an
+   * approval as approved, rejected or bound to an invocation.
+   */
+  hostState?: ApprovalHostState
+}
+export declare const Approval: ConvuiComponent<ApprovalProps, ApprovalEmits>
 
 export type ScheduleEmits = {
   'select-date': (date: string) => void
   'select-time': (id: string) => void
+  /** Slot chosen in the UI. Not a ConfirmationBlock answer. */
   confirm: () => void
+  interaction: (intent: GenerativeIntent<'schedule'>) => void
 }
 export declare const Schedule: ConvuiComponent<GenerativeBlockProps<SchedulePayload>, ScheduleEmits>
 
 export type DataTableEmits = {
   filter: (id?: string) => void
-  sort: () => void
+  sort: (id?: string) => void
   next: () => void
+  interaction: (intent: GenerativeIntent<'data-table'>) => void
 }
 export declare const DataTable: ConvuiComponent<
   GenerativeBlockProps<DataTablePayload>,

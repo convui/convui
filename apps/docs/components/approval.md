@@ -2,7 +2,7 @@
 
 <script setup>
 import { reactive } from 'vue'
-import { ProtocolBlockSkeleton, Approval } from '@convui/ui'
+import { GenerativeBlockSkeleton, Approval } from '@convui/ui'
 
 const pending = {
   id: 'blk_appr_1',
@@ -32,7 +32,6 @@ const approved = {
         code: 'deploy.prod',
         meta: { build: '1.4.2', env: 'production' },
       },
-      approvedMessage: 'This action was authorized by you.',
       doneLabel: 'Done',
     },
   },
@@ -46,22 +45,36 @@ const rejected = {
     payload: {
       state: 'rejected',
       title: 'Deploy to production?',
-      rejectedMessage: 'No action was executed.',
       reviseLabel: 'Revise request',
     },
   },
 }
 
 const last = reactive({ default: '', dark: '' })
+// Simulated host. A real one takes the id from `runAction` and the result from
+// `confirmAction` / `cancelAction`.
+const waiting = { status: 'pending', invocationId: 'inv_demo' }
+const host = reactive({ default: waiting, dark: waiting })
 
 function note(theme, kind) {
   last[theme] = kind
 }
+
+function decide(theme, status) {
+  host[theme] = { status, invocationId: 'inv_demo' }
+  note(theme, status)
+}
+
+function restart(theme, kind) {
+  host[theme] = waiting
+  note(theme, kind)
+}
 </script>
 
-Approve / reject panel from generative `approval` payloads. Emits `approve` /
-`reject` as UI intents — hosts must bind them to `ActionRegistry` / engine
-flows. AI-generated approval is **not** user consent. **Implemented**
+Approve / reject panel from generative `approval` payloads. It keeps three things
+apart: the **intent** (the user pressed Approve), the **consent** (the host
+resolved a pending invocation) and the **result** (what the registry returned).
+AI-generated approval is **not** user consent. **Implemented**
 (pending review and visual approval).
 
 Related: protocol [ConfirmationBlock](./confirmation-block) ·
@@ -70,15 +83,18 @@ Related: protocol [ConfirmationBlock](./confirmation-block) ·
 
 ## Demo
 
-Pending (Figma Approval `34:324` — no detail block):
+Pending (Figma Approval `34:324` — no detail block), with a simulated host:
 
 <ThemeCompare direction="column">
   <template #default="{ theme }">
     <div class="convui-demo__stack convui-demo__stack--wide">
       <Approval
         :block="pending"
-        @approve="() => note(theme, 'approve')"
-        @reject="() => note(theme, 'reject')"
+        :host-state="host[theme]"
+        @approve="() => decide(theme, 'approved')"
+        @reject="() => decide(theme, 'rejected')"
+        @done="() => restart(theme, 'done')"
+        @revise="() => restart(theme, 'revise')"
       />
       <p class="convui-demo__meta" role="status">Last emit: {{ last[theme] || '—' }}</p>
     </div>
@@ -87,17 +103,20 @@ Pending (Figma Approval `34:324` — no detail block):
 
 ## States
 
-Approved (detail + Done) and Rejected (Revise request):
+Approved (detail + Done) and Rejected (Revise request), as reported by the host
+through `hostState`:
 
 <ThemeCompare direction="column">
   <template #default="{ theme }">
     <div class="convui-demo__stack convui-demo__stack--wide">
       <Approval
         :block="approved"
+        :host-state="{ status: 'approved' }"
         @done="() => note(theme, 'done')"
       />
       <Approval
         :block="rejected"
+        :host-state="{ status: 'rejected' }"
         @revise="() => note(theme, 'revise')"
       />
       <p class="convui-demo__meta" role="status">Last emit: {{ last[theme] || '—' }}</p>
@@ -105,8 +124,28 @@ Approved (detail + Done) and Rejected (Revise request):
   </template>
 </ThemeCompare>
 
-Header icons: info (pending), check (approved), close (rejected). Detail is
-shown when present (typical for approved).
+Header icons: info (pending, unverified), check (approved), close (rejected).
+Detail is shown when present (typical for approved).
+
+| `hostState` | Shows |
+| --- | --- |
+| `pending` + `invocationId` | Approve / Reject |
+| `executing` + `invocationId` | Approve loading, Reject disabled |
+| `approved` / `rejected` | Result and Done / Revise |
+| `error` | `message` as an alert; Approve / Reject only while an `invocationId` is still bound, otherwise Revise |
+| omitted, payload `pending` | Approve / Reject, with no invocation in the intent |
+| omitted, payload `approved` / `rejected` | Unverified report |
+
+### Result claimed by the model
+
+A payload with `state: 'approved'` proves nothing. Without `hostState` the block
+says so, and its `approvedMessage` / `rejectedMessage` are not shown:
+
+<ThemeCompare direction="column">
+  <div class="convui-demo__stack convui-demo__stack--wide">
+    <Approval :block="approved" />
+  </div>
+</ThemeCompare>
 
 ## Custom envelope
 
@@ -132,8 +171,11 @@ shown when present (typical for approved).
 
 ```vue
 <script setup lang="ts">
-import { Approval } from '@convui/ui'
+import { Approval, type ApprovalHostState } from '@convui/ui'
 import type { CustomBlock } from '@convui/protocol'
+
+const props = defineProps<{ hostState?: ApprovalHostState }>()
+const emit = defineEmits<{ confirm: [invocationId: string]; cancel: [invocationId: string] }>()
 
 const block: CustomBlock = {
   id: 'blk_appr_1',
@@ -149,15 +191,37 @@ const block: CustomBlock = {
   },
 }
 
+// Parent: confirmAction(invocationId) / cancelAction(invocationId), then a new hostState.
 function onApprove(): void {
-  // Host: ActionRegistry / confirmAction — not the generative payload alone.
+  if (props.hostState?.status === 'pending') emit('confirm', props.hostState.invocationId)
+}
+
+function onReject(): void {
+  if (props.hostState?.status === 'pending') emit('cancel', props.hostState.invocationId)
 }
 </script>
 
 <template>
-  <Approval :block="block" @approve="onApprove" @reject="() => {}" />
+  <Approval :block="block" :host-state="hostState" @approve="onApprove" @reject="onReject" />
 </template>
 ```
+
+### Binding to an invocation
+
+1. The host decides which `actionId` values an approval may ask for, and
+   registers each one with `requiresConfirmation: true`.
+2. When the message completes, the host calls `runAction({ actionId, messageId,
+   blockId })`. The registry answers `pending_confirmation` with an
+   `invocationId`; nothing has run yet.
+3. The host passes `{ status: 'pending', invocationId }` through `Message`
+   [`block-states`](./message#host-state).
+4. On `approve` / `reject`, the host checks that message, block, action and
+   `invocationId` match its own pending record, removes the record, and calls
+   `confirmAction` / `cancelAction`.
+5. The returned status becomes the next `hostState`.
+
+`done` and `revise` only dismiss or reopen the request in the UI. They must not
+confirm or cancel an invocation.
 
 ## API
 
@@ -167,6 +231,7 @@ function onApprove(): void {
 | --- | --- | --- | --- |
 | `block` | `CustomBlock` | — | Prefer in streams |
 | `data` | `ApprovalPayload` | — | Standalone when `block` is omitted |
+| `hostState` | `ApprovalHostState` | — | State derived from `ActionRegistry`; never read from the payload |
 
 `ApprovalPayload`: `state` (`pending` \| `approved` \| `rejected`), `title`,
 optional `message`, `detail` (`code` + `meta`), result messages, button labels
@@ -177,12 +242,15 @@ optional `message`, `detail` (`code` + `meta`), result messages, button labels
 
 | Event | Payload | Notes |
 | --- | --- | --- |
-| `approve` | — | Primary when `state === 'pending'` |
-| `reject` | — | Secondary when `state === 'pending'` |
-| `confirm` | — | Alias of `approve` |
-| `cancel` | — | Alias of `reject`; also Done dismiss |
-| `done` | — | Approved Done button |
-| `revise` | — | Rejected Revise request |
+| `approve` | — | Approve button |
+| `reject` | — | Reject button |
+| `done` | — | Done button; never answers an invocation |
+| `revise` | — | Revise button; never answers an invocation |
+| `interaction` | `{ intent, payload? }` | The same intents, for `Message`; `approve` / `reject` carry the bound `invocationId` |
+
+**Breaking (F06.1):** the `confirm` and `cancel` aliases were removed. They were
+indistinguishable from a [ConfirmationBlock](./confirmation-block) answer once
+forwarded by `Message`. Listen to `approve` / `reject`.
 
 ### Slots
 
@@ -214,6 +282,8 @@ None. Uses [Button](./button) and [Icon](./icon).
 ## Limitations and security
 
 - Does not call the engine; hosts wire emits.
+- `invocationId` in an intent is an echo of `hostState`. Compare it with the host
+  record before acting on it.
 - `actionId` is a UI hint, not authorization.
 - Privileged operations require server-side checks.
 - AI-generated confirmation is not user consent.
@@ -221,8 +291,10 @@ None. Uses [Button](./button) and [Icon](./icon).
 ## Loading
 
 Do not flash approve/reject until the host has a real decision to bind.
-Approximate layout with ProtocolBlockSkeleton `confirmation`.
+While the block is being fetched, use
+[GenerativeBlockSkeleton](./skeleton#generative-blocks) `approval`. For a running
+decision use `hostState.status: 'executing'`, not a skeleton.
 
 <ThemeCompare direction="column">
-  <ProtocolBlockSkeleton kind="confirmation" label="Loading approval" />
+  <GenerativeBlockSkeleton kind="approval" label="Loading approval" />
 </ThemeCompare>

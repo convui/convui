@@ -22,7 +22,7 @@ const filters: { id: EventFilter; label: string }[] = [
 const filtered = computed(() => {
   if (props.filter === 'all') return props.events
   if (props.filter === 'stream') return props.events.filter((event) => event.kind === 'stream')
-  return props.events.filter((event) => event.kind === 'action' || event.kind === 'session')
+  return props.events.filter((event) => event.kind !== 'stream')
 })
 
 function formatTime(at: number): string {

@@ -2,32 +2,37 @@
 
 <script setup>
 import { reactive } from 'vue'
-import { ProtocolBlockSkeleton, Choice } from '@convui/ui'
+import { GenerativeBlockSkeleton, Choice } from '@convui/ui'
 
-const singleBlock = {
-  id: 'blk_choice_1',
-  type: 'custom',
-  data: {
-    name: 'choice',
-    payload: {
-      title: 'How should we proceed?',
-      mode: 'single',
-      options: [
-        {
-          id: 'defaults',
-          label: 'Continue with defaults',
-          description: 'Uses the recommended plan and starts immediately.',
-        },
-        {
-          id: 'customize',
-          label: 'Customize settings',
-          description: 'Review channels, roles, and notifications first.',
-        },
-      ],
-      selected: ['defaults'],
-      continueLabel: 'Continue',
+const singleSelected = reactive({ default: ['defaults'], dark: ['defaults'] })
+const committed = reactive({ default: '', dark: '' })
+
+function singleBlock(theme) {
+  return {
+    id: 'blk_choice_1',
+    type: 'custom',
+    data: {
+      name: 'choice',
+      payload: {
+        title: 'How should we proceed?',
+        mode: 'single',
+        options: [
+          {
+            id: 'defaults',
+            label: 'Continue with defaults',
+            description: 'Uses the recommended plan and starts immediately.',
+          },
+          {
+            id: 'customize',
+            label: 'Customize settings',
+            description: 'Review channels, roles, and notifications first.',
+          },
+        ],
+        selected: singleSelected[theme],
+        continueLabel: 'Continue',
+      },
     },
-  },
+  }
 }
 
 const multiSelected = reactive({
@@ -76,9 +81,16 @@ Overview: [Generative Blocks](/design-system/generative-blocks).
 Single mode (Figma Choice `34:170` — radio rows with descriptions):
 
 <ThemeCompare direction="column">
-  <div class="convui-demo__stack convui-demo__stack--wide">
-    <Choice :block="singleBlock" />
-  </div>
+  <template #default="{ theme }">
+    <div class="convui-demo__stack convui-demo__stack--wide">
+      <Choice
+        :block="singleBlock(theme)"
+        @update:selected="(ids) => (singleSelected[theme] = ids)"
+        @commit="(ids) => (committed[theme] = ids.join(', '))"
+      />
+      <p class="convui-demo__meta" role="status">Committed: {{ committed[theme] || '—' }}</p>
+    </div>
+  </template>
 </ThemeCompare>
 
 Multiple mode (independent Light / Dark selection):
@@ -98,7 +110,8 @@ Multiple mode (independent Light / Dark selection):
 ## States
 
 Set `invalid` + `invalidMessage` for host validation feedback (`aria-invalid`
-on the root; alert for the message). Continue is disabled while invalid.
+on the root; alert for the message). Continue is disabled while invalid, and in
+single mode while nothing is selected.
 
 ## Custom envelope
 
@@ -134,13 +147,14 @@ on the root; alert for the message). Continue is disabled while invalid.
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Choice } from '@convui/ui'
 import type { CustomBlock } from '@convui/protocol'
 
 const selected = ref<string[]>(['defaults'])
 
-const block = ref<CustomBlock>({
+// The payload follows the host state: the component never keeps its own selection.
+const block = computed<CustomBlock>(() => ({
   id: 'blk_choice_1',
   type: 'custom',
   data: {
@@ -163,11 +177,10 @@ const block = ref<CustomBlock>({
       selected: selected.value,
     },
   },
-})
+}))
 
 function onSelected(ids: string[]): void {
   selected.value = ids
-  // Update block payload.selected from the host.
 }
 </script>
 
@@ -189,12 +202,17 @@ function onSelected(ids: string[]): void {
 `multiple`), `options[]` (max 32; optional `description` indented under the
 label), optional `selected`, `continueLabel`, `invalid`, `invalidMessage`.
 
+The payload is rejected (status fallback) when option ids repeat, or when
+`selected` repeats an id, names an unknown or disabled option, or has more than
+one id in single mode.
+
 ### Emits
 
 | Event | Payload | Notes |
 | --- | --- | --- |
 | `update:selected` | `string[]` | Next selected option ids |
 | `commit` | `string[]` | Continue button |
+| `interaction` | `{ intent, payload }` | `select` / `commit` with `selected`; what `Message` forwards with block and message ids |
 
 ### Slots
 
@@ -211,8 +229,10 @@ multiple) inside bordered background rows.
 
 ## Accessibility
 
-- Options are grouped with `role="group"` labeled by the title.
-- Single mode uses radios; multiple uses checkboxes.
+- Single mode is a `radiogroup` of radios; multiple is a `group` of checkboxes.
+  Both are labeled by the title.
+- The radio group name is generated per instance, so two Choices with the same
+  payload on one page never share a selection.
 - Invalid message uses `role="alert"`.
 
 ## Usage guidelines
@@ -229,8 +249,8 @@ multiple) inside bordered background rows.
 
 ## Loading
 
-Approximate with ProtocolBlockSkeleton `checklist`.
+Use [GenerativeBlockSkeleton](./skeleton#generative-blocks) `choice`.
 
 <ThemeCompare direction="column">
-  <ProtocolBlockSkeleton kind="checklist" label="Loading choices" />
+  <GenerativeBlockSkeleton kind="choice" label="Loading choices" />
 </ThemeCompare>

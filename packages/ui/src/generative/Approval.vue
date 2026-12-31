@@ -4,26 +4,32 @@ import { computed } from 'vue'
 
 import Button from '../components/Button.vue'
 import Icon from '../components/Icon.vue'
+import type { ApprovalHostState } from './hostState'
+import type { GenerativeIntent } from './interactions'
 import { parseGenerativePayload } from './parse'
 import type { ApprovalPayload } from './schemas'
 
 const props = defineProps<{
   block?: CustomBlock
   data?: ApprovalPayload
+  /**
+   * State the host derived from its ActionRegistry. Only this can show an
+   * approval as approved, rejected or bound to an invocation.
+   */
+  hostState?: ApprovalHostState
 }>()
 
 /**
- * Host maps these intents to ActionRegistry — do not call confirmAction here.
- * `confirm`/`cancel` alias `approve`/`reject` so BlockRenderer onConfirm/onCancel forward.
- * Approved Done emits `done` (+ `cancel` dismiss alias); rejected Revise emits `revise`.
+ * Intents only: the user pressed a button. The host resolves consent with
+ * `confirmAction` / `cancelAction` on the bound invocation and reports the
+ * result through `hostState`. `done` and `revise` never answer an invocation.
  */
 const emit = defineEmits<{
   approve: []
   reject: []
-  confirm: []
-  cancel: []
   done: []
   revise: []
+  interaction: [intent: GenerativeIntent<'approval'>]
 }>()
 
 const payload = computed((): ApprovalPayload | null => {
@@ -38,8 +44,36 @@ const payload = computed((): ApprovalPayload | null => {
   return null
 })
 
+type ApprovalView = 'pending' | 'approved' | 'rejected' | 'unverified'
+
+/**
+ * A result written by the model proves nothing, so without host state it is
+ * shown as unverified instead of as the user's decision.
+ */
+const view = computed((): ApprovalView => {
+  const host = props.hostState
+  if (host) {
+    return host.status === 'approved' || host.status === 'rejected' ? host.status : 'pending'
+  }
+  return payload.value?.state === 'pending' ? 'pending' : 'unverified'
+})
+
+const executing = computed(() => props.hostState?.status === 'executing')
+
+/** Without an invocation there is nothing to approve: offer Revise instead. */
+const canDecide = computed(
+  () =>
+    view.value === 'pending' && (!props.hostState || props.hostState.invocationId !== undefined),
+)
+
+const hostError = computed(() =>
+  props.hostState?.status === 'error'
+    ? (props.hostState.message ?? 'The request could not be completed.')
+    : undefined,
+)
+
 const headerIcon = computed(() => {
-  switch (payload.value?.state) {
+  switch (view.value) {
     case 'approved':
       return 'check' as const
     case 'rejected':
@@ -58,29 +92,53 @@ const detailMetaText = computed((): string | null => {
     .join(' · ')
 })
 
-const successText = computed(
-  () => payload.value?.approvedMessage ?? 'This action was authorized by you.',
-)
+const resultText = computed(() => {
+  const data = payload.value
+  switch (view.value) {
+    case 'approved':
+      return (
+        props.hostState?.message ?? data?.approvedMessage ?? 'This action was authorized by you.'
+      )
+    case 'rejected':
+      return props.hostState?.message ?? data?.rejectedMessage ?? 'No action was executed.'
+    case 'unverified':
+      return `Reported as ${data?.state} by the assistant. Not verified by this app.`
+    default:
+      return undefined
+  }
+})
 
-const rejectedText = computed(() => payload.value?.rejectedMessage ?? 'No action was executed.')
+const dismissal = computed(() => {
+  if (canDecide.value) return undefined
+  const approved =
+    view.value === 'approved' ||
+    (view.value === 'unverified' && payload.value?.state === 'approved')
+  return approved ? 'done' : 'revise'
+})
+
+function binding(): { invocationId?: string } {
+  const invocationId = props.hostState?.invocationId
+  return invocationId === undefined ? {} : { invocationId }
+}
 
 function onApprove() {
   emit('approve')
-  emit('confirm')
+  emit('interaction', { intent: 'approve', payload: binding() })
 }
 
 function onReject() {
   emit('reject')
-  emit('cancel')
+  emit('interaction', { intent: 'reject', payload: binding() })
 }
 
 function onDone() {
   emit('done')
-  emit('cancel')
+  emit('interaction', { intent: 'done' })
 }
 
 function onRevise() {
   emit('revise')
+  emit('interaction', { intent: 'revise' })
 }
 </script>
 
@@ -90,17 +148,13 @@ function onRevise() {
     :data-block-id="block?.id"
     data-block-type="custom"
     data-custom-name="approval"
-    :data-approval-state="payload?.state"
+    :data-approval-state="payload ? view : undefined"
     role="group"
     :aria-label="payload?.title"
   >
     <template v-if="payload">
       <div class="convui-gblock-approval__header">
-        <span
-          class="convui-gblock-approval__icon"
-          :data-approval-icon="payload.state"
-          aria-hidden="true"
-        >
+        <span class="convui-gblock-approval__icon" :data-approval-icon="view" aria-hidden="true">
           <Icon :name="headerIcon" size="md" />
         </span>
         <h3 class="convui-gblock-approval__title">{{ payload.title }}</h3>
@@ -116,26 +170,26 @@ function onRevise() {
       </div>
 
       <p
-        v-if="payload.state === 'approved'"
-        class="convui-gblock-approval__result convui-gblock-approval__result--success"
+        v-if="resultText"
+        class="convui-gblock-approval__result"
+        :class="
+          view === 'approved'
+            ? 'convui-gblock-approval__result--success'
+            : 'convui-gblock-approval__result--muted'
+        "
         role="status"
       >
-        {{ successText }}
+        {{ resultText }}
       </p>
-      <p
-        v-else-if="payload.state === 'rejected'"
-        class="convui-gblock-approval__result convui-gblock-approval__result--muted"
-        role="status"
-      >
-        {{ rejectedText }}
-      </p>
+      <p v-if="hostError" class="convui-gblock-approval__error" role="alert">{{ hostError }}</p>
 
-      <div v-if="payload.state === 'pending'" class="convui-gblock-approval__actions">
+      <div v-if="canDecide" class="convui-gblock-approval__actions">
         <Button
           variant="primary"
           size="md"
           icon-start="check"
           data-approval-approve
+          :state="executing ? 'loading' : 'default'"
           @click="onApprove"
         >
           {{ payload.approveLabel ?? 'Approve' }}
@@ -145,18 +199,23 @@ function onRevise() {
           size="md"
           icon-start="close"
           data-approval-reject
+          :disabled="executing"
           @click="onReject"
         >
           {{ payload.rejectLabel ?? 'Reject' }}
         </Button>
       </div>
-      <div v-else-if="payload.state === 'approved'" class="convui-gblock-approval__actions">
-        <Button variant="secondary" size="md" data-approval-done @click="onDone">
+      <div v-else class="convui-gblock-approval__actions">
+        <Button
+          v-if="dismissal === 'done'"
+          variant="secondary"
+          size="md"
+          data-approval-done
+          @click="onDone"
+        >
           {{ payload.doneLabel ?? 'Done' }}
         </Button>
-      </div>
-      <div v-else-if="payload.state === 'rejected'" class="convui-gblock-approval__actions">
-        <Button variant="secondary" size="md" data-approval-revise @click="onRevise">
+        <Button v-else variant="secondary" size="md" data-approval-revise @click="onRevise">
           {{ payload.reviseLabel ?? 'Revise request' }}
         </Button>
       </div>

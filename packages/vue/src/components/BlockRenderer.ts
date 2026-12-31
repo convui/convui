@@ -14,9 +14,10 @@ import type {
   TextBlock,
 } from '@convui/protocol'
 import { isReservedBlockTypeName } from '@convui/protocol'
-import { defineComponent, h, inject, type PropType, type VNode } from 'vue'
+import { defineComponent, h, inject, warn, type Component, type PropType, type VNode } from 'vue'
 
 import { blockComponentsKey } from '../context'
+import { createBlockInteraction, type BlockInteraction } from '../interaction'
 import { getDefaultBlockComponentRegistry } from '../registry/block-components'
 import { useConversationContext } from '../composables/useConversationContext'
 import type { BlockComponentRegistry } from '../registry/block-components'
@@ -38,6 +39,13 @@ function resolveBlockComponent(
     return components.get(name) ?? components.get('custom')
   }
   return components.get(block.type)
+}
+
+/** True when a component declares `name` in its runtime `emits` / `props` option. */
+function declares(component: Component, option: 'emits' | 'props', name: string): boolean {
+  const declared: unknown = Reflect.get(component, option)
+  if (Array.isArray(declared)) return declared.includes(name)
+  return typeof declared === 'object' && declared !== null && Object.hasOwn(declared, name)
 }
 
 function renderText(block: TextBlock): VNode {
@@ -242,11 +250,21 @@ export const BlockRenderer = defineComponent({
       type: Object as PropType<Block>,
       required: true,
     },
+    /**
+     * Host-owned state for this block, handed to custom components that declare
+     * a `hostState` prop. Never derived from the block payload.
+     */
+    hostState: {
+      type: Object as PropType<object>,
+      default: undefined,
+    },
   },
   emits: {
     action: (_item: ActionItem) => true,
     confirm: () => true,
     cancel: () => true,
+    /** Validated UI intent from a custom block, with the block identity attached. */
+    interaction: (_interaction: BlockInteraction) => true,
   },
   setup(props, { emit, slots }) {
     const conversation = useConversationContext({ optional: true })
@@ -259,6 +277,23 @@ export const BlockRenderer = defineComponent({
       const block = props.block
       const components = resolveComponents()
       const Custom = resolveBlockComponent(block, components)
+
+      // Components that declare `interaction` own their event vocabulary: a local
+      // `cancel` (upload) or `confirm` (time slot) must not reach the host as the
+      // answer to a ConfirmationBlock, so only the interaction is forwarded.
+      if (Custom && block.type === 'custom' && declares(Custom, 'emits', 'interaction')) {
+        return h(Custom, {
+          block,
+          ...(props.hostState !== undefined && declares(Custom, 'props', 'hostState')
+            ? { hostState: props.hostState }
+            : {}),
+          onInteraction: (draft: unknown) => {
+            const interaction = createBlockInteraction(block, draft)
+            if (interaction) emit('interaction', interaction)
+            else warn(`BlockRenderer: dropped a malformed interaction from "${block.data.name}"`)
+          },
+        })
+      }
 
       if (Custom) {
         return h(Custom, {

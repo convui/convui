@@ -4,8 +4,10 @@
  * error under vue-tsc `strictTemplates`; an unused directive fails typecheck.
  */
 import {
+  Approval,
   Button,
   Composer,
+  EntityCard,
   IconButton,
   StatusBadge,
   Menu,
@@ -58,6 +60,12 @@ function wantsString(value: string): void {
   </Tooltip>
   <!-- @vue-expect-error Message requires a message -->
   <Message />
+  <!-- @vue-expect-error EntityCard action emits an ActionItem, not an id -->
+  <EntityCard @action="wantsString" />
+  <!-- @vue-expect-error a pending approval needs the invocation it is bound to -->
+  <Approval :host-state="{ status: 'pending' }" />
+  <!-- @vue-expect-error Approval has no confirm alias -->
+  <Approval @confirm="() => {}" />
   <MessageList :messages="[]">
     <!-- @vue-expect-error message slot has no "role" prop -->
     <template #message="{ role }">{{ role }}</template>

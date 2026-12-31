@@ -1,7 +1,7 @@
 # CustomRenderer
 
 <script setup>
-import { ProtocolBlockSkeleton, CustomRenderer } from '@convui/ui'
+import { GenerativeBlockSkeleton, CustomRenderer } from '@convui/ui'
 
 const specimen = {
   id: 'blk_cr_1',
@@ -123,8 +123,8 @@ None. Uses [Icon](./icon).
 
 ## Loading
 
-Use ProtocolBlockSkeleton `custom`.
+Use [GenerativeBlockSkeleton](./skeleton#generative-blocks) `custom-renderer`.
 
 <ThemeCompare direction="column">
-  <ProtocolBlockSkeleton kind="custom" label="Loading custom renderer" />
+  <GenerativeBlockSkeleton kind="custom-renderer" label="Loading custom renderer" />
 </ThemeCompare>

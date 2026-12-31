@@ -1,16 +1,26 @@
 <script setup lang="ts">
 import type { ActionItem, Block, Message } from '@convui/protocol'
-import { BlockRenderer } from '@convui/vue'
+import {
+  BlockRenderer,
+  getBlockHostState,
+  type BlockInteraction,
+  type MessageInteraction,
+} from '@convui/vue'
 import { computed } from 'vue'
+
+import type { GenerativeHostState } from '../generative/hostState'
 import Icon, { type IconName } from './Icon.vue'
 
 const props = withDefaults(
   defineProps<{
     message: Message
     showRole?: boolean
+    /** Host-owned state by block id, for generative blocks that accept `hostState`. */
+    blockStates?: Readonly<Record<string, GenerativeHostState>>
   }>(),
   {
     showRole: true,
+    blockStates: undefined,
   },
 )
 
@@ -18,7 +28,13 @@ const emit = defineEmits<{
   action: [item: ActionItem, block: Block]
   confirm: [block: Block]
   cancel: [block: Block]
+  /** UI intent from a custom block. Never an action request or consent by itself. */
+  interaction: [interaction: MessageInteraction, block: Block]
 }>()
+
+function onInteraction(interaction: BlockInteraction, block: Block) {
+  emit('interaction', { ...interaction, messageId: props.message.id }, block)
+}
 
 const rootClass = computed(() => ['convui-message', `convui-message--${props.message.role}`])
 
@@ -70,9 +86,11 @@ const roleLabel = computed(() => {
             <slot name="block" :block="block" :message="message">
               <BlockRenderer
                 :block="block"
+                :host-state="getBlockHostState(blockStates, block.id)"
                 @action="(item) => emit('action', item, block)"
                 @confirm="emit('confirm', block)"
                 @cancel="emit('cancel', block)"
+                @interaction="(interaction) => onInteraction(interaction, block)"
               />
             </slot>
           </template>

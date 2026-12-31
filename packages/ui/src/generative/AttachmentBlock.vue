@@ -4,6 +4,7 @@ import { computed } from 'vue'
 
 import Button from '../components/Button.vue'
 import Icon from '../components/Icon.vue'
+import type { GenerativeIntent } from './interactions'
 import { parseGenerativePayload } from './parse'
 import type { AttachmentPayload } from './schemas'
 
@@ -18,6 +19,7 @@ const emit = defineEmits<{
   cancel: []
   remove: [id: string]
   retry: []
+  interaction: [intent: GenerativeIntent<'attachment'>]
 }>()
 
 const payload = computed((): AttachmentPayload | null => {
@@ -75,6 +77,31 @@ const panelHint = computed(() => {
   }
   return null
 })
+
+/** The item an intent refers to, when the payload has one. */
+function itemRef(): { itemId?: string } {
+  return primaryItem.value ? { itemId: primaryItem.value.id } : {}
+}
+
+function onBrowse() {
+  emit('browse')
+  emit('interaction', { intent: 'browse' })
+}
+
+function onCancel() {
+  emit('cancel')
+  emit('interaction', { intent: 'cancel', payload: itemRef() })
+}
+
+function onRemove(itemId: string) {
+  emit('remove', itemId)
+  emit('interaction', { intent: 'remove', payload: { itemId } })
+}
+
+function onRetry() {
+  emit('retry')
+  emit('interaction', { intent: 'retry', payload: itemRef() })
+}
 </script>
 
 <template>
@@ -131,19 +158,14 @@ const panelHint = computed(() => {
       </div>
 
       <div class="convui-gblock-attachment__actions">
-        <Button
-          v-if="payload.state === 'empty'"
-          variant="primary"
-          size="md"
-          @click="emit('browse')"
-        >
+        <Button v-if="payload.state === 'empty'" variant="primary" size="md" @click="onBrowse">
           {{ payload.browseLabel ?? 'Browse files' }}
         </Button>
         <Button
           v-else-if="payload.state === 'uploading'"
           variant="secondary"
           size="md"
-          @click="emit('cancel')"
+          @click="onCancel"
         >
           Cancel
         </Button>
@@ -152,7 +174,7 @@ const panelHint = computed(() => {
           variant="secondary"
           size="md"
           icon-start="close"
-          @click="emit('remove', primaryItem.id)"
+          @click="onRemove(primaryItem.id)"
         >
           Remove
         </Button>
@@ -161,7 +183,7 @@ const panelHint = computed(() => {
           variant="secondary"
           size="md"
           icon-start="retry"
-          @click="emit('retry')"
+          @click="onRetry"
         >
           Retry upload
         </Button>

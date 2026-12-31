@@ -81,7 +81,23 @@ Tabbed host controls (not promoted to `@convui/ui`):
 - Connection status for MockTransport
 
 Included scenarios: Demo all blocks, Slow streaming, Error, Short success, Empty,
-Attachment flow, Execution states, Long conversation, Follow-up suggestions.
+Attachment flow, Execution states, Long conversation, Follow-up suggestions, and
+the generative scenarios (`gen-*`).
+
+Generative scenarios are interactive. A simulated host (`src/generativeHost.ts`)
+validates each interaction with `parseGenerativeInteraction` and answers it:
+
+| Scenario | Simulated answer |
+| --- | --- |
+| Form | Checks the email; the value `fail` in any field simulates a host error |
+| Choice, Schedule | Applies the selection to the payload |
+| Attachment | Timer-driven upload; no file is read or sent |
+| Data table | Filter, sort and paging over twelve demo rows |
+| Approval | Opens a pending invocation of `deploy_prod`; Approve and Reject resolve it through the ActionRegistry. Nothing is deployed |
+| Entity card | Runs a registered demo action |
+
+The answer appears under the turn and in Events. The transcript is not modified;
+the JSON tab shows the message as presented.
 
 ### Theme
 
@@ -98,8 +114,9 @@ Attachment flow, Execution states, Long conversation, Follow-up suggestions.
 
 ### Events
 
-- Real session / stream / action timeline from the host and ScenarioTransport
-- Filters: All, Stream, Actions
+- Real session / stream / action / interaction timeline from the host and ScenarioTransport
+- Filters: All, Stream, Actions (everything that is not a stream event)
+- Form entries record how many fields were sent, never their values
 - Clear log
 
 Events are not fabricated for appearance.
@@ -110,7 +127,7 @@ Respect the Convui loading taxonomy in demos:
 
 | Kind | Use |
 | --- | --- |
-| Fetch | Skeleton for unloaded content geometry |
+| Fetch | Skeleton for unloaded content geometry; `gen-loading` uses `GenerativeBlockSkeleton` `entity-card` |
 | Action | Button loading while saving/confirming |
 | Streaming | ExecutionState / streaming indicator — do not replace received content with Skeleton |
 | Upload | AttachmentComposer status + progress; determinate only when the host supplies a valid value |
