@@ -123,13 +123,23 @@ and submit again:
 
 ## States
 
-Payload `state`: `ready` (default), `invalid` (field `errors`), `submitted`
-(success row + Done; no fields). An error belongs to the value it was reported
-for: editing the field clears it and enables Submit again.
+Payload `state`: `ready` (default), `invalid` (field `errors`), `submitted`. An
+error belongs to the value it was reported for: editing the field clears it and
+enables Submit again.
+
+Only the host can confirm a submission. The success row (with Done) appears for
+`hostState.status: 'submitted'`. A payload `state: 'submitted'` without `hostState`
+is written by the model and proves nothing: the block shows "Reported as submitted by
+the assistant. Not verified by this app." with Done, never the success row or the
+payload `successMessage`.
 
 <ThemeCompare direction="column">
   <div class="convui-demo__stack convui-demo__stack--wide">
     <Form :block="invalidSpecimen" />
+    <Form
+      :block="submittedSpecimen"
+      :host-state="{ status: 'submitted', message: 'We\'ll email alex@acme.com shortly.' }"
+    />
     <Form :block="submittedSpecimen" />
   </div>
 </ThemeCompare>
@@ -143,10 +153,10 @@ host answers with `hostState`. While it is set, the payload `state`, `errors` an
 | `hostState.status` | Shows |
 | --- | --- |
 | `ready` | The editable form without errors, whatever the payload says; values kept |
-| `submitting` | Submit loading, Cancel disabled |
+| `submitting` | Submit loading, Cancel unavailable, fields read-only (focus is kept) |
 | `invalid` | Field `errors` and optional `message`; values kept |
 | `error` | `message` as an alert; values kept, Submit enabled |
-| `submitted` | Success row with `message`, then Done |
+| `submitted` | Success row with `message`, then Done; focus moves to the success row |
 
 Hosts that do not use `hostState` answer by updating the payload (`state`,
 `errors`, `successMessage` or `fields`). If no answer arrives within
@@ -240,7 +250,7 @@ async function onSubmit(values: Record<string, string>): Promise<void> {
 | Event | Payload | Notes |
 | --- | --- | --- |
 | `submit` | `Record<string, string>` | Values of the enabled fields |
-| `cancel` | — | Cancel; also emitted by Done |
+| `cancel` | — | Cancel only. **Breaking (review U-B14):** Done no longer emits `cancel` |
 | `done` | — | Submitted Done button |
 | `action` | `ActionItem` | Same three events as an item with id `submit`, `cancel` or `done`; standalone use only, `Message` does not forward it |
 | `interaction` | `{ intent, payload? }` | `submit` / `cancel` / `done`; what `Message` forwards with block and message ids |
@@ -261,14 +271,18 @@ None. Field UI reuses [TextField](./text-field).
 ## Accessibility
 
 - Native `<form>` with labeled TextFields; errors map to TextField `error`.
-- Success copy uses `role="status"`.
+- Success copy uses `role="status"` and receives focus when it replaces the form, so
+  keyboard and screen reader users keep their place.
+- While submitting, Submit stays focusable (`aria-disabled` + loading) and fields are
+  read-only rather than disabled, so focus is never dropped to the page.
 - Invalid payload shows a status fallback.
 
 ## Usage guidelines
 
 - Keep field sets small; generative caps are intentional.
-- Drive `state` / `errors` from the host after server validation — do not trust
-  the model as the only validator.
+- Drive the outcome from the host (`hostState`) after server validation — do not
+  trust the model as the only validator. A model-written `submitted` is shown as
+  unverified.
 - Use a distinct submitted `title` (for example “Request submitted”) and omit
   fields when showing the success row.
 

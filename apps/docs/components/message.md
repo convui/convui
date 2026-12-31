@@ -110,6 +110,7 @@ const message: ConversationMessage = {
 | `message` | `Message` from `@convui/protocol` | Required | Protocol role and blocks |
 | `showRole` | `boolean` | `true` | Renders the default role icon and label |
 | `blockStates` | `Record<string, GenerativeHostState>` | — | Host-owned state by block id, see [Host state](#host-state) |
+| `roleLabels` | `Partial<Record<'user' \| 'assistant' \| 'system', string>>` | — | Localized role labels for the header (defaults: You, Assistant, System) |
 
 ### Emits
 
@@ -181,9 +182,13 @@ function onInteraction(value: MessageInteraction, block: Block): void {
 ### Host state
 
 `blockStates` carries what only the host can know: whether a submission was
-accepted, or which invocation an approval is bound to. It is a separate channel
-from the message, so nothing the model writes can set it. [Form](./form-block)
-and [Approval](./approval) read it as `hostState`; other blocks ignore it.
+accepted, which invocation an approval is bound to, what the user selected. It is a
+separate channel from the message, so nothing the model writes can set it.
+[Form](./form-block), [Approval](./approval), [Choice](./choice) and
+[Schedule](./schedule) read it as `hostState`; the protocol
+[ConfirmationBlock](./confirmation-block) and [ActionsBlock](./actions-block) read
+their entry by block id too (they cannot receive props through the renderer, so
+`Message` provides the map). Other blocks ignore it.
 
 ## Tokens
 
@@ -200,9 +205,13 @@ and [Approval](./approval) read it as `hostState`; other blocks ignore it.
 
 - Use a semantic `<article>` for each message.
 - Keep role text visible unless it is intentionally redundant.
-- Use `MessageList` for live additions and polite announcements.
+- Use `MessageList` for live additions and polite announcements; pass its `streaming`
+  prop so a streamed answer is announced once, when it is complete.
 - Action controls inside protocol blocks must provide accessible names.
-- Do not expose raw protocol errors or payload text as a separate affordance.
+- Do not expose raw protocol errors or payload text as a separate affordance. The
+  default [CustomBlock](./custom-block) shows a neutral notice, not the payload.
+- Markdown headings are demoted inside a message (`#` renders as `h3`), so model
+  output never competes with the page outline.
 
 ## Usage guidelines
 

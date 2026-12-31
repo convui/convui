@@ -16,8 +16,9 @@ const specimen = {
 </script>
 
 Extension point for protocol `custom` blocks (`data.name` + `data.payload`).
-The default UI shows the custom name and a JSON preview. Hosts override the
-default slot (or register a named Vue renderer) for product-specific layouts.
+The default UI shows a neutral "can't be displayed" notice; the name and a JSON
+preview are a development option (`show-preview`). Hosts override the default slot (or
+register a named Vue renderer) for product-specific layouts.
 **Implemented** (pending visual approval).
 
 Native type names (`text`, `markdown`, `stats`, …) are **reserved** and cannot
@@ -26,11 +27,12 @@ be used as `data.name`. See [Custom blocks](/guide/custom-blocks) and the
 
 ## Demo
 
-Default JSON preview:
+Default (no renderer registered) and the development preview:
 
 <ThemeCompare direction="column">
   <div class="convui-demo__stack convui-demo__stack--wide">
     <CustomBlock :block="specimen" />
+    <CustomBlock :block="specimen" show-preview />
   </div>
 </ThemeCompare>
 
@@ -108,6 +110,14 @@ Prefer `registerBlock('product-card', { component, schema })` so
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `block` | `CustomBlock` (`@convui/protocol`) | required | `data.name` + `data.payload` |
+| `showPreview` | `boolean` | `false` | Development aid: show `custom:<name>` and up to 2 KB of the payload as JSON |
+| `fallbackLabel` | `string` | `'This content can’t be displayed.'` | Neutral notice shown when no renderer is registered and the preview is off |
+
+**Breaking (review U-M8):** the default no longer shows the block name and the JSON
+payload. `installDefaultBlockComponents` registers CustomBlock for every `custom`
+block without a named renderer (an unknown name, a model typo, an unregistered
+generative block), so the old preview could show internal data or instructions to end
+users. Use `show-preview` in development tools only.
 
 ### Emits
 
@@ -117,18 +127,19 @@ None.
 
 | Slot | Props | Content |
 | --- | --- | --- |
-| `default` | `{ block, payload }` | Host renderer; default is name + JSON preview |
+| `default` | `{ block, payload }` | Host renderer; default is the neutral notice (or the preview with `showPreview`) |
 
 ## Tokens
 
 | Token | Use |
 | --- | --- |
 | `--convui-border` / `--convui-radius-md` / `--convui-space-2` / `--convui-space-3` | Default preview chrome |
-| `--convui-font-mono` / `--convui-font-size-sm` | JSON preview |
+| `--convui-font-mono` / `--convui-font-size-sm` | JSON preview (`showPreview`) |
+| `--convui-muted` | Default notice |
 
 ## Accessibility
 
-- Default preview is static text / `pre`; custom slots must provide their own semantics and focus order.
+- The default notice and the optional preview are static text / `pre`; custom slots must provide their own semantics and focus order.
 - Do not render untrusted HTML from `payload`.
 
 ## Usage guidelines

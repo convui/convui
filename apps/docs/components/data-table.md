@@ -176,7 +176,9 @@ None. Reuses [Button](./button) and the table markup and styles of
 
 - Native `<table>` with `<th scope="col">` headers.
 - Optional `<caption>` from `caption`.
-- Invalid payloads show a status fallback.
+- The scroll wrapper is a focusable `role="region"` named by `caption`, else `title`,
+  else "Table", so keyboard users can scroll a wide table.
+- Invalid payloads show a static fallback text.
 
 ## Usage guidelines
 

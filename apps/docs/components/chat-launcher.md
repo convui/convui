@@ -157,6 +157,7 @@ const open = ref(false)
 | `unreadCount` | `number` | `0` | Badge while closed; `> 99` → `99+` |
 | `placement` | `'inline' \| 'fixed-end' \| 'fixed-start'` | `'inline'` | Fixed uses safe-area insets |
 | `controls` | `string` | — | Id of the controlled surface → `aria-controls` |
+| `unreadLabel` | `string` | `'{count} unread'` | Appended to the accessible name with unread messages; `{count}` is the badge text |
 
 ### Emits
 

@@ -100,8 +100,10 @@ Component hooks (read with a fallback): `--convui-skeleton-line-height` (`0.75re
 
 ## Accessibility
 
-- The region is `role="status"` with `aria-busy="true"` and an accessible `label`; the
-  bars are hidden from assistive technology.
+- The region is `role="status"` and contains its `label` as visually hidden text (read
+  by screen readers, unlike an `aria-label` on a live region). It has no permanent
+  `aria-busy`, which would tell assistive technology to wait and keep the label from
+  being announced. The bars are hidden from assistive technology.
 - Replace the skeleton with the content (or an error) as soon as it is ready; keep the
   label specific ("Loading messages").
 

@@ -140,6 +140,9 @@ function onReject(payload: {
 | `inputLabel` | `string` | `'Choose files to attach'` | Hidden file input `aria-label` (`tabindex="-1"`) |
 | `embedded` | `boolean` | `false` | Drops dashed chrome for composition inside Composer V2 |
 | `hideTrigger` | `boolean` | `false` | Hides the Attach button when Composer owns `@attach` |
+| `listLabel` | `string` | `'Attachments'` | Accessible name of the chip list |
+| `removeLabel` | `string` | `'Remove'` | Verb of each chip's remove button; the file name is appended (“Remove report.pdf”) |
+| `dropHint` | `string` | `'or drop files here'` | Hint next to the Attach button when drag and drop is on |
 
 #### Controlled vs uncontrolled
 
@@ -212,8 +215,12 @@ control).
 - The Attach `Button` is the interactive control (`attachLabel`). The native file input is
   visually hidden and uses `tabindex="-1"` so it is not in the tab order.
 - Hidden file input keeps `aria-label` (`inputLabel`) for programmatic activation.
-- Attachment list uses `aria-label="Attachments"`.
-- Remove controls are IconButtons with an explicit accessible name.
+- Attachment list is named by `listLabel` ("Attachments").
+- Remove controls are IconButtons named with the file (“Remove report.pdf”).
+- After a chip is removed with the keyboard, focus moves to the remove button now in its
+  place (or the previous one), else to the Attach button, never to the page.
+- A failed item says “Upload failed” (or the host `error`); there is no retry control in
+  the chip, so retry belongs to the host UI.
 - Rejection is emitted to the host — surface errors in a live region in your app when users
   must hear them.
 

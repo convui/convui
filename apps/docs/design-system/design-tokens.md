@@ -25,9 +25,9 @@ Components only read semantic and component tokens, never primitives.
 | --- | --- |
 | `@convui/ui/style.css` | Primitives, light and dark tokens, component styles |
 | `@convui/ui/themes/default.css` | Primitives + light roles + shared foundations |
-| `@convui/ui/themes/dark.css` | Primitives + dark color roles and elevation |
+| `@convui/ui/themes/dark.css` | `default.css` + dark color roles and elevation (a complete theme on its own) |
 | `@convui/ui/themes/primitives.css` | Ardósia palette only, for custom themes |
-| `@convui/ui/fonts.css` / `fonts-static.css` | Convui Organic, variable or static weights (optional) |
+| `@convui/ui/fonts.css` / `fonts-static.css` | Convui Organic, variable or static weights. Not loaded by `style.css` or the package: import one to use the brand font |
 
 Themes are scoped: tokens exist only under `.convui-theme` (never `:root`), so several
 themes can coexist in one page and nothing leaks into the host application. The markup
@@ -41,3 +41,10 @@ themeClassNames('dark') // 'convui-theme convui-theme--dark'
 ```
 
 Use a theme root to [override a semantic role](./themes#customizing-tokens) or set a component hook to customize one component family.
+
+Some tokens are public API for hosts rather than values the bundled components read:
+the display, H2, code and navigation steps of the type scale, `--convui-radius-xl`,
+`--convui-shadow-sm`, `--convui-composer-min-height` (pre-F04 sizing name kept for
+compatibility) and `--convui-selected-surface` / `--convui-selected-foreground`
+(reserved for selected rows; check their contrast before you use them). Every scale of
+primitives is ordered by lightness: a higher step is never lighter than a lower one.

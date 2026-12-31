@@ -109,6 +109,14 @@ When rendering inside `Message`, listen to `Message`’s `action` emit
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `block` | `ActionsBlock` (`@convui/protocol`) | required | `data.items` of `ActionItem` |
+| `hostState` | `ActionsHostState` | — | Host-owned state; inside `Message` it is also read from `block-states` by block id |
+
+`ActionsHostState`: `status` (`ready` \| `executing` \| `done` \| `error`), optional
+`actionId` (the running or finished item) and `message`. While `executing`, the item
+with `actionId` shows loading and the others are unavailable (clicks ignored, focus
+kept). `done` removes the buttons and shows `message` (default "Done.") as a status;
+`error` shows `message` as an alert and keeps the buttons for a retry. Without
+`hostState` every click emits, as before.
 
 `ActionVariant`: `'primary' | 'secondary' | 'danger' | 'ghost'` (optional; default styling is secondary).
 

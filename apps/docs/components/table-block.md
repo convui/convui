@@ -79,6 +79,7 @@ const block: TableBlockModel = {
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `block` | `TableBlock` (`@convui/protocol`) | required | `columns` + `rows`; row length must equal column count |
+| `label` | `string` | `'Table'` | Accessible name of the table and of its scroll region (wire tables have no caption) |
 
 ### Emits and slots
 
@@ -97,7 +98,9 @@ None.
 ## Accessibility
 
 - Native `<table>` with `<th scope="col">` headers.
-- Wrapper scrolls horizontally on narrow viewports (`overflow: auto`).
+- Wrapper scrolls horizontally on narrow viewports (`overflow: auto`). It is a
+  focusable `role="region"` named by `label` (`tabindex="0"`, visible focus ring), so
+  keyboard users can scroll a wide table with the arrow keys.
 
 ## Usage guidelines
 

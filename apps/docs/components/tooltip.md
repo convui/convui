@@ -117,7 +117,7 @@ Component hooks: `--convui-tooltip-max-width` (default `15rem`),
   for manual association.
 - **It never names the trigger.** The trigger keeps its own name (`label` on IconButton);
   a trigger without an accessible name logs a warning.
-- Shows on keyboard focus and on hover. Losing either interaction keeps it open while the other remains active. The pointer can cross onto the bubble. It is dismissed with <kbd>Escape</kbd> (WCAG 1.4.13). Touch input does not open it.
+- Shows on keyboard focus and on hover. Losing either interaction keeps it open while the other remains active. The pointer can cross onto the bubble. It is dismissed with <kbd>Escape</kbd> (WCAG 1.4.13); that Escape is marked as handled, so a surrounding [FloatingConversation](./floating-conversation) panel stays open. Document listeners exist only while the bubble is open. Touch input does not open it.
 
 ## Usage guidelines
 

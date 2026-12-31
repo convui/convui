@@ -151,6 +151,7 @@ function onAction(item: MessageActionItem): void {
 | `density` | `'icon' \| 'labeled'` | `'icon'` | |
 | `disabled` | `boolean` | `false` | Disables the whole toolbar |
 | `moreLabel` | `string` | `'More actions'` | Overflow trigger accessible name |
+| `label` | `string` | `'Message actions'` | Accessible name of the toolbar |
 
 Default actions when `actions` is omitted:
 
@@ -158,13 +159,13 @@ Default actions when `actions` is omitted:
 | --- | --- | --- |
 | `copy` | Copy | `copy` |
 | `retry` | Retry | `retry` |
+| `feedback-positive` | Helpful | `check` |
+| `feedback-negative` | Not helpful | `alert` |
+| `inspect` | Inspect | `code` |
 
 Do not render copy or feedback actions for an empty assistant shell (no
 blocks / blank text). Associate stream Retry with [ErrorState](../guide/loading-feedback)
 on the failed turn instead of inventing MessageActions-only recovery.
-| `feedback-positive` | Helpful | `check` |
-| `feedback-negative` | Not helpful | `alert` |
-| `inspect` | Inspect | `code` |
 
 `MessageActionItem`: `id`, `label`, optional `icon`, `disabled`, `active` (`aria-pressed`),
 `overflow` (move to the more [Menu](./menu)).
@@ -190,7 +191,10 @@ on the failed turn instead of inventing MessageActions-only recovery.
 
 ## Accessibility
 
-- Root is `role="toolbar"`.
+- Root is `role="toolbar"`, named by `label`, with the APG toolbar keyboard pattern: the
+  whole toolbar is one Tab stop, and <kbd>←</kbd> / <kbd>→</kbd> (also <kbd>↑</kbd> /
+  <kbd>↓</kbd>), <kbd>Home</kbd> and <kbd>End</kbd> move between its enabled buttons. The
+  overflow [Menu](./menu) keeps its own keys, and Escape in it closes only the menu.
 - Icon density: each control keeps its own accessible name via IconButton `label`; Tooltip
   repeats the name for pointer users and is never the only source.
 - Overflow trigger sets `aria-haspopup="menu"`, `aria-expanded` and `aria-controls` while open.
