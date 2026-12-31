@@ -3,7 +3,11 @@
   "compilerOptions": {
     "outDir": "dist",
     "composite": false,
-    "noEmit": true
+    "noEmit": true,
+    // Framework- and DOM-free package: no DOM lib, so `window` / `document` do not typecheck.
+    // Universal web APIs used here (fetch, AbortSignal, TextDecoder, crypto) come from @types/node.
+    "lib": ["ES2022"],
+    "types": ["node"]
   },
   "include": ["src", "tests"]
 }

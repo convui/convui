@@ -61,6 +61,48 @@ export default tseslint.config(
     },
   },
   {
+    // Package boundaries: protocol and core are framework- and DOM-free (see docs/architecture.md).
+    files: ['packages/core/**/*.ts', 'packages/protocol/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['vue', '@vue/*', '@convui/vue', '@convui/ui'],
+              message: '@convui/core and @convui/protocol must not depend on Vue or the UI layer.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...['window', 'document', 'navigator', 'location', 'localStorage', 'sessionStorage'].map(
+          (name) => ({
+            name,
+            message: '@convui/core and @convui/protocol must not use browser-only globals.',
+          }),
+        ),
+      ],
+    },
+  },
+  {
+    files: ['packages/protocol/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['vue', '@vue/*', '@convui/*'],
+              message: '@convui/protocol is the lowest layer and must not import other packages.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/tests/**/*.{ts,tsx,vue}', '**/*.test.ts'],
     rules: {
       'vue/one-component-per-file': 'off',
