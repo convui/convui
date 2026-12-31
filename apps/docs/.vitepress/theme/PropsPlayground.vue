@@ -25,10 +25,13 @@ const props = withDefaults(
     controls: readonly PlaygroundControl[]
     /** Authored Vue markup for a structured default slot. */
     snippetContent?: string
+    /** Fixed attributes for the snippet (bound in the slot, not editable). */
+    snippetAttrs?: readonly string[]
     direction?: 'row' | 'column'
   }>(),
   {
     snippetContent: '',
+    snippetAttrs: () => [],
     direction: 'row',
   },
 )
@@ -48,7 +51,7 @@ const slotText = computed(() => {
   return control ? String(values.value[control.prop] ?? '') : ''
 })
 const code = computed(() =>
-  snippet(props.component, props.controls, values.value, props.snippetContent),
+  snippet(props.component, props.controls, values.value, props.snippetContent, props.snippetAttrs),
 )
 
 function update(prop: string, value: string | number | boolean) {
@@ -109,8 +112,11 @@ function reset() {
     </ThemeCompare>
 
     <div class="convui-props-playground__code">
+      <div class="convui-props-playground__toolbar">
+        <span>Vue</span>
+        <CopyValue class="convui-props-playground__copy" :value="code" label="Copy snippet" />
+      </div>
       <pre><code>{{ code }}</code></pre>
-      <CopyValue class="convui-props-playground__copy" :value="code" label="Copy snippet" />
     </div>
   </div>
 </template>

@@ -49,6 +49,22 @@ Figma [Primitives / IconButton](https://www.figma.com/design/MMYoDpiB66LrdHQQx92
   </div>
 </ThemeCompare>
 
+## Sizes
+
+The controls are 32, 40 and 48 px. The icons are 16, 20 and 24 px. Use the large size for touch layouts.
+
+<ThemeCompare direction="column">
+  <div v-for="variant in variants.slice(1)" :key="variant.value" role="group" :aria-label="`${variant.label} sizes`">
+    <p class="convui-button-specimens__heading">{{ variant.label }}</p>
+    <div class="convui-icon-specimens">
+      <div v-for="size in sizes" :key="size.value" class="convui-icon-specimens__cell">
+        <IconButton :label="`Copy · ${variant.label} ${size.label}`" icon="copy" :variant="variant.value" :size="size.value" />
+        <span>{{ size.label }}</span>
+      </div>
+    </div>
+  </div>
+</ThemeCompare>
+
 ## States
 
 Point at, press or tab to a Default sample to see hover, pressed and keyboard focus. The focus border grows inward, keeping the button dimensions stable.
@@ -62,22 +78,6 @@ Point at, press or tab to a Default sample to see hover, pressed and keyboard fo
       <span>{{ variant.label }}</span>
       <IconButton :label="`Retry · ${variant.label} default`" icon="retry" :variant="variant.value" />
       <IconButton :label="`Retry · ${variant.label} disabled`" icon="retry" :variant="variant.value" disabled />
-    </div>
-  </div>
-</ThemeCompare>
-
-## Sizes
-
-The controls are 32, 40 and 48 px. The icons are 16, 20 and 24 px. Use the large size for touch layouts.
-
-<ThemeCompare direction="column">
-  <div v-for="variant in variants.slice(1)" :key="variant.value" role="group" :aria-label="`${variant.label} sizes`">
-    <p class="convui-button-specimens__heading">{{ variant.label }}</p>
-    <div class="convui-icon-specimens">
-      <div v-for="size in sizes" :key="size.value" class="convui-icon-specimens__cell">
-        <IconButton :label="`Copy · ${variant.label} ${size.label}`" icon="copy" :variant="variant.value" :size="size.value" />
-        <span>{{ size.label }}</span>
-      </div>
     </div>
   </div>
 </ThemeCompare>

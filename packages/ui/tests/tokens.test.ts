@@ -102,6 +102,9 @@ const FOUNDATION_TOKENS: Record<string, string> = {
   '--convui-duration-skeleton': '1800ms',
   '--convui-duration-streaming': '1200ms',
   '--convui-easing': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  '--convui-message-bubble-padding': '0.75rem',
+  '--convui-chat-launcher-size': '3.5rem',
+  '--convui-chat-launcher-z-index': '900',
 }
 
 // Figma type scale: [size px, line height px, weight].
@@ -171,6 +174,15 @@ describe('F04 tokens — existence and approved values', () => {
     expect(light.get('--convui-font-size-lg')).toBe('1.375rem')
     expect(light.get('--convui-font-sans')).toMatch(/^'Convui Organic', system-ui/)
     expect(light.get('--convui-font-mono')).toMatch(/^'IBM Plex Mono'/)
+  })
+
+  test('conversation elevation and launcher tokens resolve in both themes', () => {
+    expect(light.get('--convui-shadow-floating')).toBe('0 5px 8px rgb(19 23 31 / 0.22)')
+    expect(dark.get('--convui-shadow-floating')).toBe('0 5px 8px rgb(0 0 0 / 0.45)')
+    expect(light.get('--convui-chat-launcher-size')).toBe('3.5rem')
+    expect(dark.get('--convui-chat-launcher-size')).toBe('3.5rem')
+    expect(light.get('--convui-chat-launcher-z-index')).toBe('900')
+    expect(light.get('--convui-message-bubble-padding')).toBe('0.75rem')
   })
 })
 

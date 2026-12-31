@@ -65,8 +65,10 @@ export function snippet(
   controls: readonly PlaygroundControl[],
   values: PlaygroundValues,
   content = '',
+  /** Fixed attributes written first, e.g. `:message="message"` for required object props. */
+  fixedAttrs: readonly string[] = [],
 ): string {
-  const attrs: string[] = []
+  const attrs: string[] = [...fixedAttrs]
   let slotText = content
   for (const control of controls) {
     const value = values[control.prop]
@@ -75,6 +77,8 @@ export function snippet(
       continue
     }
     if (value === undefined || (control.type === 'select' && value === '')) continue
+    // Empty optional text matches componentProps: treat as unset.
+    if (control.type === 'text' && value === '' && control.default === '') continue
     const name = kebab(control.prop)
     if (control.type === 'boolean' || control.type === 'number') attrs.push(`:${name}="${value}"`)
     else attrs.push(`${name}="${escapeAttr(String(value))}"`)

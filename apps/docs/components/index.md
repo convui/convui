@@ -25,13 +25,26 @@ copyable examples and accessibility notes. The design tokens behind them are on
 
 ## Conversation
 
-| Component | Purpose |
-| --- | --- |
-| [Conversation](./conversation) | Shell with theme, messages slot, composer slot |
-| [Message](./message) | Role-aware message card with block renderer |
-| [Composer](./composer) | Text entry and send |
-| MessageList | Scrollable message collection |
-| StreamingIndicator / EmptyState / ErrorState | Status surfaces |
+Conversation pages follow the same catalog pattern as Primitives: a live props
+playground, Light and Dark side by side, labeled variants and states, composition
+examples that read like a real thread, then Usage, API, tokens and accessibility.
+
+F04 presentation components below are **Implemented**; **Conversation V2 alignment is
+pending**. Historical Conversation masters remain linked from each page for reference.
+
+| Component | Purpose | Maturity |
+| --- | --- | --- |
+| [Conversation](./conversation) | Shell with theme, messages slot, composer slot | Stable |
+| [Message](./message) | Role-aware message card with block renderer | Stable |
+| [Composer](./composer) | Text entry and send | Stable (V2 redesign pending) |
+| [MessageBubble](./message-bubble) | Presentational bubble (user / assistant / system / tool) | Implemented (V2 pending) |
+| [MessageActions](./message-actions) | Per-message action toolbar (copy, retry, feedback, …) | Implemented (V2 pending) |
+| [AttachmentComposer](./attachment-composer) | Draft attachments; host owns upload | Implemented (V2 pending) |
+| [Suggestions](./suggestions) | Follow-up chips / list / cards | Implemented (V2 pending) |
+| [ExecutionState](./execution-state) | Action / stream lifecycle presentation | Implemented (V2 pending) |
+| [ChatLauncher](./chat-launcher) | Controlled launcher with unread badge (not the panel) | Implemented (V2 pending) |
+| MessageList | Scrollable message collection | Planned |
+| StreamingIndicator / EmptyState / ErrorState | Status surfaces | Partial / planned |
 
 ## Design notes
 

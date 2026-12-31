@@ -58,6 +58,7 @@ Actions requested by the model are never executed automatically. The host applic
 ### `@convui/ui`
 
 - Optional Conversation, MessageList, Message, Composer, indicators, and block renderers
+- Conversation presentation components (MessageBubble, MessageActions, AttachmentComposer, Suggestions, ExecutionState, ChatLauncher) that compose primitives; they do not replace Message / Composer protocol wiring
 - Semantic CSS custom properties (theme tokens), independent of brand colors
 - Slots, class hooks, and replaceable components
 - Accessibility: keyboard navigation, labels, reduced motion

@@ -76,6 +76,8 @@ Core does **not** depend on Vue, DOM, or any AI SDK.
 
 **Stable:** Conversation shell components, block SFCs, `installDefaultBlockComponents`, `themeClassNames`, `parseSafeMarkdown`.
 
+**Implemented (Conversation V2 alignment pending):** F04 conversation presentation components `MessageBubble`, `MessageActions`, `AttachmentComposer`, `Suggestions`, `ExecutionState`, `ChatLauncher`. Public props/emits are typed and tested; visual parity with Conversation V2 masters is not claimed until that phase is approved.
+
 **CSS entrypoints:**
 
 ```ts
@@ -85,7 +87,7 @@ import '@convui/ui/themes/default.css' // optional if already bundled via style.
 import '@convui/ui/themes/dark.css'
 ```
 
-Props, emits and slots for every component are declared in the package `dist/index.d.ts` (source: `packages/ui/src/public.d.ts`), for example `ConversationProps` / `ConversationSlots`, `ComposerEmits`, `MessageSlots`, `SelectionEmits`, `MenuEmits`, `SkeletonProps`, `TooltipProps`, `TooltipSlots`, `MenuItem`, `MenuExposed`, `IconName`. A vue-tsc test keeps them in sync with the SFCs (props, emits, slots and exposed methods); generating them from the SFCs was evaluated in F04 Primitives and is proposed as a separate change (see [roadmap](./roadmap)). Each primitive's full API is on its [component page](../components/).
+Props, emits and slots for every component are declared in the package `dist/index.d.ts` (source: `packages/ui/src/public.d.ts`), for example `ConversationProps` / `ConversationSlots`, `ComposerEmits`, `MessageSlots`, `SelectionEmits`, `MenuEmits`, `SkeletonProps`, `TooltipProps`, `TooltipSlots`, `MenuItem`, `MenuExposed`, `IconName`, plus conversation types `MessageActionItem`, `AttachmentItem`, `SuggestionItem`, `ExecutionStateValue`, and the matching `*Props` / `*Emits` / `*Slots` for MessageBubble, MessageActions, AttachmentComposer, Suggestions, ExecutionState and ChatLauncher. A vue-tsc test keeps them in sync with the SFCs (props, emits, slots and exposed methods); generating them from the SFCs was evaluated in F04 Primitives and is proposed as a separate change (see [roadmap](./roadmap)). Each component's full API is on its [component page](../components/).
 
 ## Related guides
 

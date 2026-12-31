@@ -1,0 +1,199 @@
+# AttachmentComposer
+
+<script setup>
+import { ref } from 'vue'
+import { AttachmentComposer, Composer } from '@convui/ui'
+import { initialValues } from '../.vitepress/theme/playground'
+
+const controls = [
+  { prop: 'multiple', type: 'boolean', default: true },
+  { prop: 'dragAndDrop', type: 'boolean', default: true },
+  { prop: 'disabled', type: 'boolean', default: false },
+  { prop: 'accept', type: 'text', default: 'image/png,image/jpeg,image/gif,image/webp,.pdf' },
+  { prop: 'attachLabel', type: 'text', default: 'Attach' },
+  { prop: 'inputLabel', type: 'text', default: 'Choose files to attach' },
+]
+const values = ref(initialValues(controls))
+
+const playgroundFiles = ref({ default: [], dark: [] })
+const composerFiles = ref({ default: [], dark: [] })
+const rejects = ref({ default: '', dark: '' })
+
+function onReject(theme, payload) {
+  rejects.value[theme] = `${payload.code}: ${payload.message}`
+}
+</script>
+
+File picker and chip list for drafts. **Implemented** against the archived Conversation
+master
+[Conversation / AttachmentComposer](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-138)
+(historical reference). **Conversation V2 alignment pending** — do not treat visuals or
+chip upload affordances as final.
+
+Does **not** upload. The host owns upload, progress and server authorization. Object URLs
+are created only for `image/png`, `image/jpeg`, `image/gif` and `image/webp`, and revoked
+on remove or unmount for URLs the composer created (host-supplied `previewUrl` values are
+never revoked).
+
+## Playground
+
+<PropsPlayground v-model="values" class="convui-component-playground" component="AttachmentComposer" :controls="controls" direction="column">
+  <template #default="{ props, theme }">
+    <div class="convui-demo__stack convui-demo__stack--wide">
+      <AttachmentComposer
+        v-model="playgroundFiles[theme]"
+        v-bind="props"
+        :max-files="3"
+        :max-file-size="2_000_000"
+        @reject="(payload) => onReject(theme, payload)"
+      />
+      <p class="convui-demo__meta" role="status">
+        {{ playgroundFiles[theme].length }} file(s)
+        <span v-if="rejects[theme]"> · {{ rejects[theme] }}</span>
+      </p>
+    </div>
+  </template>
+</PropsPlayground>
+
+## States
+
+<ThemeCompare direction="column">
+  <div class="convui-conversation-matrix" role="group" aria-label="AttachmentComposer states">
+    <div class="convui-conversation-matrix__row">
+      <p>Ready</p>
+      <AttachmentComposer />
+    </div>
+    <div class="convui-conversation-matrix__row">
+      <p>Disabled</p>
+      <AttachmentComposer disabled />
+    </div>
+  </div>
+</ThemeCompare>
+
+## Composition
+
+Draft attachments above the text [Composer](./composer). The composer contract is unchanged.
+
+<ThemeCompare direction="column" v-slot="{ theme }">
+  <div class="convui-conversation-thread">
+    <p class="convui-conversation-thread__title">Composer with files</p>
+    <AttachmentComposer
+      v-model="composerFiles[theme]"
+      accept="image/png,image/jpeg,image/webp"
+      :max-files="4"
+      attach-label="Add files"
+    />
+    <Composer model-value="" placeholder="Describe the attachment…" />
+    <p class="convui-demo__meta" role="status">
+      Attached: {{ composerFiles[theme].map((f) => f.name).join(', ') || '—' }}
+    </p>
+  </div>
+</ThemeCompare>
+
+## Usage
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { AttachmentComposer, type AttachmentItem } from '@convui/ui'
+
+const files = ref<AttachmentItem[]>([])
+
+function onReject(payload: {
+  code: 'type' | 'size' | 'count' | 'disabled'
+  message: string
+  files: File[]
+}): void {
+  console.warn(payload.code, payload.message)
+}
+</script>
+
+<template>
+  <AttachmentComposer
+    v-model="files"
+    multiple
+    accept="image/png,image/jpeg,image/webp,.pdf"
+    :max-files="5"
+    :max-file-size="5_000_000"
+    @reject="onReject"
+  />
+</template>
+```
+
+## API
+
+### Props
+
+| Prop | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `modelValue` | `readonly AttachmentItem[]` | — (omitted = uncontrolled) | When provided (including `[]`), the host owns the list. When omitted, the composer keeps an internal draft and still emits `update:modelValue`. |
+| `multiple` | `boolean` | `true` | `false` caps capacity at **1** (still respects a tighter `maxFiles`). Extra files are **rejected** with `code: 'count'`; existing items are never replaced or removed automatically. |
+| `accept` | `string` | — | Same syntax as `<input accept>` |
+| `maxFiles` | `number` | — | Extra files emit `reject` with `code: 'count'` |
+| `maxFileSize` | `number` | — | Bytes; oversize → `code: 'size'` |
+| `disabled` | `boolean` | `false` | |
+| `dragAndDrop` | `boolean` | `true` | |
+| `attachLabel` | `string` | `'Attach'` | Visible Attach button label (keyboard-accessible control) |
+| `inputLabel` | `string` | `'Choose files to attach'` | Hidden file input `aria-label` (`tabindex="-1"`) |
+
+#### Controlled vs uncontrolled
+
+- **Controlled:** pass `v-model` / `modelValue`. The UI reflects the host array. Ignoring an `update:modelValue` emission keeps the previous list (the host may reject a change).
+- **Uncontrolled:** omit `modelValue`. Selection, remove and drag-and-drop update an internal list and still emit the same events.
+- **Switching:** controlled → uncontrolled seeds the internal list from the last host value. Uncontrolled → controlled adopts the host `modelValue` as the sole source of truth.
+
+#### `AttachmentItem` status and progress
+
+| Field | Default chip UI | Notes |
+| --- | --- | --- |
+| `status` | Only `error` changes presentation (with `error` text) | `pending`, `uploading`, `ready` are for the host / `item` slot. No default upload progress UI in this phase. |
+| `error` | Shown under the name when `status === 'error'` | |
+| `progress` | Not rendered by the default chip | Host-controlled 0–100 for composition via the `item` slot. AttachmentItem V2 (Conversation V2) will add a visual treatment later. |
+
+`AttachmentItem`: `id`, `name`, `size`, `type`, optional `file`, `previewUrl`,
+`status` (`pending` \| `uploading` \| `ready` \| `error`), `error`, optional `progress`.
+
+### Emits
+
+| Event | Payload |
+| --- | --- |
+| `update:modelValue` | `AttachmentItem[]` |
+| `add` | `AttachmentItem[]` |
+| `remove` | `id: string` |
+| `reject` | `{ code, message, files }` |
+
+### Slots
+
+| Slot | Props | Content |
+| --- | --- | --- |
+| `default` | — | Extra content above the chip list |
+| `item` | `{ item, remove }` | Replaces a chip |
+
+## Tokens
+
+| Token | Use |
+| --- | --- |
+| `--convui-surface`, `--convui-border`, `--convui-foreground` | Drop zone |
+| `--convui-primary` | Dragging highlight |
+| `--convui-background`, `--convui-muted` | Chips and hint |
+| `--convui-danger` | Chip error text |
+| `--convui-disabled-surface`, `--convui-disabled-foreground` | Disabled |
+| `--convui-radius-lg`, `--convui-radius-md`, `--convui-space-*` | Geometry |
+
+## Accessibility
+
+- The Attach `Button` is the interactive control (`attachLabel`). The native file input is
+  visually hidden and uses `tabindex="-1"` so it is not in the tab order.
+- Hidden file input keeps `aria-label` (`inputLabel`) for programmatic activation.
+- Attachment list uses `aria-label="Attachments"`.
+- Remove controls are IconButtons with an explicit accessible name.
+- Rejection is emitted to the host — surface errors in a live region in your app when users
+  must hear them.
+
+## Usage guidelines
+
+- Keep upload, retry and privileged storage in the host / server. This component only
+  selects and lists files.
+- Prefer a tight `accept` and `maxFileSize` for the product policy; handle `reject` visibly.
+- Do not rely on object URLs beyond the session; revoke is already handled for previews the
+  composer created.

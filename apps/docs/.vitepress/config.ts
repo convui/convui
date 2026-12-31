@@ -50,6 +50,18 @@ const primitiveItems = [
   { text: 'Skeleton', link: '/components/skeleton' },
 ]
 
+const conversationItems = [
+  { text: 'Conversation', link: '/components/conversation' },
+  { text: 'Message', link: '/components/message' },
+  { text: 'Composer', link: '/components/composer' },
+  { text: 'MessageBubble', link: '/components/message-bubble' },
+  { text: 'MessageActions', link: '/components/message-actions' },
+  { text: 'AttachmentComposer', link: '/components/attachment-composer' },
+  { text: 'Suggestions', link: '/components/suggestions' },
+  { text: 'ExecutionState', link: '/components/execution-state' },
+  { text: 'ChatLauncher', link: '/components/chat-launcher' },
+]
+
 const designSystemSidebar = [
   {
     text: 'Design System',
@@ -66,12 +78,8 @@ const designSystemSidebar = [
   // Add the Generative Blocks and Composition groups here as their pages ship.
   {
     text: 'Conversation',
-    collapsed: true,
-    items: [
-      { text: 'Conversation', link: '/components/conversation' },
-      { text: 'Message', link: '/components/message' },
-      { text: 'Composer', link: '/components/composer' },
-    ],
+    collapsed: false,
+    items: conversationItems,
   },
 ]
 
@@ -91,7 +99,8 @@ export default defineConfig({
   transformPageData(page) {
     const catalog =
       page.relativePath.startsWith('design-system/') ||
-      primitiveItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath)
+      primitiveItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath) ||
+      conversationItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath)
     if (catalog) page.frontmatter.pageClass = 'convui-catalog'
   },
   // Dead internal links fail the build (F02.1). External remotes may 404 offline.
@@ -141,6 +150,8 @@ export default defineConfig({
             { text: 'Usage', link: '/guide/usage' },
             { text: 'Theming', link: '/guide/theming' },
             { text: 'Security', link: '/guide/security' },
+            { text: 'Loading & Feedback', link: '/guide/loading-feedback' },
+            { text: 'Contributing to the catalog', link: '/guide/contributing' },
             { text: 'Roadmap', link: '/guide/roadmap' },
           ],
         },
@@ -160,7 +171,7 @@ export default defineConfig({
       '/design-system/': designSystemSidebar,
       '/components/': designSystemSidebar,
     },
-    socialLinks: [{ icon: 'github', link: 'https://github.com/convui/convui' }],
+    // GitHub is a top-level nav link (Figma header); no duplicate social icon.
     footer: {
       message: `Released under the MIT License. Playground: ${playgroundUrl}`,
       copyright: 'Convui',

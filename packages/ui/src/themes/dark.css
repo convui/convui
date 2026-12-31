@@ -54,7 +54,7 @@
   --convui-loading-foreground: var(--convui-muted);
   --convui-skeleton-surface: var(--convui-border);
 
-  /* ── Color · conversation (reserved for MessageBubble; not yet applied) ── */
+  /* ── Color · conversation (applied by MessageBubble) ── */
   --convui-message-outgoing-background: var(--convui-color-sand-300);
   --convui-message-outgoing-foreground: var(--convui-color-graphite-900);
   --convui-message-incoming-background: var(--convui-color-graphite-750);
@@ -63,6 +63,7 @@
   /* ── Elevation ──────────────────────────────────────────────────── */
   --convui-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
   --convui-shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
+  --convui-shadow-floating: 0 5px 8px rgb(0 0 0 / 0.45);
 
   color: var(--convui-foreground);
   background: var(--convui-background);

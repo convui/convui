@@ -402,6 +402,195 @@ export type IconProps = {
 }
 export declare const Icon: ConvuiComponent<IconProps>
 
+/** Conversation presentation components (F04) */
+
+export type MessageActionItem = {
+  id: string
+  label: string
+  icon?: IconName
+  disabled?: boolean
+  /** Toggle buttons only: rendered as `aria-pressed`. */
+  active?: boolean
+  /** When true, the action is shown in the overflow Menu instead of the primary row. */
+  overflow?: boolean
+}
+
+export type AttachmentItem = {
+  id: string
+  name: string
+  size: number
+  type: string
+  /** Host may keep the File for upload; optional for controlled reconstruction. */
+  file?: File
+  previewUrl?: string
+  status?: 'pending' | 'uploading' | 'ready' | 'error'
+  error?: string
+  /** Host-controlled 0–100; the composer does not invent progress. */
+  progress?: number
+}
+
+export type SuggestionItem = {
+  id: string
+  label: string
+  description?: string
+  icon?: IconName
+  disabled?: boolean
+}
+
+export type ExecutionStateValue =
+  | 'queued'
+  | 'processing'
+  | 'streaming'
+  | 'awaiting-confirmation'
+  | 'success'
+  | 'error'
+  | 'cancelled'
+
+export type MessageBubbleProps = {
+  variant?: 'user' | 'assistant' | 'system' | 'tool'
+  /** Defaults from `variant`: user → outgoing, otherwise incoming. */
+  side?: 'incoming' | 'outgoing'
+  appearance?: 'filled' | 'outline' | 'plain'
+  /** Controls the directional corner radius (Figma grouping). */
+  group?: 'single' | 'continued'
+  status?: 'default' | 'streaming' | 'completed' | 'error' | 'cancelled'
+  author?: string
+  /** Host-preformatted display string (rendered as a span, not a datetime). */
+  timestamp?: string
+  /** CSS length applied as `--convui-message-bubble-max-width`. */
+  maxWidth?: string
+}
+export type MessageBubbleSlots = {
+  default?: EmptySlot
+  meta?: EmptySlot
+  actions?: EmptySlot
+  status?: EmptySlot
+  header?: EmptySlot
+}
+export declare const MessageBubble: ConvuiComponent<MessageBubbleProps, {}, MessageBubbleSlots>
+
+export type MessageActionsProps = {
+  actions?: readonly MessageActionItem[]
+  density?: 'icon' | 'labeled'
+  disabled?: boolean
+  moreLabel?: string
+}
+export type MessageActionsEmits = {
+  action: (item: MessageActionItem) => void
+}
+export type MessageActionsSlots = {
+  default?: EmptySlot
+}
+export declare const MessageActions: ConvuiComponent<
+  MessageActionsProps,
+  MessageActionsEmits,
+  MessageActionsSlots
+>
+
+export type AttachmentComposerProps = {
+  modelValue?: readonly AttachmentItem[]
+  multiple?: boolean
+  accept?: string
+  maxFiles?: number
+  maxFileSize?: number
+  disabled?: boolean
+  dragAndDrop?: boolean
+  attachLabel?: string
+  inputLabel?: string
+}
+export type AttachmentComposerEmits = {
+  'update:modelValue': (items: AttachmentItem[]) => void
+  add: (items: AttachmentItem[]) => void
+  remove: (id: string) => void
+  reject: (payload: {
+    code: 'type' | 'size' | 'count' | 'disabled'
+    message: string
+    files: File[]
+  }) => void
+}
+export type AttachmentComposerSlots = {
+  default?: EmptySlot
+  item?: (props: { item: AttachmentItem; remove: () => void }) => VNodeChild
+}
+export declare const AttachmentComposer: ConvuiComponent<
+  AttachmentComposerProps,
+  AttachmentComposerEmits,
+  AttachmentComposerSlots
+>
+
+export type SuggestionsProps = {
+  items: readonly SuggestionItem[]
+  variant?: 'list' | 'chips' | 'cards'
+  heading?: string
+  disabled?: boolean
+}
+export type SuggestionsEmits = {
+  select: (item: SuggestionItem) => void
+}
+export type SuggestionsSlots = {
+  default?: EmptySlot
+  item?: (props: { item: SuggestionItem }) => VNodeChild
+  heading?: EmptySlot
+}
+export declare const Suggestions: ConvuiComponent<
+  SuggestionsProps,
+  SuggestionsEmits,
+  SuggestionsSlots
+>
+
+export type ExecutionStateProps = {
+  state: ExecutionStateValue
+  label?: string
+  description?: string
+  /** Determinate progress 0–100; omit or null for no bar fill value. */
+  progress?: number | null
+  /** Show an indeterminate bar (do not invent percentages). */
+  indeterminate?: boolean
+  showCancel?: boolean
+  showRetry?: boolean
+  cancelLabel?: string
+  retryLabel?: string
+}
+export type ExecutionStateEmits = {
+  cancel: () => void
+  retry: () => void
+}
+export type ExecutionStateSlots = {
+  default?: EmptySlot
+  icon?: EmptySlot
+  actions?: EmptySlot
+}
+export declare const ExecutionState: ConvuiComponent<
+  ExecutionStateProps,
+  ExecutionStateEmits,
+  ExecutionStateSlots
+>
+
+export type ChatLauncherProps = {
+  open?: boolean
+  shape?: 'icon' | 'label'
+  label?: string
+  closeLabel?: string
+  disabled?: boolean
+  unreadCount?: number
+  placement?: 'inline' | 'fixed-end' | 'fixed-start'
+  /** Id of the controlled chat surface (`aria-controls`). */
+  controls?: string
+}
+export type ChatLauncherEmits = {
+  'update:open': (open: boolean) => void
+  toggle: (open: boolean) => void
+}
+export type ChatLauncherSlots = {
+  icon?: EmptySlot
+  'close-icon'?: EmptySlot
+}
+export declare const ChatLauncher: ConvuiComponent<
+  ChatLauncherProps,
+  ChatLauncherEmits,
+  ChatLauncherSlots
+>
+
 /** Block renderers */
 export type BlockComponentProps<TBlock extends Block> = { block: TBlock }
 

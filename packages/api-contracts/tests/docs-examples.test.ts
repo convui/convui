@@ -43,6 +43,21 @@ describe('guide Vue examples are compiled fixtures', () => {
     expect(copy).toBe(firstVueBlock(page))
   })
 
+  test.each([
+    ['apps/docs/components/message-bubble.md', 'fixtures/docs/DocsMessageBubbleExample.vue'],
+    ['apps/docs/components/message-actions.md', 'fixtures/docs/DocsMessageActionsExample.vue'],
+    [
+      'apps/docs/components/attachment-composer.md',
+      'fixtures/docs/DocsAttachmentComposerExample.vue',
+    ],
+    ['apps/docs/components/suggestions.md', 'fixtures/docs/DocsSuggestionsExample.vue'],
+    ['apps/docs/components/execution-state.md', 'fixtures/docs/DocsExecutionStateExample.vue'],
+    ['apps/docs/components/chat-launcher.md', 'fixtures/docs/DocsChatLauncherExample.vue'],
+  ])('F04 conversation: %s usage example matches %s', (page, fixture) => {
+    const copy = readFileSync(join(here, '..', fixture), 'utf8')
+    expect(copy).toBe(firstVueBlock(page))
+  })
+
   test.each(['apps/docs/guide/usage.md', 'apps/docs/guide/getting-started.md'])(
     '%s never confirms in the pending_confirmation handler',
     (guide) => {

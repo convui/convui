@@ -38,3 +38,6 @@ dots stay dimmed, and indeterminate progress shows a full, faded bar. No animati
 library is used.
 
 Use the fast duration for hover and press feedback and the normal duration for larger changes. Choose the standard easing for position and surface transitions, linear for continuous rotation, and ease-in-out for a pulse. Browse **Motion** in [Design Tokens](./design-tokens) for current timing and easing values.
+
+See [Loading & Feedback](../guide/loading-feedback) for fetch, mutation,
+refetch, progress, streaming and background operation patterns.

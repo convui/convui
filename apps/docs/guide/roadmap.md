@@ -21,6 +21,8 @@
 | F03   | Public API surface, TypeScript DX, consumer contracts, API docs   | Fixes in F03.1        |
 | F03.1 | Public API contract fixes (provider, actions, blocks, UI types)   | Done (pending review) |
 | F04   | Foundations & design tokens; Primitives & design system docs  | Done (pending review and visual approval) |
+| F04 Conversation | Conversation presentation components (MessageBubble, MessageActions, AttachmentComposer, Suggestions, ExecutionState, ChatLauncher) & VitePress docs | Implemented (V2 alignment pending) |
+| F04.1 | Stabilization: AttachmentComposer contracts/a11y, MessageActions menu, docs maturity, VitePress layout | Done (pending independent review) |
 
 ### Generated UI declarations (evaluated in F04 Primitives)
 

@@ -28,20 +28,26 @@ import type ProgressBlockSfc from '../src/blocks/ProgressBlock.vue'
 import type StatsBlockSfc from '../src/blocks/StatsBlock.vue'
 import type TableBlockSfc from '../src/blocks/TableBlock.vue'
 import type TextBlockSfc from '../src/blocks/TextBlock.vue'
+import type AttachmentComposerSfc from '../src/components/AttachmentComposer.vue'
 import type ButtonSfc from '../src/components/Button.vue'
+import type ChatLauncherSfc from '../src/components/ChatLauncher.vue'
 import type ComposerSfc from '../src/components/Composer.vue'
 import type ConversationSfc from '../src/components/Conversation.vue'
 import type EmptyStateSfc from '../src/components/EmptyState.vue'
 import type ErrorStateSfc from '../src/components/ErrorState.vue'
+import type ExecutionStateSfc from '../src/components/ExecutionState.vue'
 import type IconSfc from '../src/components/Icon.vue'
 import type IconButtonSfc from '../src/components/IconButton.vue'
 import type MenuSfc from '../src/components/Menu.vue'
 import type MessageSfc from '../src/components/Message.vue'
+import type MessageActionsSfc from '../src/components/MessageActions.vue'
+import type MessageBubbleSfc from '../src/components/MessageBubble.vue'
 import type MessageListSfc from '../src/components/MessageList.vue'
 import type SelectionSfc from '../src/components/Selection.vue'
 import type SkeletonSfc from '../src/components/Skeleton.vue'
 import type StatusBadgeSfc from '../src/components/StatusBadge.vue'
 import type StreamingIndicatorSfc from '../src/components/StreamingIndicator.vue'
+import type SuggestionsSfc from '../src/components/Suggestions.vue'
 import type TextFieldSfc from '../src/components/TextField.vue'
 import type TooltipSfc from '../src/components/Tooltip.vue'
 
@@ -94,6 +100,12 @@ type Components = {
   Menu: [typeof MenuSfc, typeof D.Menu]
   Skeleton: [typeof SkeletonSfc, typeof D.Skeleton]
   Icon: [typeof IconSfc, typeof D.Icon]
+  MessageBubble: [typeof MessageBubbleSfc, typeof D.MessageBubble]
+  MessageActions: [typeof MessageActionsSfc, typeof D.MessageActions]
+  AttachmentComposer: [typeof AttachmentComposerSfc, typeof D.AttachmentComposer]
+  Suggestions: [typeof SuggestionsSfc, typeof D.Suggestions]
+  ExecutionState: [typeof ExecutionStateSfc, typeof D.ExecutionState]
+  ChatLauncher: [typeof ChatLauncherSfc, typeof D.ChatLauncher]
   TextBlock: [typeof TextBlockSfc, typeof D.TextBlock]
   MarkdownBlock: [typeof MarkdownBlockSfc, typeof D.MarkdownBlock]
   StatsBlock: [typeof StatsBlockSfc, typeof D.StatsBlock]
@@ -125,6 +137,12 @@ type DeclaredSlots = {
   StatusBadge: D.StatusBadgeSlots
   IconButton: D.IconButtonSlots
   Tooltip: D.TooltipSlots
+  MessageBubble: D.MessageBubbleSlots
+  MessageActions: D.MessageActionsSlots
+  AttachmentComposer: D.AttachmentComposerSlots
+  Suggestions: D.SuggestionsSlots
+  ExecutionState: D.ExecutionStateSlots
+  ChatLauncher: D.ChatLauncherSlots
   CustomBlock: D.CustomBlockSlots
 }
 
@@ -147,6 +165,12 @@ const declaredSlotNames = {
   StatusBadge: ['default', 'icon'],
   IconButton: ['default'],
   Tooltip: ['default'],
+  MessageBubble: ['default', 'meta', 'actions', 'status', 'header'],
+  MessageActions: ['default'],
+  AttachmentComposer: ['default', 'item'],
+  Suggestions: ['default', 'item', 'heading'],
+  ExecutionState: ['default', 'icon', 'actions'],
+  ChatLauncher: ['icon', 'close-icon'],
   CustomBlock: ['default'],
 } as const satisfies { [K in keyof DeclaredSlots]: readonly (keyof DeclaredSlots[K])[] }
 
@@ -193,6 +217,12 @@ const declaredValueExports: Record<keyof typeof D, true> = {
   IconButton: true,
   Tooltip: true,
   Icon: true,
+  MessageBubble: true,
+  MessageActions: true,
+  AttachmentComposer: true,
+  Suggestions: true,
+  ExecutionState: true,
+  ChatLauncher: true,
   TextBlock: true,
   MarkdownBlock: true,
   StatsBlock: true,
@@ -223,6 +253,12 @@ const sfcFiles: Record<keyof DeclaredSlots, string> = {
   StatusBadge: 'components/StatusBadge.vue',
   IconButton: 'components/IconButton.vue',
   Tooltip: 'components/Tooltip.vue',
+  MessageBubble: 'components/MessageBubble.vue',
+  MessageActions: 'components/MessageActions.vue',
+  AttachmentComposer: 'components/AttachmentComposer.vue',
+  Suggestions: 'components/Suggestions.vue',
+  ExecutionState: 'components/ExecutionState.vue',
+  ChatLauncher: 'components/ChatLauncher.vue',
   CustomBlock: 'blocks/CustomBlock.vue',
 }
 

@@ -100,7 +100,7 @@ useConversation({ transport: new MockTransport() })
 
 ## UI component contracts
 
-`@convui/ui` exports props, emits and slots types for its components: for example `ConversationProps` / `ConversationSlots`, `MessageProps` / `MessageEmits` / `MessageSlots`, `ComposerProps` / `ComposerEmits` / `ComposerSlots`, `SelectionProps` / `SelectionEmits`, `MenuItem` / `MenuProps` / `MenuEmits`, `SkeletonProps`, `TooltipProps`, `ButtonProps`, and `IconName`. The component declarations carry the same contracts, so `vue-tsc` checks template props, `@event` handlers and slot props (and `h()` calls in render functions).
+`@convui/ui` exports props, emits and slots types for its components: for example `ConversationProps` / `ConversationSlots`, `MessageProps` / `MessageEmits` / `MessageSlots`, `ComposerProps` / `ComposerEmits` / `ComposerSlots`, `SelectionProps` / `SelectionEmits`, `MenuItem` / `MenuProps` / `MenuEmits`, `SkeletonProps`, `TooltipProps`, `ButtonProps`, `IconName`, and the F04 conversation presentation types `MessageBubbleProps` / `MessageBubbleSlots`, `MessageActionsProps` / `MessageActionsEmits`, `AttachmentComposerProps` / `AttachmentComposerEmits`, `SuggestionsProps` / `SuggestionsEmits`, `ExecutionStateProps` / `ExecutionStateEmits`, `ChatLauncherProps` / `ChatLauncherEmits`, plus shared models `MessageActionItem`, `AttachmentItem`, `SuggestionItem` and `ExecutionStateValue`. The component declarations carry the same contracts, so `vue-tsc` checks template props, `@event` handlers and slot props (and `h()` calls in render functions).
 
 ## Package resolution
 

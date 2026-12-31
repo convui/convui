@@ -63,6 +63,18 @@ Use Button for actions and form submissions. Compare the four variants in Light 
   </div>
 </ThemeCompare>
 
+## Sizes
+
+<ThemeCompare direction="column">
+  <div class="convui-button-specimens">
+    <div v-for="variant in treatments" :key="variant.value" class="convui-button-specimens__group" role="group" :aria-label="`${variant.label} sizes`">
+      <p class="convui-button-specimens__heading">{{ variant.label }}</p>
+      <Button :variant="variant.value" size="sm">Small · 36 px</Button>
+      <Button :variant="variant.value">Medium · 44 px</Button>
+    </div>
+  </div>
+</ThemeCompare>
+
 ## States
 
 Point at or press Default to see hover and pressed feedback. Focus is shown as a specimen below. Use Tab to see the real keyboard focus indicator.
@@ -74,18 +86,6 @@ Point at or press Default to see hover and pressed feedback. Focus is shown as a
       <Button v-for="state in states" :key="state.value" :variant="variant.value" :state="state.value" loading-label="Loading">
         {{ state.label }}
       </Button>
-    </div>
-  </div>
-</ThemeCompare>
-
-## Sizes
-
-<ThemeCompare direction="column">
-  <div class="convui-button-specimens">
-    <div v-for="variant in treatments" :key="variant.value" class="convui-button-specimens__group" role="group" :aria-label="`${variant.label} sizes`">
-      <p class="convui-button-specimens__heading">{{ variant.label }}</p>
-      <Button :variant="variant.value" size="sm">Small · 36 px</Button>
-      <Button :variant="variant.value">Medium · 44 px</Button>
     </div>
   </div>
 </ThemeCompare>

@@ -37,7 +37,7 @@ surfaces (`*-surface`) carry the matching feedback color as text.
 
 ### Conversation
 
-Reserved for the upcoming MessageBubble; current message styles do not use them yet.
+Used by [MessageBubble](../components/message-bubble) filled incoming / outgoing surfaces.
 
 <TokenSwatches :tokens="['message-outgoing-background', 'message-incoming-background']" :pairs="{ 'message-outgoing-background': 'message-outgoing-foreground', 'message-incoming-background': 'message-incoming-foreground' }" />
 

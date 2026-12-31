@@ -45,6 +45,20 @@ export { default as Menu } from './components/Menu.vue'
 export { default as Skeleton } from './components/Skeleton.vue'
 export { default as Icon } from './components/Icon.vue'
 
+export { default as MessageBubble } from './components/MessageBubble.vue'
+export { default as MessageActions } from './components/MessageActions.vue'
+export { default as AttachmentComposer } from './components/AttachmentComposer.vue'
+export { default as Suggestions } from './components/Suggestions.vue'
+export { default as ExecutionState } from './components/ExecutionState.vue'
+export { default as ChatLauncher } from './components/ChatLauncher.vue'
+
+export type {
+  MessageActionItem,
+  AttachmentItem,
+  SuggestionItem,
+  ExecutionStateValue,
+} from './conversationTypes'
+
 export { default as TextBlock } from './blocks/TextBlock.vue'
 export { default as MarkdownBlock } from './blocks/MarkdownBlock.vue'
 export { default as StatsBlock } from './blocks/StatsBlock.vue'

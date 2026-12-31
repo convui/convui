@@ -95,6 +95,14 @@
   gap: 0.35rem;
 }
 
+/* Match the VitePress bar links (their scoped styles do not reach this link). */
+.VPNavBarMenuLink.convui-nav-playground {
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: var(--vp-nav-height);
+}
+
 .convui-nav-playground::before {
   content: '';
   display: inline-block;
@@ -113,7 +121,8 @@
 .convui-tokens,
 .convui-compare__panes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  /* Stack panes below ~21rem so a 760px column still fits two columns + gap. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
   gap: 0.75rem;
 }
 
@@ -124,6 +133,7 @@
 .convui-tokens__theme,
 .convui-compare__pane {
   min-width: 0;
+  background: var(--convui-surface);
   border: 1px solid var(--convui-border);
   border-radius: 12px;
   padding: clamp(0.75rem, 3%, 1rem);
@@ -264,41 +274,52 @@
 }
 
 .convui-props-playground__controls {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
   align-items: end;
   min-width: 0;
-  gap: 0.75rem 1rem;
-  margin: 0;
-  padding: 0.75rem 1rem 1rem;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  padding: 1rem;
   border: 1px solid var(--vp-c-divider);
   border-radius: 12px;
+  background: var(--vp-c-bg-elv);
 }
 
+/* Float keeps the legend inside the fieldset border box. */
 .convui-props-playground__controls legend {
-  padding: 0 0.25rem;
-  font-size: 0.8125rem;
+  float: left;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--vp-c-text-1);
+  font-size: 0.875rem;
   font-weight: 600;
+}
+
+.convui-props-playground__controls > * {
+  min-width: 0;
+}
+
+.convui-props-playground__controls > .convui-button {
+  justify-self: start;
 }
 
 .convui-props-playground__control {
   display: flex;
   flex-direction: column;
-  width: min(100%, 11rem);
+  width: 100%;
   min-width: 0;
   gap: 0.25rem;
   font-size: 0.8125rem;
 }
 
-.convui-props-playground__control label {
-  color: var(--vp-c-text-2);
-  font-family: var(--vp-font-family-mono);
-}
-
 .convui-props-playground__control select,
 .convui-props-playground__control input[type='number'] {
-  min-height: 2rem;
-  width: 10rem;
+  /* Same height as the TextField controls beside them. */
+  min-height: var(--convui-control-height, 2.75rem);
+  width: 100%;
   max-width: 100%;
   padding: 0 0.5rem;
   border: 1px solid var(--convui-control-border);
@@ -315,23 +336,38 @@
 
 .convui-props-playground__code {
   position: relative;
-  border-radius: 8px;
+  max-width: 100%;
+  margin-top: 0.75rem;
   background: var(--vp-code-block-bg);
+  overflow: hidden;
+}
+
+.convui-props-playground__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0;
+  color: var(--vp-c-text-2);
+  font-size: 0.8125rem;
 }
 
 .convui-props-playground__code pre {
   margin: 0;
-  padding: 0.875rem 5rem 0.875rem 1rem;
+  max-width: 100%;
+  padding: 0.5rem 1rem 0.875rem;
   overflow-x: auto;
   font-family: var(--vp-font-family-mono);
   font-size: 0.8125rem;
   line-height: 1.6;
 }
 
+.convui-props-playground__code code {
+  display: inline-block;
+  max-width: max-content;
+}
+
 .convui-props-playground__copy {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
+  flex: 0 0 auto;
 }
 
 .convui-icon-tile {
@@ -382,26 +418,146 @@
   min-width: min(14rem, 100%);
 }
 
+/* Docs chrome: fixed sidebar width and fluid content column (site-wide). */
 @media (min-width: 960px) {
-  .convui-catalog .VPDoc.has-sidebar {
-    padding-right: 1rem;
-    padding-left: 1rem;
+  :root {
+    --vp-sidebar-width: 276px;
+    --vp-sidebar-bg-color: var(--vp-c-bg);
   }
 
-  .convui-catalog .VPDoc.has-sidebar .content {
-    padding-inline: 1rem;
+  #app .VPNavBar.has-sidebar .title {
+    position: static;
+    width: auto;
+    padding-left: 0;
+    padding-right: 24px;
+    border-bottom: 0;
+  }
+
+  #app .VPNavBar.has-sidebar .content {
+    padding-left: 0;
+    padding-right: 32px;
+  }
+
+  #app .VPNavBar.has-sidebar .wrapper {
+    padding: 0 0 0 16px;
+  }
+
+  #app .VPNavBar.has-sidebar .container {
+    justify-content: flex-start;
+    max-width: none;
+  }
+
+  #app .VPNavBar.has-sidebar .content-body {
+    justify-content: flex-start;
+    background-color: var(--vp-c-bg);
+  }
+
+  #app .VPNavBar.has-sidebar .divider {
+    padding-left: 0;
+  }
+
+  #app .VPNavBar:not(.home) .divider-line,
+  #app .VPNavBar.has-sidebar .divider-line {
+    background-color: var(--vp-c-divider);
+  }
+
+  #app .VPNavBar .VPNavBarSearch {
+    flex-grow: 0;
+    padding-left: 0;
+    padding-right: 24px;
+  }
+
+  #app .VPNavBar .VPNavBarSearch :is(.DocSearch-Button, .VPNavBarSearchButton, button) {
+    width: 240px;
+    justify-content: flex-start;
+  }
+
+  /* Keep the sidebar below the nav so scrolled items do not show through it. */
+  #app .VPSidebar {
+    top: var(--vp-nav-height);
+    width: var(--vp-sidebar-width);
+    padding: 16px 0 96px 32px;
+    border-right: 0;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  #app .VPSidebar:hover,
+  #app .VPSidebar:focus-within {
+    scrollbar-color: var(--vp-c-divider) transparent;
+  }
+
+  #app .VPLocalNav.has-sidebar {
+    padding-left: var(--vp-sidebar-width);
+  }
+
+  #app .VPSidebar .nav {
+    width: 244px;
+  }
+
+  #app .VPSidebar .group {
+    padding-inline: 16px;
+  }
+
+  #app .VPSidebarItem.level-1.is-active > .item,
+  #app .VPSidebarItem.level-0.is-active > .item,
+  #app .VPSidebarItem.level-2.is-active > .item {
+    margin-inline: -9px;
+    padding-inline: 8px;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 8px;
+    background-color: var(--vp-c-bg-elv);
+  }
+
+  #app .VPContent.has-sidebar {
+    padding-right: 0;
+    padding-left: var(--vp-sidebar-width);
+  }
+
+  #app .VPDoc.has-sidebar {
+    padding: 32px 32px 0;
+  }
+
+  #app .VPDoc.has-sidebar .container {
+    justify-content: flex-start;
+    max-width: none;
+    margin: 0;
+  }
+
+  #app .VPDoc.has-sidebar .container > .content {
+    margin: 0;
+    padding: 0 0 128px;
     min-width: 0;
+    /* Maintainer-approved fluid column: floor 760px, ceiling 1360px. */
+    flex: 1 1 auto;
+    max-width: clamp(760px, 58vw, 1360px);
   }
 
-  .convui-catalog .VPDoc .content-container {
-    max-width: 70rem;
+  #app .VPDoc.has-sidebar .content-container {
+    max-width: clamp(760px, 58vw, 1360px);
+    margin: 0;
   }
 }
 
 @media (min-width: 1280px) {
-  .convui-catalog .VPDoc .aside {
-    flex: 0 0 13rem;
-    padding-inline-start: 1rem;
+  #app .VPDoc.has-sidebar .aside {
+    flex: 0 0 254px;
+    max-width: 254px;
+    padding-left: 64px;
+  }
+
+  #app .VPDoc.has-sidebar .aside-container,
+  #app .VPDoc.has-sidebar .aside-curtain {
+    width: 190px;
+  }
+
+  /* Breathing room between the TOC rule and its links. */
+  #app .VPDoc.has-sidebar .VPDocAsideOutline .content {
+    padding-left: 20px;
+  }
+
+  #app .VPDoc.has-sidebar .aside-container {
+    padding-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + 32px);
   }
 }
 
@@ -410,7 +566,20 @@
 }
 
 .dark {
-  --vp-code-block-bg: #0a0c10;
+  /* Match dark surface token rather than near-black. */
+  --vp-code-block-bg: #2a3645;
+}
+
+.vp-doc div[class*='language-'],
+.convui-props-playground__code {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+}
+
+@media (max-width: 639px) {
+  .vp-doc div[class*='language-'] {
+    margin-inline: 0;
+  }
 }
 
 .convui-foundation-cards {
@@ -693,19 +862,6 @@
   min-width: min(9rem, 100%);
 }
 
-.convui-component-playground .convui-props-playground__controls {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-}
-
-.convui-component-playground .convui-props-playground__control {
-  width: 100%;
-}
-
-.convui-component-playground .convui-props-playground__controls > button {
-  justify-self: start;
-}
-
 .convui-icon-specimens {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -791,4 +947,190 @@
   .convui-status-specimens__row.convui-specimens__header .convui-status-specimens__tone {
     display: block;
   }
+}
+
+/* ── Conversation catalog specimens (F04) ───────────────────────── */
+
+.convui-demo__stack--thread {
+  max-width: 40rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-conversation-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 40rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--convui-border);
+  border-radius: var(--convui-radius-lg);
+  background: var(--convui-background);
+  overflow-x: auto;
+}
+
+.convui-conversation-thread .convui-message-bubble,
+.convui-conversation-matrix .convui-message-bubble,
+.convui-conversation-specimen .convui-message-bubble {
+  /* Specimens must shrink inside the catalog column; host apps keep the 48rem token. */
+  max-width: min(100%, var(--convui-message-bubble-max-width, var(--convui-message-max-width)));
+}
+
+.convui-conversation-thread__title {
+  margin: 0 0 0.25rem;
+  color: var(--convui-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.convui-conversation-specimen {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 7.5rem) minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+  align-items: start;
+  width: 100%;
+  max-width: 40rem;
+}
+
+.convui-conversation-specimen__label {
+  margin: 0;
+  padding-block: 0.65rem;
+  color: var(--convui-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.convui-conversation-specimen__body {
+  min-width: 0;
+}
+
+.convui-conversation-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 40rem;
+  min-width: 0;
+  border: 1px solid var(--convui-border);
+  border-radius: var(--convui-radius-lg);
+  background: var(--convui-surface);
+  overflow-x: auto;
+}
+
+.convui-conversation-matrix__row {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--convui-border);
+}
+
+.convui-conversation-matrix__row:first-child {
+  border-top: 0;
+}
+
+.convui-conversation-matrix__row > :first-child {
+  margin: 0;
+  color: var(--convui-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.convui-conversation-matrix__row > :last-child {
+  min-width: 0;
+}
+
+.convui-launcher-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1.25rem 1.5rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 1.25rem 1rem 1rem;
+  border: 1px solid var(--convui-border);
+  border-radius: var(--convui-radius-lg);
+  background: var(--convui-background);
+}
+
+.convui-launcher-stage__cell {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  min-width: 4.5rem;
+  color: var(--convui-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.convui-launcher-stage__cell .convui-chat-launcher {
+  /* Keep unread badges inside the specimen without clipping. */
+  margin: 0.35rem;
+}
+
+@media (max-width: 36rem) {
+  .convui-conversation-specimen,
+  .convui-conversation-matrix__row {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
+  }
+
+  .convui-conversation-specimen__label,
+  .convui-conversation-matrix__row > :first-child {
+    padding-block: 0;
+  }
+
+  .convui-conversation-thread {
+    padding: 0.75rem;
+  }
+}
+
+/*
+ * The catalog nav has more top-level links than fit between 768 and 959 px.
+ * VitePress hides its hamburger from 768 px, so hiding the desktop menu alone
+ * would drop navigation and the appearance switch at tablet widths. Keep the
+ * mobile hamburger + nav screen until the sidebar layout starts at 960 px.
+ */
+@media (min-width: 768px) and (max-width: 959px) {
+  .VPNavBarMenu,
+  .VPNavBarExtra {
+    display: none !important;
+  }
+
+  .VPNavBarHamburger {
+    display: flex !important;
+  }
+
+  .VPNavScreen {
+    display: block !important;
+  }
+}
+
+/* Catalog API tables and long type unions — scroll instead of widening the page. */
+.convui-catalog .vp-doc :is(table, .table-wrapper) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.convui-catalog .vp-doc table code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.convui-compare,
+.convui-compare__pane,
+.convui-compare__body {
+  min-width: 0;
+  max-width: 100%;
 }

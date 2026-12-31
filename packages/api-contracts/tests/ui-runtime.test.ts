@@ -7,7 +7,9 @@
 import { ConversationEngine, MockTransport } from '@convui/core'
 import type { ActionItem, Block, Message as MessageModel } from '@convui/protocol'
 import {
+  AttachmentComposer,
   Button,
+  ChatLauncher,
   Composer,
   ConfirmationBlock,
   Conversation,
@@ -15,9 +17,11 @@ import {
   ErrorState,
   Menu,
   Message,
+  MessageActions,
   MessageList,
   Selection,
   Skeleton,
+  Suggestions,
   Tooltip,
   installDefaultBlockComponents,
 } from '@convui/ui'
@@ -88,6 +92,54 @@ describe('@convui/ui emits (dist)', () => {
     await wrapper.find('[data-confirmation-cancel]').trigger('click')
     expect(wrapper.emitted('confirm')).toEqual([[]])
     expect(wrapper.emitted('cancel')).toEqual([[]])
+    wrapper.unmount()
+  })
+
+  test('MessageActions emits action with the item payload', async () => {
+    const item = { id: 'copy', label: 'Copy', icon: 'copy' as const }
+    const wrapper = mount(MessageActions, { props: { actions: [item] } })
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.emitted('action')?.[0]).toEqual([item])
+    wrapper.unmount()
+  })
+
+  test('Suggestions emits select with the item payload', async () => {
+    const item = { id: '1', label: 'Book a flight' }
+    const wrapper = mount(Suggestions, { props: { items: [item] } })
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.emitted('select')?.[0]).toEqual([item])
+    wrapper.unmount()
+  })
+
+  test('ChatLauncher emits update:open and toggle', async () => {
+    const wrapper = mount(ChatLauncher, { props: { open: false } })
+    await wrapper.trigger('click')
+    expect(wrapper.emitted('update:open')).toEqual([[true]])
+    expect(wrapper.emitted('toggle')).toEqual([[true]])
+    wrapper.unmount()
+  })
+
+  test('AttachmentComposer emits update:modelValue and add for selected files', async () => {
+    const wrapper = mount(AttachmentComposer)
+    const input = wrapper.find('input[type="file"]')
+    const file = new File([new Uint8Array(8)], 'note.txt', { type: 'text/plain' })
+    Object.defineProperty(input.element, 'files', {
+      configurable: true,
+      get: () =>
+        ({
+          length: 1,
+          0: file,
+          item: (index: number) => (index === 0 ? file : null),
+          [Symbol.iterator]: function* () {
+            yield file
+          },
+        }) as unknown as FileList,
+    })
+    await input.trigger('change')
+    const added = wrapper.emitted('add')?.[0]?.[0] as Array<{ name: string }>
+    expect(added).toHaveLength(1)
+    expect(added[0]!.name).toBe('note.txt')
+    expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toHaveLength(1)
     wrapper.unmount()
   })
 

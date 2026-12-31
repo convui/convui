@@ -1,0 +1,366 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, useId, watch, type VNodeChild } from 'vue'
+
+import type { AttachmentItem } from '../conversationTypes'
+import Button from './Button.vue'
+import Icon from './Icon.vue'
+import IconButton from './IconButton.vue'
+
+export type { AttachmentItem }
+
+const PREVIEWABLE = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: readonly AttachmentItem[]
+    multiple?: boolean
+    accept?: string
+    maxFiles?: number
+    maxFileSize?: number
+    disabled?: boolean
+    dragAndDrop?: boolean
+    attachLabel?: string
+    inputLabel?: string
+  }>(),
+  {
+    modelValue: undefined,
+    multiple: true,
+    accept: undefined,
+    maxFiles: undefined,
+    maxFileSize: undefined,
+    disabled: false,
+    dragAndDrop: true,
+    attachLabel: 'Attach',
+    inputLabel: 'Choose files to attach',
+  },
+)
+
+const emit = defineEmits<{
+  'update:modelValue': [items: AttachmentItem[]]
+  add: [items: AttachmentItem[]]
+  remove: [id: string]
+  reject: [
+    {
+      code: 'type' | 'size' | 'count' | 'disabled'
+      message: string
+      files: File[]
+    },
+  ]
+}>()
+
+defineSlots<{
+  default?: (props: Record<string, never>) => VNodeChild
+  item?: (props: { item: AttachmentItem; remove: () => void }) => VNodeChild
+}>()
+
+const inputRef = ref<HTMLInputElement | null>(null)
+const inputId = useId()
+const dragging = ref(false)
+const ownedUrls = new Set<string>()
+const internalItems = ref<AttachmentItem[]>([])
+let idCounter = 0
+
+/** Present when the host passes `modelValue` (including `[]`). */
+const isControlled = computed(() => props.modelValue !== undefined)
+
+const items = computed((): readonly AttachmentItem[] =>
+  isControlled.value ? (props.modelValue ?? []) : internalItems.value,
+)
+
+function createId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  idCounter += 1
+  return `convui-attachment-${idCounter}`
+}
+
+function formatSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '0 B'
+  if (bytes < 1024) return `${Math.round(bytes)} B`
+  if (bytes < 1024 * 1024) {
+    const kb = bytes / 1024
+    return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB`
+  }
+  const mb = bytes / (1024 * 1024)
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`
+}
+
+function matchesAccept(file: File, accept: string): boolean {
+  const tokens = accept
+    .split(',')
+    .map((token) => token.trim().toLowerCase())
+    .filter(Boolean)
+  if (!tokens.length) return true
+  const name = file.name.toLowerCase()
+  const type = file.type.toLowerCase()
+  return tokens.some((token) => {
+    if (token.startsWith('.')) return name.endsWith(token)
+    if (token.endsWith('/*')) {
+      const prefix = token.slice(0, -1)
+      return type.startsWith(prefix)
+    }
+    return type === token
+  })
+}
+
+function revokeOwned(url: string | undefined) {
+  if (!url || !ownedUrls.has(url)) return
+  URL.revokeObjectURL(url)
+  ownedUrls.delete(url)
+}
+
+function previewFor(file: File): string | undefined {
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return undefined
+  if (!PREVIEWABLE.has(file.type)) return undefined
+  const url = URL.createObjectURL(file)
+  ownedUrls.add(url)
+  return url
+}
+
+function openPicker() {
+  if (props.disabled) return
+  inputRef.value?.click()
+}
+
+/**
+ * Effective capacity. `multiple: false` caps at 1 and still respects a tighter
+ * host `maxFiles`. Existing host items are never removed to make room.
+ */
+function effectiveCapacity(): number {
+  if (props.multiple === false) {
+    if (props.maxFiles === undefined) return 1
+    return Math.max(0, Math.min(1, props.maxFiles))
+  }
+  if (props.maxFiles === undefined) return Number.POSITIVE_INFINITY
+  return Math.max(0, props.maxFiles)
+}
+
+function commit(next: AttachmentItem[]) {
+  if (!isControlled.value) {
+    internalItems.value = next
+  }
+  emit('update:modelValue', next)
+}
+
+function processFiles(fileList: FileList | File[]) {
+  const files = Array.from(fileList)
+  if (!files.length) return
+
+  if (props.disabled) {
+    emit('reject', {
+      code: 'disabled',
+      message: 'Attachments are disabled.',
+      files,
+    })
+    return
+  }
+
+  const accepted: AttachmentItem[] = []
+  const typeRejected: File[] = []
+  const sizeRejected: File[] = []
+  const countRejected: File[] = []
+  let remaining = Math.max(0, effectiveCapacity() - items.value.length)
+
+  for (const file of files) {
+    if (remaining <= 0) {
+      countRejected.push(file)
+      continue
+    }
+    if (props.accept && !matchesAccept(file, props.accept)) {
+      typeRejected.push(file)
+      continue
+    }
+    if (props.maxFileSize !== undefined && file.size > props.maxFileSize) {
+      sizeRejected.push(file)
+      continue
+    }
+    accepted.push({
+      id: createId(),
+      name: file.name,
+      size: file.size,
+      type: file.type || 'application/octet-stream',
+      file,
+      previewUrl: previewFor(file),
+      status: 'pending',
+    })
+    remaining -= 1
+  }
+
+  if (typeRejected.length) {
+    emit('reject', {
+      code: 'type',
+      message: 'One or more files do not match the accepted types.',
+      files: typeRejected,
+    })
+  }
+  if (sizeRejected.length) {
+    emit('reject', {
+      code: 'size',
+      message: 'One or more files exceed the maximum size.',
+      files: sizeRejected,
+    })
+  }
+  if (countRejected.length) {
+    emit('reject', {
+      code: 'count',
+      message: 'Too many files selected.',
+      files: countRejected,
+    })
+  }
+
+  if (!accepted.length) return
+  const next = [...items.value, ...accepted]
+  commit(next)
+  emit('add', accepted)
+}
+
+function onInputChange(event: Event) {
+  const target = event.target
+  if (!(target instanceof HTMLInputElement) || !target.files) return
+  processFiles(target.files)
+  target.value = ''
+}
+
+function removeItem(id: string) {
+  const current = items.value.find((item) => item.id === id)
+  if (current?.previewUrl) revokeOwned(current.previewUrl)
+  commit(items.value.filter((item) => item.id !== id))
+  emit('remove', id)
+}
+
+function onDragEnter(event: DragEvent) {
+  if (!props.dragAndDrop || props.disabled) return
+  event.preventDefault()
+  dragging.value = true
+}
+
+function onDragOver(event: DragEvent) {
+  if (!props.dragAndDrop || props.disabled) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+  dragging.value = true
+}
+
+function onDragLeave(event: DragEvent) {
+  if (!props.dragAndDrop) return
+  const next = event.relatedTarget
+  if (next instanceof Node && (event.currentTarget as Node | null)?.contains(next)) return
+  dragging.value = false
+}
+
+function onDrop(event: DragEvent) {
+  if (!props.dragAndDrop) return
+  event.preventDefault()
+  dragging.value = false
+  const list = event.dataTransfer?.files
+  if (list?.length) processFiles(list)
+}
+
+watch(
+  () => props.modelValue,
+  (next, prev) => {
+    // Controlled → uncontrolled: keep the last host list as the internal draft.
+    if (prev !== undefined && next === undefined) {
+      internalItems.value = [...prev]
+    }
+  },
+)
+
+watch(items, (next, prev) => {
+  if (!prev?.length) return
+  const nextUrls = new Set(
+    next.map((item) => item.previewUrl).filter((url): url is string => Boolean(url)),
+  )
+  for (const item of prev) {
+    if (item.previewUrl && !nextUrls.has(item.previewUrl)) revokeOwned(item.previewUrl)
+  }
+})
+
+onBeforeUnmount(() => {
+  for (const url of ownedUrls) URL.revokeObjectURL(url)
+  ownedUrls.clear()
+})
+
+function showPreview(item: AttachmentItem): boolean {
+  return Boolean(item.previewUrl && PREVIEWABLE.has(item.type))
+}
+</script>
+
+<template>
+  <div
+    class="convui-attachment-composer"
+    :class="{
+      'convui-attachment-composer--disabled': disabled,
+      'convui-attachment-composer--dragging': dragging,
+    }"
+    :data-dragging="dragging ? 'true' : undefined"
+    @dragenter="onDragEnter"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+  >
+    <div v-if="$slots.default" class="convui-attachment-composer__extra">
+      <slot />
+    </div>
+
+    <ul v-if="items.length" class="convui-attachment-composer__list" aria-label="Attachments">
+      <li v-for="item in items" :key="item.id" class="convui-attachment-composer__chip">
+        <slot name="item" :item="item" :remove="() => removeItem(item.id)">
+          <span class="convui-attachment-composer__preview" aria-hidden="true">
+            <img
+              v-if="showPreview(item)"
+              class="convui-attachment-composer__thumb"
+              :src="item.previewUrl"
+              alt=""
+            />
+            <Icon v-else name="system" size="sm" />
+          </span>
+          <span class="convui-attachment-composer__meta">
+            <span class="convui-attachment-composer__name">{{ item.name }}</span>
+            <span class="convui-attachment-composer__size">{{ formatSize(item.size) }}</span>
+            <span
+              v-if="item.status === 'error' && item.error"
+              class="convui-attachment-composer__error"
+            >
+              {{ item.error }}
+            </span>
+          </span>
+          <IconButton
+            label="Remove attachment"
+            icon="close"
+            size="sm"
+            variant="ghost"
+            :disabled="disabled"
+            @click="removeItem(item.id)"
+          />
+        </slot>
+      </li>
+    </ul>
+
+    <div class="convui-attachment-composer__actions">
+      <input
+        :id="inputId"
+        ref="inputRef"
+        class="convui-attachment-composer__input"
+        type="file"
+        tabindex="-1"
+        :accept="accept"
+        :multiple="multiple"
+        :disabled="disabled"
+        :aria-label="inputLabel"
+        @change="onInputChange"
+      />
+      <Button
+        variant="secondary"
+        size="sm"
+        :disabled="disabled"
+        icon-start="system"
+        @click="openPicker"
+      >
+        {{ attachLabel }}
+      </Button>
+      <span v-if="dragAndDrop" class="convui-attachment-composer__hint"> or drop files here </span>
+    </div>
+  </div>
+</template>

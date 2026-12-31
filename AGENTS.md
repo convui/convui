@@ -55,6 +55,39 @@ framework-agnostic packages.
 
 - Use the approved Convui visual identity.
 - Respect design tokens and component specifications.
+- Consult the official Convui Figma library before implementing or
+  documenting a new component:
+  - Design System:
+    https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4
+  - Central library:
+    https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=9-9
+  - Loading & Feedback:
+    https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=122-2781
+  - Documentation (layouts):
+    https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=129-3040
+    (Desktop Light `130-25`, Desktop Dark `130-224`, Mobile `130-383`)
+  - Foundations page template:
+    https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=131-140
+  - Documentation standard:
+    https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=130-539
+- Sources of truth:
+  - Figma: appearance, visual tokens, composition and interaction patterns.
+  - Code: public APIs, TypeScript contracts, behavior and security.
+  - VitePress: public documentation, real examples and runnable demos.
+  When they diverge, record the divergence in the phase report and ask the
+  maintainer. Do not silently change approved contracts or visual decisions,
+  guess props from Figma, or claim an implementation from Figma alone.
+- Use semantic CSS custom properties for component styles. Do not bind
+  component APIs or styles directly to primitive or brand-only values.
+- Preserve the Ardósia visual identity and the Convui Organic font.
+  Do not replace Convui Organic with Inter.
+- Do not introduce external component or icon libraries without
+  maintainer approval.
+- Preserve consumer theme customization and the existing
+  `core`, `protocol`, `vue`, and `ui` package boundaries.
+- Avoid duplicate components and parallel demo implementations.
+- Keep Vue and browser-specific dependencies out of framework-agnostic
+  packages.
 - Support Light and Dark themes.
 - Keep styles customizable through CSS variables.
 - Do not require Tailwind or a specific icon library.
@@ -74,6 +107,11 @@ framework-agnostic packages.
   implementação, testes e documentação interativa correspondente no VitePress.**
   (No design-system component is complete without its implementation, tests and
   its interactive VitePress documentation page.)
+- Component documentation must include, only where applicable:
+  a public API, props, emits, slots, exposed methods, states, variants,
+  sizes, composition examples, real Light and Dark demonstrations,
+  synchronized snippets, semantic tokens, accessibility guidance, usage
+  guidelines, and working tests.
 
 ## 6. Code Quality
 

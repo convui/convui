@@ -1,11 +1,18 @@
 # Message
 
-Role-aware message card. Renders protocol blocks through `BlockRenderer`. Role icons match the Convui Organic set (Figma `Conversation / Message`).
+Role-aware protocol message card. Renders protocol blocks through
+`BlockRenderer` and exposes actions, confirmations and cancellation events.
 
 Protocol roles: `user`, `assistant`, `system`.
 
+**Figma:** [Convui Design System](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4)
+
 <script setup>
+import { ref } from 'vue'
 import { Message } from '@convui/ui'
+
+const controls = [{ prop: 'showRole', type: 'boolean', default: true }]
+const values = ref({ showRole: true })
 
 const user = {
   id: 'm1',
@@ -27,18 +34,120 @@ const system = {
 }
 </script>
 
-<DemoFrame title="Message">
-  <div class="convui-demo__stack convui-demo__stack--wide">
-    <Message :message="user" />
-    <Message :message="assistant" />
-    <Message :message="system" />
-  </div>
-</DemoFrame>
+## Playground
 
-## Visual notes
+<PropsPlayground v-slot="{ props }" v-model="values" component="Message" :controls="controls" :snippet-attrs="[':message=&quot;message&quot;']" direction="column">
+  <Message :message="user" v-bind="props" />
+  <Message :message="assistant" v-bind="props" />
+  <Message :message="system" v-bind="props" />
+</PropsPlayground>
 
-| Role | Surface | Border |
+## Variants
+
+| Role | Alignment | Surface |
 | --- | --- | --- |
-| User | `--convui-background` | yes |
-| Assistant | `--convui-surface` | none |
-| System | `--convui-surface` | yes |
+| `user` | End-aligned | Background |
+| `assistant` | Start-aligned | Surface |
+| `system` | Start-aligned | Surface with border |
+
+Set `showRole=false` to hide the default role header. Replace the whole body
+through the default slot or replace a single protocol block through `block`.
+
+## States
+
+- `showRole=true` renders the role icon and label.
+- `showRole=false` removes the default header.
+- Block payloads are rendered through the host block registry.
+- Action, confirm and cancel events are emitted from protocol blocks.
+
+## Composition
+
+Use `MessageList` to provide log semantics and use `Message` as the per-message
+renderer. For presentational side/group layout, use
+[MessageBubble](./message-bubble).
+
+```vue
+<MessageList :messages="messages">
+  <template #message="{ message }">
+    <Message
+      :message="message"
+      @action="onAction"
+      @confirm="onConfirm"
+      @cancel="onCancel"
+    />
+  </template>
+</MessageList>
+```
+
+## Usage
+
+```vue
+<script setup lang="ts">
+import { Message } from '@convui/ui'
+import type { Message as ConversationMessage } from '@convui/protocol'
+
+const message: ConversationMessage = {
+  id: 'm1',
+  role: 'assistant',
+  protocolVersion: 1,
+  blocks: [
+    { id: 'b1', type: 'text', data: { content: 'The latest build is ready.' } },
+  ],
+}
+</script>
+
+<template>
+  <Message :message="message" />
+</template>
+```
+
+## API
+
+### Props
+
+| Prop | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `message` | `Message` from `@convui/protocol` | Required | Protocol role and blocks |
+| `showRole` | `boolean` | `true` | Renders the default role icon and label |
+
+### Emits
+
+| Event | Payload | Notes |
+| --- | --- | --- |
+| `action` | `(item: ActionItem, block: Block)` | Emits a protocol action |
+| `confirm` | `(block: Block)` | Emits confirmation for a protocol block |
+| `cancel` | `(block: Block)` | Emits cancellation for a protocol block |
+
+### Slots
+
+| Slot | Props | Content |
+| --- | --- | --- |
+| `header` | `{ message, role }` | Replaces the default role header |
+| `default` | `{ message }` | Replaces the whole message body |
+| `block` | `{ block, message }` | Replaces or wraps one block renderer |
+
+## Tokens
+
+| Token | Use |
+| --- | --- |
+| `--convui-background` | User message surface |
+| `--convui-surface` | Assistant and system surfaces |
+| `--convui-border` | System and user boundaries |
+| `--convui-foreground` | Role header foreground |
+| `--convui-message-max-width` | Maximum message width |
+| `--convui-space-2`, `--convui-space-3` | Header gap and card padding |
+
+## Accessibility
+
+- Use a semantic `<article>` for each message.
+- Keep role text visible unless it is intentionally redundant.
+- Use `MessageList` for live additions and polite announcements.
+- Action controls inside protocol blocks must provide accessible names.
+- Do not expose raw protocol errors or payload text as a separate affordance.
+
+## Usage guidelines
+
+- Let `@convui/vue` and the protocol define message shape and block behavior.
+- Use `showRole=false` for compact repeated output, not to hide role semantics
+  from users or screen readers in ambiguous threads.
+- Render host authorization and side effects only after an explicit user action.

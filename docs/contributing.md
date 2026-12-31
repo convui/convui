@@ -1,0 +1,1 @@
+../apps/docs/guide/contributing.md
