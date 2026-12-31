@@ -354,22 +354,56 @@ describe('Tooltip', () => {
 })
 
 describe('ProtocolBlockSkeleton', () => {
-  test('composes Skeleton with kind geometry and accessible label', () => {
+  test('renders kind geometry with a single accessible status region', () => {
     const wrapper = mount(ProtocolBlockSkeleton, {
       props: { kind: 'table', label: 'Loading table' },
     })
     expect(wrapper.attributes('data-convui-protocol-block-skeleton')).toBeDefined()
     expect(wrapper.attributes('data-kind')).toBe('table')
-    expect(wrapper.find('.convui-skeleton').attributes('aria-label')).toBe('Loading table')
-    expect(wrapper.find('.convui-skeleton__title').exists()).toBe(true)
-    expect(wrapper.findAll('.convui-skeleton__line').length).toBeGreaterThanOrEqual(3)
+    expect(wrapper.attributes('role')).toBe('status')
+    expect(wrapper.attributes('aria-busy')).toBe('true')
+    expect(wrapper.attributes('aria-label')).toBe('Loading table')
+    expect(wrapper.findAll('[role="status"]')).toHaveLength(1)
+    expect(wrapper.find('.convui-pbs__table').exists()).toBe(true)
+    expect(wrapper.findAll('.convui-pbs__bone--cell').length).toBe(12)
+    expect(wrapper.find('.convui-pbs__table').attributes('aria-hidden')).toBe('true')
     wrapper.unmount()
   })
 
-  test('defaults to mixed geometry', () => {
+  test('defaults to mixed geometry composing multiple shapes', () => {
     const wrapper = mount(ProtocolBlockSkeleton)
     expect(wrapper.attributes('data-kind')).toBe('mixed')
-    expect(wrapper.find('.convui-skeleton__title').exists()).toBe(true)
+    expect(wrapper.find('.convui-pbs__bone--title').exists()).toBe(true)
+    expect(wrapper.find('.convui-pbs__stats').exists()).toBe(true)
+    expect(wrapper.find('.convui-pbs__actions').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  test('stats, checklist, progress and actions match expected geometry', () => {
+    const stats = mount(ProtocolBlockSkeleton, { props: { kind: 'stats' } })
+    expect(stats.findAll('.convui-pbs__bone--card')).toHaveLength(2)
+    stats.unmount()
+
+    const checklist = mount(ProtocolBlockSkeleton, { props: { kind: 'checklist' } })
+    expect(checklist.findAll('.convui-pbs__bone--check')).toHaveLength(3)
+    expect(checklist.findAll('.convui-pbs__row')).toHaveLength(3)
+    checklist.unmount()
+
+    const progress = mount(ProtocolBlockSkeleton, { props: { kind: 'progress' } })
+    expect(progress.find('.convui-pbs__bone--label').exists()).toBe(true)
+    expect(progress.find('.convui-pbs__bone--bar').exists()).toBe(true)
+    progress.unmount()
+
+    const actions = mount(ProtocolBlockSkeleton, { props: { kind: 'actions' } })
+    expect(actions.findAll('.convui-pbs__bone--button')).toHaveLength(2)
+    actions.unmount()
+  })
+
+  test('static mode disables the pulse class', () => {
+    const wrapper = mount(ProtocolBlockSkeleton, {
+      props: { kind: 'text', animated: false },
+    })
+    expect(wrapper.classes()).toContain('convui-protocol-block-skeleton--static')
     wrapper.unmount()
   })
 })

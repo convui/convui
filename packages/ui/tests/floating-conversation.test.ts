@@ -130,6 +130,79 @@ describe('FloatingConversation', () => {
     wrapper.unmount()
   })
 
+  test('Escape restores focus to the launcher after close', async () => {
+    const wrapper = mount(FloatingConversation, {
+      props: { defaultOpen: true, closeOnEscape: true },
+      attachTo: document.body,
+    })
+    const launcher = wrapper.find('.convui-chat-launcher').element as HTMLElement
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    await nextTick()
+    expect(wrapper.attributes('data-open')).toBe('false')
+    expect(document.activeElement).toBe(launcher)
+    wrapper.unmount()
+  })
+
+  test('open, close, and reopen keep the panel mounted and usable', async () => {
+    const wrapper = mount(FloatingConversation, {
+      props: { defaultOpen: false },
+      attachTo: document.body,
+      slots: {
+        messages: () => h('p', { 'data-testid': 'body' }, 'Hello'),
+        composer: () => h('textarea', { 'data-testid': 'composer' }),
+      },
+    })
+    expect(wrapper.attributes('data-open')).toBe('false')
+    expect(wrapper.find('.convui-floating-conversation__panel').isVisible()).toBe(false)
+
+    await wrapper.find('.convui-chat-launcher').trigger('click')
+    expect(wrapper.attributes('data-open')).toBe('true')
+    expect(wrapper.find('[data-testid="body"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="composer"]').exists()).toBe(true)
+
+    await wrapper.find('.convui-chat-launcher').trigger('click')
+    expect(wrapper.attributes('data-open')).toBe('false')
+
+    await wrapper.find('.convui-chat-launcher').trigger('click')
+    expect(wrapper.attributes('data-open')).toBe('true')
+    expect(wrapper.find('[data-testid="body"]').text()).toBe('Hello')
+    wrapper.unmount()
+  })
+
+  test('contained shell stretches within host insets and caps panel height', () => {
+    const shell = declarations('.convui-floating-conversation--contained')
+    // Vertical stretch between host insets → definite height for % panel math.
+    expect(shell.get('inset-block')).toBe('var(--convui-space-5)')
+    expect(shell.get('inset-inline-end')).toBe('var(--convui-space-5)')
+    expect(shell.get('width')).toContain('var(--convui-floating-panel-width')
+    expect(shell.get('width')).toContain('100%')
+    expect(shell.get('max-width')).toContain('100%')
+    expect(shell.get('justify-content')).toBe('flex-end')
+
+    const panel = declarations(
+      '.convui-floating-conversation--contained .convui-floating-conversation__panel',
+    )
+    // Figma Open 148:3152 — 700px panel capped, then shrinks to host − launcher − gap.
+    expect(panel.get('max-height')).toContain('43.75rem')
+    expect(panel.get('max-height')).toContain('100%')
+    expect(panel.get('max-height')).toContain('var(--convui-chat-launcher-size')
+    expect(panel.get('width')).toBe('100%')
+    expect(panel.get('flex')).toContain('1')
+  })
+
+  test('header and composer stay non-shrinking; EmptyState fills messages', () => {
+    expect(declarations('.convui-conversation__header').get('flex-shrink')).toBe('0')
+    expect(declarations('.convui-conversation__composer').get('flex-shrink')).toBe('0')
+    const empty = declarations('.convui-conversation__messages > .convui-empty')
+    expect(empty.get('flex')).toContain('1')
+    expect(empty.get('min-height')).toBe('0')
+    expect(declarations('.convui-empty').get('justify-content')).toBe('center')
+    expect(
+      declarations('.convui-conversation__messages > .convui-message-list').get('overflow'),
+    ).toBe('auto')
+  })
+
   test('Escape does not dismiss when closeOnEscape is false', async () => {
     const wrapper = mount(FloatingConversation, {
       props: { defaultOpen: true, closeOnEscape: false },

@@ -1,7 +1,7 @@
 # TextBlock
 
 <script setup>
-import { TextBlock } from '@convui/ui'
+import { ProtocolBlockSkeleton, TextBlock } from '@convui/ui'
 
 const specimen = {
   id: 'blk_text_1',
@@ -99,5 +99,9 @@ Styles use `.convui-block-text` (`white-space: pre-wrap`, `word-break: break-wor
 
 ## Loading
 
-Hosts may show a [Skeleton](./skeleton) placeholder for the message region until
-the text block arrives. The block SFC itself has no loading state.
+Hosts may show a ProtocolBlockSkeleton placeholder until the text block arrives. The block SFC itself has no loading state.
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="text" label="Loading text" />
+</ThemeCompare>
+

@@ -1,7 +1,7 @@
 # StatsBlock
 
 <script setup>
-import { StatsBlock } from '@convui/ui'
+import { ProtocolBlockSkeleton, StatsBlock } from '@convui/ui'
 
 const specimen = {
   id: 'blk_stats_1',
@@ -108,4 +108,9 @@ None.
 
 ## Loading
 
-Mirror the expected tile grid with [Skeleton](./skeleton) while stats are still streaming.
+Mirror the expected tile grid with ProtocolBlockSkeleton while stats are still streaming.
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="stats" label="Loading stats" />
+</ThemeCompare>
+

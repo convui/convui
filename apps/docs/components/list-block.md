@@ -1,7 +1,7 @@
 # ListBlock
 
 <script setup>
-import { ListBlock } from '@convui/ui'
+import { ProtocolBlockSkeleton, ListBlock } from '@convui/ui'
 
 const unordered = {
   id: 'blk_list_ul',
@@ -109,4 +109,9 @@ None.
 
 ## Loading
 
-Show a short [Skeleton](./skeleton) line stack until the list block is available.
+Show a ProtocolBlockSkeleton list geometry until the list block is available.
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="list" label="Loading list" />
+</ThemeCompare>
+

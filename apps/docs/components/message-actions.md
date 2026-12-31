@@ -37,15 +37,16 @@ trigger, outside pointer down (without stealing focus), and unmount.
 the action catalogue from **authoritative runtime state** (stream complete events,
 engine error/cancel, generation isolation) — never by guessing from visible text.
 
-| Response phase | Typical actions |
-| --- | --- |
-| Empty assistant shell | Render no actions |
-| Streaming (with content) | Copy, Inspect — hide Helpful / Not helpful |
-| Completed | Full catalogue as appropriate |
-| Failed or cancelled (with partial content) | Copy, Inspect — hide Helpful / Not helpful; Retry via [ErrorState](../guide/loading-feedback) / engine `retry` when permitted |
+| Response phase | Typical actions | Contextual [Suggestions](./suggestions) |
+| --- | --- | --- |
+| Empty assistant shell | Render no actions | Hide |
+| Streaming (with content) | Copy, Inspect — hide Helpful / Not helpful | Hide |
+| Completed (`message.complete`) | Full catalogue as appropriate | Show |
+| Failed or cancelled (with partial content) | Copy, Inspect — hide feedback; Retry via [ErrorState](../guide/loading-feedback) / engine `retry` when permitted | Hide |
 
-Do not render meaningless Copy or feedback controls for an empty assistant response.
-Preserve generation isolation and existing retry semantics.
+Do not treat visible content alone as a successful reply. Filter from the **latest
+relevant** assistant turn and authoritative host/engine state (`message.complete`,
+cancel, error) — not from earlier turns in the thread.
 
 ## Playground
 

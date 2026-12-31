@@ -1,8 +1,8 @@
 # FloatingConversation
 
 <script setup>
-import { ref } from 'vue'
-import { FloatingConversation, EmptyState, Composer } from '@convui/ui'
+import { reactive, ref } from 'vue'
+import { Button, FloatingConversation, EmptyState, Composer } from '@convui/ui'
 import { initialValues } from '../.vitepress/theme/playground'
 
 const controls = [
@@ -20,6 +20,32 @@ const openClosed = ref({ default: false, dark: false })
 const openUnread = ref({ default: false, dark: false })
 const openOpen = ref({ default: true, dark: true })
 const openComposition = ref({ default: true, dark: true })
+const openLimited = ref({ default: false, dark: false })
+
+/** Independent unread ledger per theme — host policy, never restored on close. */
+const unreadUnread = reactive({ default: 12, dark: 12 })
+const unreadComposition = reactive({ default: 0, dark: 0 })
+const unreadLimited = reactive({ default: 0, dark: 0 })
+
+function setOpenUnread(theme, open) {
+  openUnread.value[theme] = open
+  if (open) unreadUnread[theme] = 0
+}
+
+function setOpenComposition(theme, open) {
+  openComposition.value[theme] = open
+  if (open) unreadComposition[theme] = 0
+}
+
+function setOpenLimited(theme, open) {
+  openLimited.value[theme] = open
+  if (open) unreadLimited[theme] = 0
+}
+
+function simulateUnread(ledger, isOpen, theme, amount = 3) {
+  if (isOpen) return
+  ledger[theme] = Math.min(120, (ledger[theme] ?? 0) + amount)
+}
 </script>
 
 Public floating composition that pairs [Conversation](./conversation) (`composition="floating"`)
@@ -74,11 +100,17 @@ specimen. Prefer `fixed-end` / `fixed-start` in product shells.
 Closed shows the launcher (and unread badge when `unreadCount > 0`). Open reveals the floating
 Conversation panel above the launcher. Counts above 99 render as `99+` on the launcher while closed.
 
+Each specimen keeps a stable outer height (Light and Dark match) that fits Figma Open geometry
+(520×700 panel + launcher + gap + host insets). The public shell sizes within that host —
+header and Composer stay visible; only the messages region scrolls. Unread counts are
+independent per theme: they clear on open, stay at zero on close, and only increase when the
+host simulates new messages.
+
 <ThemeCompare direction="column" v-slot="{ theme }">
   <div class="convui-demo__stack convui-demo__stack--thread" role="group" aria-label="FloatingConversation states">
     <div>
       <p class="convui-conversation-thread__title">Closed</p>
-      <div class="convui-floating-stage convui-floating-stage--compact">
+      <div class="convui-floating-stage">
         <FloatingConversation
           v-model="openClosed[theme]"
           placement="contained"
@@ -86,26 +118,55 @@ Conversation panel above the launcher. Counts above 99 render as `99+` on the la
           :unread-count="0"
           :panel-id="`docs-floating-closed-${theme}`"
         >
+          <template #header>
+            <strong style="font-size:var(--convui-font-size-h3);line-height:var(--convui-line-height-h3);">Closed</strong>
+          </template>
           <template #messages>
             <EmptyState title="Closed panel" description="Hidden until the launcher opens." />
+          </template>
+          <template #composer>
+            <Composer placeholder="Ask anything…" />
           </template>
         </FloatingConversation>
       </div>
     </div>
     <div>
       <p class="convui-conversation-thread__title">Unread</p>
-      <div class="convui-floating-stage convui-floating-stage--compact">
+      <div class="convui-floating-stage">
         <FloatingConversation
-          v-model="openUnread[theme]"
+          :model-value="openUnread[theme]"
           placement="contained"
           :theme="theme"
-          :unread-count="openUnread[theme] ? 0 : 12"
+          :unread-count="unreadUnread[theme]"
           :panel-id="`docs-floating-unread-${theme}`"
+          @update:model-value="(open) => setOpenUnread(theme, open)"
         >
+          <template #header>
+            <strong style="font-size:var(--convui-font-size-h3);line-height:var(--convui-line-height-h3);">Unread</strong>
+          </template>
           <template #messages>
-            <EmptyState title="Unread cleared on open" description="Host owns unread policy." />
+            <EmptyState
+              title="Unread cleared on open"
+              description="Closing does not restore the badge. Simulate new messages from the host."
+            />
+          </template>
+          <template #composer>
+            <Composer placeholder="Ask anything…" />
           </template>
         </FloatingConversation>
+      </div>
+      <div class="convui-demo__row" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-top:0.5rem;">
+        <Button
+          size="sm"
+          variant="secondary"
+          :disabled="openUnread[theme]"
+          @click="simulateUnread(unreadUnread, openUnread[theme], theme)"
+        >
+          Simulate unread
+        </Button>
+        <p class="convui-demo__meta" role="status">
+          unread={{ unreadUnread[theme] }} · open={{ openUnread[theme] }}
+        </p>
       </div>
     </div>
     <div>
@@ -143,13 +204,14 @@ specimens and preview stages (Playground V2). Product shells typically use `fixe
   <div class="convui-floating-stage" role="group" :aria-label="`Contained FloatingConversation (${theme})`">
     <p class="convui-conversation-thread__title">Relative host stage</p>
     <FloatingConversation
-      v-model="openComposition[theme]"
+      :model-value="openComposition[theme]"
       placement="contained"
       :theme="theme"
-      :unread-count="openComposition[theme] ? 0 : 2"
+      :unread-count="unreadComposition[theme]"
       launcher-label="Open assistant"
       close-label="Close assistant"
       :panel-id="`docs-floating-contained-${theme}`"
+      @update:model-value="(open) => setOpenComposition(theme, open)"
     >
       <template #header>
         <div style="display:flex;flex-direction:column;gap:0.25rem;flex:1;min-width:0;">
@@ -161,6 +223,55 @@ specimens and preview stages (Playground V2). Product shells typically use `fixe
         <EmptyState
           title="Start a conversation"
           description="Wire MessageList, transport, and actions in the host."
+        />
+      </template>
+      <template #composer>
+        <Composer placeholder="Ask anything…" />
+      </template>
+    </FloatingConversation>
+  </div>
+  <div class="convui-demo__row" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-top:0.5rem;">
+    <Button
+      size="sm"
+      variant="secondary"
+      :disabled="openComposition[theme]"
+      @click="simulateUnread(unreadComposition, openComposition[theme], theme)"
+    >
+      Simulate unread
+    </Button>
+    <p class="convui-demo__meta" role="status">
+      unread={{ unreadComposition[theme] }} · open={{ openComposition[theme] }}
+    </p>
+  </div>
+</ThemeCompare>
+
+## Limited vertical host
+
+In short hosts the public shell keeps the launcher reachable and shrinks the panel against the
+available height (launcher size + gap reserved). Header and Composer stay visible; messages
+scroll inside Conversation. Specimen outer height stays fixed open or closed.
+
+<ThemeCompare direction="column" v-slot="{ theme }">
+  <div
+    class="convui-floating-stage convui-floating-stage--limited"
+    role="group"
+    :aria-label="`Limited-height FloatingConversation (${theme})`"
+  >
+    <FloatingConversation
+      :model-value="openLimited[theme]"
+      placement="contained"
+      :theme="theme"
+      :unread-count="unreadLimited[theme]"
+      :panel-id="`docs-floating-limited-${theme}`"
+      @update:model-value="(open) => setOpenLimited(theme, open)"
+    >
+      <template #header>
+        <strong style="font-size:var(--convui-font-size-h3);line-height:var(--convui-line-height-h3);">Limited host</strong>
+      </template>
+      <template #messages>
+        <EmptyState
+          title="Short stage"
+          description="Panel height follows the host. Escape returns focus to the launcher."
         />
       </template>
       <template #composer>
@@ -187,16 +298,23 @@ import {
 } from '@convui/ui'
 
 const open = ref(false)
+const unread = ref(3)
+
+function onOpenChange(next: boolean) {
+  open.value = next
+  if (next) unread.value = 0
+}
 </script>
 
 <template>
   <div class="host-stage" style="position: relative; height: 28rem;">
     <FloatingConversation
-      v-model="open"
+      :model-value="open"
       placement="contained"
-      :unread-count="open ? 0 : 3"
+      :unread-count="unread"
       launcher-label="Chat with us"
       close-label="Close chat"
+      @update:model-value="onOpenChange"
     >
       <template #header>
         <h2>Assistant</h2>
@@ -230,19 +348,26 @@ import { ref } from 'vue'
 import { FloatingConversation, EmptyState, Composer } from '@convui/ui'
 
 const open = ref(false)
+const unread = ref(3)
+
+function onOpenChange(next: boolean) {
+  open.value = next
+  if (next) unread.value = 0
+}
 </script>
 
 <template>
   <FloatingConversation
-    v-model="open"
+    :model-value="open"
     placement="fixed-end"
     theme="default"
-    :unread-count="open ? 0 : 3"
+    :unread-count="unread"
     :close-on-escape="true"
     :close-on-outside="false"
     launcher-label="Chat with us"
     close-label="Close chat"
     panel-id="app-chat-panel"
+    @update:model-value="onOpenChange"
   >
     <template #messages>
       <EmptyState title="No messages" description="Send a message to begin." />
@@ -326,9 +451,11 @@ Override panel width or stacking from the host:
 ## Usage guidelines
 
 - Prefer FloatingConversation for floating hosts instead of composing ChatLauncher alone.
-- Clear or hide unread when the panel opens if those messages are now visible (host policy).
+- Clear unread when the panel opens if those messages are now visible. Do not restore the count
+  automatically on close — only raise it when the host receives new unread messages.
 - Keep engine, transport, uploads, and action authorization in the host.
 - Use `contained` inside relative preview stages; use `fixed-end` / `fixed-start` in product UI.
+- In short hosts, let the shell shrink the panel; keep messages scrollable inside Conversation.
 
 ## Limitations
 

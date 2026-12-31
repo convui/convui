@@ -115,14 +115,62 @@ Component hooks (read with a fallback): `--convui-skeleton-line-height` (`0.75re
 
 Fetch loading for protocol blocks is **host-controlled**. Do not add a `loading`
 field to wire schemas. Use `ProtocolBlockSkeleton` for recommended geometry per
-block kind, or compose `Skeleton` yourself.
+block kind (Figma [Skeleton / Protocol Blocks](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=105-1364)),
+or compose [Skeleton](#playground) yourself.
+
+Do **not** use these placeholders for saving, submitting, executing actions, or
+streaming — those states use Button loading, ExecutionState, or ProgressBlock.
+
+### Variant catalogue (Light / Dark)
+
+Each variant mirrors the block that will replace it. One `role="status"` region
+per instance; bones are `aria-hidden`.
 
 <ThemeCompare direction="column">
-  <ProtocolBlockSkeleton kind="markdown" label="Loading markdown" />
-  <ProtocolBlockSkeleton kind="stats" label="Loading stats" />
-  <ProtocolBlockSkeleton kind="table" label="Loading table" />
-  <ProtocolBlockSkeleton kind="actions" label="Loading actions" :animated="false" />
+  <div class="convui-demo__stack" role="group" aria-label="ProtocolBlockSkeleton variants">
+    <p class="convui-demo__meta">Text</p>
+    <ProtocolBlockSkeleton kind="text" label="Loading text" />
+    <p class="convui-demo__meta">Markdown</p>
+    <ProtocolBlockSkeleton kind="markdown" label="Loading markdown" />
+    <p class="convui-demo__meta">Stats</p>
+    <ProtocolBlockSkeleton kind="stats" label="Loading stats" />
+    <p class="convui-demo__meta">List</p>
+    <ProtocolBlockSkeleton kind="list" label="Loading list" />
+    <p class="convui-demo__meta">Table</p>
+    <ProtocolBlockSkeleton kind="table" label="Loading table" />
+    <p class="convui-demo__meta">Progress</p>
+    <ProtocolBlockSkeleton kind="progress" label="Loading progress" />
+    <p class="convui-demo__meta">Checklist</p>
+    <ProtocolBlockSkeleton kind="checklist" label="Loading checklist" />
+    <p class="convui-demo__meta">Actions</p>
+    <ProtocolBlockSkeleton kind="actions" label="Loading actions" />
+    <p class="convui-demo__meta">Confirmation</p>
+    <ProtocolBlockSkeleton kind="confirmation" label="Loading confirmation" />
+    <p class="convui-demo__meta">Fallback</p>
+    <ProtocolBlockSkeleton kind="fallback" label="Loading fallback" />
+    <p class="convui-demo__meta">Custom</p>
+    <ProtocolBlockSkeleton kind="custom" label="Loading custom" />
+    <p class="convui-demo__meta">Mixed</p>
+    <ProtocolBlockSkeleton kind="mixed" label="Loading blocks" />
+  </div>
 </ThemeCompare>
+
+### Geometry notes
+
+| Kind | Geometry |
+| --- | --- |
+| `text` | Single content line |
+| `markdown` | Title + paragraph stack |
+| `stats` | Two indicator cards |
+| `list` | Bullet markers + lines |
+| `table` | Bordered surface, 3 columns × 4 rows |
+| `progress` | Label + bar |
+| `checklist` | Square markers + lines |
+| `actions` | Button group |
+| `confirmation` | Card with title, description, button |
+| `fallback` | Surface + summarized lines |
+| `custom` | Generic content stack |
+| `mixed` | Title, lines, stats cards, and actions |
 
 ```vue
 <script setup lang="ts">
@@ -136,8 +184,8 @@ import { ProtocolBlockSkeleton } from '@convui/ui'
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `kind` | Protocol block kind or `'mixed'` | `'mixed'` | Sets line/title geometry |
-| `animated` | `boolean` | `true` | Passed to Skeleton |
-| `label` | `string` | `'Loading blocks'` | Accessible name |
+| `kind` | Protocol block kind or `'mixed'` | `'mixed'` | Sets placeholder geometry |
+| `animated` | `boolean` | `true` | 1800ms opacity pulse (off under reduced motion) |
+| `label` | `string` | `'Loading blocks'` | Accessible name of the single status region |
 
 Full taxonomy: [Protocol Blocks overview](/design-system/protocol-blocks#loading-placeholders).

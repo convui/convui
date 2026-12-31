@@ -50,20 +50,24 @@ presentation-only `loading` field on wire schemas. Fetch loading is
 
 ### Recommended geometry (`ProtocolBlockSkeleton` `kind`)
 
-| Kind | Lines | Title | Notes |
-| --- | --- | --- | --- |
-| `text` | 3 | no | Plain paragraph stack |
-| `markdown` | 4 | yes | Heading + body |
-| `stats` | 2 | yes | Metric tiles |
-| `list` | 4 | no | Item rows |
-| `table` | 5 | yes | Header + rows; keep scroll on the real table later |
-| `progress` | 2 | no | Compact bar placeholder |
-| `checklist` | 4 | no | Item rows |
-| `actions` | 1 | no | Button row width |
-| `confirmation` | 3 | yes | Prompt + actions |
-| `fallback` | 2 | yes | Warning stand-in |
-| `custom` | 3 | yes | Extension placeholder |
-| `mixed` | 4 | yes | Default when the next block type is unknown |
+Master: Figma [Skeleton / Protocol Blocks](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=105-1364)
+(pending maintainer visual approval). Bones reuse Skeleton surface tokens and the
+1800ms opacity pulse; `prefers-reduced-motion` keeps a static shape.
+
+| Kind | Geometry |
+| --- | --- |
+| `text` | Single content line |
+| `markdown` | Title + paragraph stack |
+| `stats` | Two indicator cards |
+| `list` | Bullet markers + lines |
+| `table` | Bordered surface with header/columns/rows |
+| `progress` | Label + bar |
+| `checklist` | Square markers + lines |
+| `actions` | Button group |
+| `confirmation` | Card with title, description, and button |
+| `fallback` | Surface + summarized content |
+| `custom` | Generic content stack |
+| `mixed` | Composition of title, lines, stats, and actions |
 
 ```vue
 <script setup lang="ts">
@@ -75,8 +79,9 @@ import { ProtocolBlockSkeleton } from '@convui/ui'
 </template>
 ```
 
-See each block page for the same guidance. Playground scenario **Fetch loading**
-demonstrates host composition before the stream appends blocks.
+Interactive Light/Dark specimens: [Skeleton · Protocol Blocks](/components/skeleton#protocol-blocks).
+Playground scenario **Fetch loading** demonstrates host composition before the stream
+appends blocks.
 
 ## Security notes
 

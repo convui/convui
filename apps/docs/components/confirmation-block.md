@@ -2,7 +2,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { ConfirmationBlock } from '@convui/ui'
+import { ProtocolBlockSkeleton, ConfirmationBlock } from '@convui/ui'
 
 const specimen = {
   id: 'blk_confirm_1',
@@ -147,6 +147,9 @@ None.
 
 ## Loading
 
-Do not flash a confirmation panel until the host has a real pending invocation
-to bind. A [Skeleton](./skeleton) or [ExecutionState](./execution-state)
-`awaiting-confirmation` may be more appropriate while waiting.
+Do not flash a confirmation panel until the host has a real pending invocation to bind. ProtocolBlockSkeleton or ExecutionState awaiting-confirmation may be more appropriate while waiting.
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="confirmation" label="Loading confirmation" />
+</ThemeCompare>
+

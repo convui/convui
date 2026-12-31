@@ -387,7 +387,7 @@ export type ProtocolBlockSkeletonProps = {
   /** Accessible name of the loading region. */
   label?: string
 }
-/** Host-controlled fetch-loading composition over Skeleton (no protocol schema field). */
+/** Host-controlled fetch-loading geometry for protocol blocks (no protocol schema field). */
 export declare const ProtocolBlockSkeleton: ConvuiComponent<ProtocolBlockSkeletonProps>
 
 export type IconButtonProps = {

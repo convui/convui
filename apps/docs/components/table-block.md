@@ -1,7 +1,7 @@
 # TableBlock
 
 <script setup>
-import { TableBlock } from '@convui/ui'
+import { ProtocolBlockSkeleton, TableBlock } from '@convui/ui'
 
 const specimen = {
   id: 'blk_table_1',
@@ -112,4 +112,9 @@ None.
 
 ## Loading
 
-Reserve approximate table height with [Skeleton](./skeleton) lines while rows stream in.
+Reserve approximate table height with ProtocolBlockSkeleton while rows stream in.
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="table" label="Loading table" />
+</ThemeCompare>
+

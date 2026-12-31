@@ -9,6 +9,8 @@ const props = defineProps<{
   responseSpeed: ResponseSpeed
   simulateUpload: boolean
   isStreaming: boolean
+  /** Host fetch-loading skeleton (distinct from engine streaming). */
+  isFetchLoading?: boolean
   status: string
 }>()
 
@@ -25,14 +27,19 @@ const selectedHint = computed(
   () => SCENARIO_OPTIONS.find((option) => option.id === props.scenario)?.description ?? '',
 )
 
+/** Streaming and fetch-loading stay distinct labels; both block Run. */
+const sessionBusy = computed(() => props.isStreaming || Boolean(props.isFetchLoading))
+
 const statusTone = computed(() => {
   if (props.status.toLowerCase().includes('error')) return 'error'
   if (props.isStreaming) return 'streaming'
+  if (props.isFetchLoading) return 'loading'
   return 'idle'
 })
 
 const statusLabel = computed(() => {
   if (props.isStreaming) return 'Streaming'
+  if (props.isFetchLoading) return 'Loading'
   if (props.status.toLowerCase().includes('error')) return 'Error'
   return 'Idle'
 })
@@ -58,12 +65,12 @@ const statusLabel = computed(() => {
       </select>
     </label>
 
-    <button type="button" class="pg-scenario__run" :disabled="isStreaming" @click="emit('run')">
+    <button type="button" class="pg-scenario__run" :disabled="sessionBusy" @click="emit('run')">
       Run scenario
     </button>
 
     <div class="pg-scenario__row">
-      <button type="button" class="pg-chip" :disabled="!isStreaming" @click="emit('stop')">
+      <button type="button" class="pg-chip" :disabled="!sessionBusy" @click="emit('stop')">
         Stop
       </button>
       <button type="button" class="pg-chip" :disabled="isStreaming" @click="emit('clear')">
@@ -224,6 +231,10 @@ const statusLabel = computed(() => {
 
 .pg-status__dot[data-tone='streaming'] {
   background: var(--convui-accent, #e6d699);
+}
+
+.pg-status__dot[data-tone='loading'] {
+  background: var(--convui-warning, #b7791f);
 }
 
 .pg-status__dot[data-tone='error'] {

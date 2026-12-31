@@ -1,7 +1,7 @@
 # ChecklistBlock
 
 <script setup>
-import { ChecklistBlock } from '@convui/ui'
+import { ProtocolBlockSkeleton, ChecklistBlock } from '@convui/ui'
 
 const specimen = {
   id: 'blk_checklist_1',
@@ -109,4 +109,9 @@ None. This is not a form control.
 
 ## Loading
 
-Placeholder with [Skeleton](./skeleton) lines until checklist items arrive.
+Placeholder with ProtocolBlockSkeleton until checklist items arrive.
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="checklist" label="Loading checklist" />
+</ThemeCompare>
+

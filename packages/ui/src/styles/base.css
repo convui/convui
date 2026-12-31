@@ -738,35 +738,198 @@
   animation: none;
 }
 
-/* Protocol block fetch-loading compositions (host-controlled; no schema field). */
+/* Protocol block fetch-loading compositions (host-controlled; no schema field).
+ * Geometry follows Figma Skeleton / Protocol Blocks (105:1364). Bones reuse the
+ * Skeleton surface + 1800ms opacity pulse; prefers-reduced-motion is static. */
 .convui-protocol-block-skeleton {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+  box-sizing: border-box;
   width: 100%;
   max-width: 100%;
   min-width: 0;
+}
+
+.convui-pbs__bone {
+  display: block;
+  flex: none;
   box-sizing: border-box;
+  max-width: 100%;
+  border-radius: var(--convui-skeleton-radius, var(--convui-radius-md));
+  background: var(--convui-skeleton-surface);
+  animation: convui-skeleton-pulse var(--convui-duration-skeleton) var(--convui-easing-in-out)
+    infinite;
+}
+
+.convui-protocol-block-skeleton--static .convui-pbs__bone {
+  animation: none;
+}
+
+.convui-pbs__bone--line {
+  width: 100%;
+  height: 0.75rem;
+}
+
+.convui-pbs__bone--title {
+  width: var(--convui-skeleton-title-width, 55%);
+  height: 0.875rem;
+}
+
+.convui-pbs__bone--short {
+  width: var(--convui-skeleton-last-line-width, 68%);
+}
+
+.convui-pbs__bone--fill {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.convui-pbs__bone--label {
+  width: 42%;
+  height: 0.75rem;
+}
+
+.convui-pbs__bone--bar {
+  width: 100%;
+  height: 0.5rem;
+}
+
+.convui-pbs__bone--card {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 6.625rem;
+}
+
+.convui-pbs__bone--card-sm {
+  height: 4.5rem;
+}
+
+.convui-pbs__bone--bullet {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  margin-top: 0.125rem;
+}
+
+.convui-pbs__bone--check {
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--convui-radius-sm);
+  margin-top: 0.125rem;
+}
+
+.convui-pbs__bone--cell {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 0.75rem;
+}
+
+.convui-pbs__bone--button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 2.875rem;
+}
+
+.convui-pbs__bone--button-sm {
+  flex: 0 0 auto;
+  width: 8.125rem;
+  height: 1.75rem;
+}
+
+.convui-pbs__stats,
+.convui-pbs__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--convui-space-3);
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-pbs__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--convui-space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-pbs__table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-4);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--convui-space-3);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-surface);
+}
+
+.convui-pbs__table-row {
+  display: flex;
+  gap: var(--convui-space-3);
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-pbs__confirmation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
+  padding: var(--convui-space-3);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-lg);
+  background: var(--convui-surface);
+}
+
+.convui-pbs__fallback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--convui-space-3);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-surface);
+}
+
+.convui-protocol-block-skeleton[data-kind='text'] {
+  gap: 0;
+}
+
+.convui-protocol-block-skeleton[data-kind='progress'] {
+  gap: var(--convui-space-4);
+  max-width: 30rem;
+}
+
+.convui-protocol-block-skeleton[data-kind='actions'] {
+  gap: 0;
+  max-width: 30rem;
+}
+
+.convui-protocol-block-skeleton[data-kind='list'],
+.convui-protocol-block-skeleton[data-kind='checklist'] {
+  gap: var(--convui-space-3);
+}
+
+.convui-protocol-block-skeleton[data-kind='markdown'],
+.convui-protocol-block-skeleton[data-kind='custom'] {
+  gap: var(--convui-space-3);
+  padding-inline: var(--convui-space-3);
 }
 
 .convui-protocol-block-skeleton[data-kind='stats'] {
-  --convui-skeleton-title-width: 35%;
-  --convui-skeleton-last-line-width: 55%;
+  gap: 0;
 }
 
-.convui-protocol-block-skeleton[data-kind='table'] {
-  --convui-skeleton-title-width: 100%;
-  --convui-skeleton-line-height: 0.875rem;
-  --convui-skeleton-gap: var(--convui-space-2);
-}
-
-.convui-protocol-block-skeleton[data-kind='progress'],
-.convui-protocol-block-skeleton[data-kind='actions'] {
-  --convui-skeleton-last-line-width: 100%;
-  max-width: 16rem;
-}
-
-.convui-protocol-block-skeleton[data-kind='confirmation'] {
-  --convui-skeleton-title-width: 55%;
-  max-width: 22rem;
+.convui-protocol-block-skeleton[data-kind='mixed'] {
+  gap: var(--convui-space-4);
 }
 
 /* ── Conversation shell ─────────────────────────────────────────── */
@@ -838,6 +1001,15 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+/* EmptyState fills the messages region and centers in the available height. */
+.convui-conversation__messages > .convui-empty {
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
 }
 
 /*
@@ -1214,7 +1386,8 @@
   }
 
   .convui-skeleton__title,
-  .convui-skeleton__line {
+  .convui-skeleton__line,
+  .convui-pbs__bone {
     animation: none;
     opacity: 0.8;
   }
@@ -2456,14 +2629,23 @@
 }
 
 /* ── FloatingConversation ───────────────────────────────────────── */
+/*
+ * Geometry (Figma 148:3152): panel 520×700 (32.5rem × 43.75rem), launcher below,
+ * gap = --convui-space-3, host insets = --convui-space-5.
+ * Contained: stretch within the relative host; panel shrinks so header + composer
+ * stay visible and only .convui-conversation__messages scrolls.
+ */
 
 .convui-floating-conversation {
   --convui-floating-panel-width: 32.5rem; /* 520px — Figma 148:3152 */
+  --convui-floating-panel-max-height: 43.75rem; /* 700px — Figma Open */
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--convui-space-3);
   box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
 }
 
 .convui-floating-conversation--fixed-end,
@@ -2485,10 +2667,14 @@
 
 .convui-floating-conversation--contained {
   position: absolute;
-  inset-block-end: var(--convui-space-5);
+  /* Vertical stretch between host insets → definite height for % panel math. */
+  inset-block: var(--convui-space-5);
   inset-inline-end: var(--convui-space-5);
-  height: calc(100% - var(--convui-space-5));
-  max-height: calc(100% - var(--convui-space-5));
+  inset-inline-start: auto;
+  width: min(var(--convui-floating-panel-width, 32.5rem), calc(100% - var(--convui-space-5)));
+  max-width: calc(100% - var(--convui-space-5));
+  height: auto;
+  max-height: none;
   justify-content: flex-end;
 }
 
@@ -2498,6 +2684,7 @@
   box-sizing: border-box;
   width: var(--convui-floating-panel-width, 32.5rem);
   max-width: 100%;
+  min-width: 0;
   min-height: 0;
   /* Shadow lives on Conversation[data-composition=floating] — avoid double elevation. */
 }
@@ -2505,7 +2692,7 @@
 .convui-floating-conversation--fixed-end .convui-floating-conversation__panel,
 .convui-floating-conversation--fixed-start .convui-floating-conversation__panel {
   height: min(
-    43.75rem,
+    var(--convui-floating-panel-max-height, 43.75rem),
     calc(
       100dvh - var(--convui-chat-launcher-size, 3.5rem) - var(--convui-space-3) -
         (var(--convui-space-5) * 2) - env(safe-area-inset-top, 0px) -
@@ -2513,7 +2700,7 @@
     )
   );
   max-height: min(
-    43.75rem,
+    var(--convui-floating-panel-max-height, 43.75rem),
     calc(
       100dvh - var(--convui-chat-launcher-size, 3.5rem) - var(--convui-space-3) -
         (var(--convui-space-5) * 2) - env(safe-area-inset-top, 0px) -
@@ -2523,13 +2710,12 @@
 }
 
 .convui-floating-conversation--contained .convui-floating-conversation__panel {
+  /* Fill shell above launcher; cap at Figma Open height; never overflow host. */
   flex: 1 1 auto;
-  height: min(
-    43.75rem,
-    calc(100% - var(--convui-chat-launcher-size, 3.5rem) - var(--convui-space-3))
-  );
+  width: 100%;
+  height: auto;
   max-height: min(
-    43.75rem,
+    var(--convui-floating-panel-max-height, 43.75rem),
     calc(100% - var(--convui-chat-launcher-size, 3.5rem) - var(--convui-space-3))
   );
 }
@@ -2538,6 +2724,7 @@
   flex: 1;
   width: 100%;
   min-height: 0;
+  max-height: 100%;
 }
 
 .convui-floating-conversation__launcher {

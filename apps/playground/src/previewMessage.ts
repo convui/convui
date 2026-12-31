@@ -102,17 +102,38 @@ export function shouldShowMessageActions(message: Message): boolean {
 }
 
 /**
- * Context follow-ups need a successful assistant response.
- * Hide while streaming, while a conversation/response error is active, or when
- * no assistant turn has content yet.
+ * Context follow-ups need a successfully completed assistant response.
+ * Hide while streaming, on error/cancel of the latest relevant assistant turn,
+ * or when that turn never received `message.complete`. Content alone is not success.
  */
 export function shouldShowFollowUpSuggestions(options: {
   isStreaming: boolean
   error: Error | null | undefined
   messages: readonly Message[]
+  /** Message ids that received `message.complete` from the transport. */
+  completedMessageIds?: ReadonlySet<string>
+  /** Message ids stopped without complete (host cancel). */
+  cancelledMessageIds?: ReadonlySet<string>
 }): boolean {
   if (options.isStreaming || options.error) return false
-  return options.messages.some(
-    (message) => message.role === 'assistant' && messageHasContent(message),
-  )
+
+  const completed = options.completedMessageIds
+  const cancelled = options.cancelledMessageIds
+
+  for (let i = options.messages.length - 1; i >= 0; i -= 1) {
+    const message = options.messages[i]
+    if (!message || message.role !== 'assistant') continue
+    if (!messageHasContent(message)) return false
+
+    const phase = resolveAssistantResponsePhase(message, {
+      isStreaming: false,
+      error: options.error,
+      completedMessageIds: completed ?? new Set(),
+      cancelledMessageIds: cancelled,
+      failedMessageId: failedAssistantMessageId(options.messages, options.error, false),
+    })
+    return phase === 'completed'
+  }
+
+  return false
 }

@@ -45,6 +45,14 @@ Historical master:
 [Conversation / Suggestions](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-157).
 Selecting only emits `select`; the host decides whether to send a message or run an action.
 
+### Host responsibilities
+
+`Suggestions` is presentational. Show contextual follow-ups only after the **latest
+relevant** assistant turn completes successfully (`message.complete`). Hide while
+streaming, after cancel/error, and when the assistant shell is empty. Visible content
+alone is not a successful reply — align with the [MessageActions](./message-actions)
+phase table.
+
 ## Playground
 
 <PropsPlayground v-model="values" class="convui-component-playground" component="Suggestions" :controls="controls" direction="column">

@@ -139,6 +139,7 @@ describe('previewMessage helpers', () => {
             blocks: [{ id: 'b1', type: 'markdown', data: { content: 'Partial' } }],
           }),
         ],
+        completedMessageIds: new Set(),
       }),
     ).toBe(false)
 
@@ -153,7 +154,88 @@ describe('previewMessage helpers', () => {
             blocks: [{ id: 'b1', type: 'markdown', data: { content: 'Done' } }],
           }),
         ],
+        completedMessageIds: new Set(['a1']),
       }),
     ).toBe(true)
+  })
+
+  it('does not treat content alone as a successful reply for suggestions', () => {
+    const messages = [
+      message({
+        id: 'a1',
+        role: 'assistant',
+        blocks: [{ id: 'b1', type: 'markdown', data: { content: 'Partial stop' } }],
+      }),
+    ]
+    expect(
+      shouldShowFollowUpSuggestions({
+        isStreaming: false,
+        error: null,
+        messages,
+        completedMessageIds: new Set(),
+        cancelledMessageIds: new Set(['a1']),
+      }),
+    ).toBe(false)
+    expect(resolveMessageActionsForPhase(catalogue, 'cancelled').map((a) => a.id)).toEqual([
+      'copy',
+      'inspect',
+    ])
+  })
+
+  it('uses the latest relevant assistant turn for suggestions', () => {
+    const messages = [
+      message({
+        id: 'a1',
+        role: 'assistant',
+        blocks: [{ id: 'b1', type: 'markdown', data: { content: 'Earlier success' } }],
+      }),
+      message({
+        id: 'u2',
+        role: 'user',
+        blocks: [{ id: 'b2', type: 'text', data: { content: 'Again' } }],
+      }),
+      message({
+        id: 'a2',
+        role: 'assistant',
+        blocks: [{ id: 'b3', type: 'markdown', data: { content: 'Cancelled draft' } }],
+      }),
+    ]
+    expect(
+      shouldShowFollowUpSuggestions({
+        isStreaming: false,
+        error: null,
+        messages,
+        completedMessageIds: new Set(['a1']),
+        cancelledMessageIds: new Set(['a2']),
+      }),
+    ).toBe(false)
+
+    expect(
+      shouldShowFollowUpSuggestions({
+        isStreaming: false,
+        error: null,
+        messages: messages.slice(0, 1),
+        completedMessageIds: new Set(['a1']),
+      }),
+    ).toBe(true)
+  })
+
+  it('hides feedback until message.complete even when content exists', () => {
+    const partial = message({
+      id: 'a5',
+      role: 'assistant',
+      blocks: [{ id: 'b1', type: 'markdown', data: { content: 'Almost' } }],
+    })
+    expect(
+      resolveAssistantResponsePhase(partial, {
+        isStreaming: false,
+        error: null,
+        completedMessageIds: new Set(),
+      }),
+    ).toBe('cancelled')
+    expect(resolveMessageActionsForPhase(catalogue, 'cancelled').map((a) => a.id)).toEqual([
+      'copy',
+      'inspect',
+    ])
   })
 })

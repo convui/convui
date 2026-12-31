@@ -1,7 +1,7 @@
 # CustomBlock
 
 <script setup>
-import { CustomBlock } from '@convui/ui'
+import { ProtocolBlockSkeleton, CustomBlock } from '@convui/ui'
 
 const productPayload = { title: 'Ceramic mug', price: 12 }
 
@@ -146,5 +146,9 @@ None.
 
 ## Loading
 
-Reserve layout with [Skeleton](./skeleton) until the custom block is appended and
-the host renderer is ready.
+Reserve layout with ProtocolBlockSkeleton until the custom block is appended and the host renderer is ready.
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="custom" label="Loading custom" />
+</ThemeCompare>
+

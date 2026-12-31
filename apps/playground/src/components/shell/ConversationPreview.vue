@@ -142,8 +142,14 @@ function formatMessageMeta(message: Message): string {
 const statusLabel = computed(() => {
   if (props.conversation.error.value && !props.conversation.isStreaming.value) return 'Error'
   if (props.conversation.isStreaming.value) return 'Streaming'
+  if (props.blockFetchLoading) return 'Loading'
   return 'Ready'
 })
+
+/** Composer Stop cancels fetch-loading or streaming; states stay distinct in the Inspector. */
+const composerBusy = computed(
+  () => props.conversation.isStreaming.value || Boolean(props.blockFetchLoading),
+)
 
 const showHost = computed(() => props.composition === 'floating' || props.composition === 'split')
 
@@ -170,6 +176,8 @@ const followUpSuggestions = computed(() => {
       isStreaming: props.conversation.isStreaming.value,
       error: props.conversation.error.value,
       messages: props.conversation.messages.value,
+      completedMessageIds: props.completedMessageIds,
+      cancelledMessageIds: props.cancelledMessageIds,
     })
   ) {
     return []
@@ -253,7 +261,7 @@ defineExpose({
                   <Button
                     size="sm"
                     variant="secondary"
-                    :disabled="conversation.isStreaming.value"
+                    :disabled="composerBusy"
                     @click="emit('run-demo')"
                   >
                     Run Project overview
@@ -301,12 +309,12 @@ defineExpose({
             v-if="followUpSuggestions.length"
             variant="chips"
             :items="followUpSuggestions"
-            :disabled="conversation.isStreaming.value"
+            :disabled="composerBusy"
             @select="(item) => emit('suggestion-select', item)"
           />
           <Composer
             :model-value="draft"
-            :streaming="conversation.isStreaming.value"
+            :streaming="composerBusy"
             placeholder="Ask anything…"
             @update:model-value="(value) => emit('update:draft', value)"
             @submit="(value) => emit('submit', value)"
@@ -319,7 +327,7 @@ defineExpose({
                 :model-value="attachments"
                 embedded
                 hide-trigger
-                :disabled="conversation.isStreaming.value"
+                :disabled="composerBusy"
                 @update:model-value="(items) => emit('update:attachments', items)"
                 @reject="(payload) => emit('attachment-reject', payload)"
               />
@@ -372,7 +380,7 @@ defineExpose({
                   <Button
                     size="sm"
                     variant="secondary"
-                    :disabled="conversation.isStreaming.value"
+                    :disabled="composerBusy"
                     @click="emit('run-demo')"
                   >
                     Run Project overview
@@ -420,12 +428,12 @@ defineExpose({
             v-if="followUpSuggestions.length"
             variant="chips"
             :items="followUpSuggestions"
-            :disabled="conversation.isStreaming.value"
+            :disabled="composerBusy"
             @select="(item) => emit('suggestion-select', item)"
           />
           <Composer
             :model-value="draft"
-            :streaming="conversation.isStreaming.value"
+            :streaming="composerBusy"
             placeholder="Ask anything…"
             @update:model-value="(value) => emit('update:draft', value)"
             @submit="(value) => emit('submit', value)"
@@ -438,7 +446,7 @@ defineExpose({
                 :model-value="attachments"
                 embedded
                 hide-trigger
-                :disabled="conversation.isStreaming.value"
+                :disabled="composerBusy"
                 @update:model-value="(items) => emit('update:attachments', items)"
                 @reject="(payload) => emit('attachment-reject', payload)"
               />
@@ -479,7 +487,7 @@ defineExpose({
                   <Button
                     size="sm"
                     variant="secondary"
-                    :disabled="conversation.isStreaming.value"
+                    :disabled="composerBusy"
                     @click="emit('run-demo')"
                   >
                     Run Project overview
@@ -530,12 +538,12 @@ defineExpose({
             v-if="followUpSuggestions.length"
             variant="chips"
             :items="followUpSuggestions"
-            :disabled="conversation.isStreaming.value"
+            :disabled="composerBusy"
             @select="(item) => emit('suggestion-select', item)"
           />
           <Composer
             :model-value="draft"
-            :streaming="conversation.isStreaming.value"
+            :streaming="composerBusy"
             placeholder="Ask anything…"
             @update:model-value="(value) => emit('update:draft', value)"
             @submit="(value) => emit('submit', value)"
@@ -548,7 +556,7 @@ defineExpose({
                 :model-value="attachments"
                 embedded
                 hide-trigger
-                :disabled="conversation.isStreaming.value"
+                :disabled="composerBusy"
                 @update:model-value="(items) => emit('update:attachments', items)"
                 @reject="(payload) => emit('attachment-reject', payload)"
               />

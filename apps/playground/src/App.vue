@@ -25,6 +25,7 @@ import {
   resolveConfirmationBlockBinding,
   type PendingConfirmation,
 } from './pendingConfirmation'
+import { createBlockFetchLoadingController } from './blockFetchLoading'
 import {
   RESPONSE_SPEED_OPTIONS,
   type CompositionMode,
@@ -62,6 +63,7 @@ const sessionEvents = ref<SessionEvent[]>([])
 const eventFilter = ref<EventFilter>('all')
 /** Host-controlled fetch skeleton for the `loading` scenario (messages area only). */
 const blockFetchLoading = ref(false)
+const blockFetchController = createBlockFetchLoadingController()
 /** Authoritative host tracking for MessageActions phase (A1). */
 const completedMessageIds = ref(new Set<string>())
 const cancelledMessageIds = ref(new Set<string>())
@@ -69,38 +71,15 @@ const previewRef = ref<{
   conversationHost: HTMLElement | null
   openPicker: () => void
 } | null>(null)
-let blockFetchLoadingTimer: ReturnType<typeof setTimeout> | null = null
-let blockFetchLoadingResolve: (() => void) | null = null
-let blockFetchLoadingCancelled = false
-
-function clearBlockFetchLoadingTimer() {
-  if (blockFetchLoadingTimer) {
-    clearTimeout(blockFetchLoadingTimer)
-    blockFetchLoadingTimer = null
-  }
-  if (blockFetchLoadingResolve) {
-    const resolve = blockFetchLoadingResolve
-    blockFetchLoadingResolve = null
-    resolve()
-  }
-}
 
 function resetBlockFetchLoading() {
-  blockFetchLoadingCancelled = true
-  clearBlockFetchLoadingTimer()
+  blockFetchController.cancel()
   blockFetchLoading.value = false
 }
 
-function waitBlockFetchLoading(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    clearBlockFetchLoadingTimer()
-    blockFetchLoadingResolve = resolve
-    blockFetchLoadingTimer = setTimeout(() => {
-      blockFetchLoadingTimer = null
-      blockFetchLoadingResolve = null
-      resolve()
-    }, ms)
-  })
+/** Busy for Inspector / Composer: streaming and host fetch-loading stay distinct. */
+function isSessionBusy(conversation: ConversationApi): boolean {
+  return conversation.isStreaming.value || blockFetchLoading.value
 }
 
 const playgroundSuggestions: SuggestionItem[] = [
@@ -418,12 +397,19 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
   }
 
   if (next === 'loading') {
-    blockFetchLoadingCancelled = false
+    const fetchId = blockFetchController.begin()
     blockFetchLoading.value = true
     pushEvent({ kind: 'session', label: 'loading.skeleton', detail: 'show' })
     const delayMs = 900 + Math.floor(Math.random() * 901)
-    await waitBlockFetchLoading(delayMs)
-    if (blockFetchLoadingCancelled || scenario.value !== 'loading') return
+    const stillOwned = await blockFetchController.delay(delayMs, fetchId)
+    if (
+      !stillOwned ||
+      scenario.value !== 'loading' ||
+      fetchId !== blockFetchController.generation
+    ) {
+      blockFetchLoading.value = false
+      return
+    }
     blockFetchLoading.value = false
     pushEvent({ kind: 'session', label: 'loading.skeleton', detail: 'clear' })
     await conversation.send(prompts.loading)
@@ -433,8 +419,20 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
   await conversation.send(prompts[next])
 }
 
+function onScenarioSelect(next: PlaygroundScenario, conversation: ConversationApi) {
+  if (next === scenario.value) return
+  if (blockFetchLoading.value) {
+    resetBlockFetchLoading()
+    pushEvent({ kind: 'session', label: 'loading.cancel', detail: 'scenario-change' })
+  }
+  scenario.value = next
+  transport.scenario = next
+  if (conversation.isStreaming.value) return
+}
+
 async function onComposerSubmit(value: string, conversation: ConversationApi) {
-  if (!value.trim() || conversation.isStreaming.value) return
+  if (!value.trim() || isSessionBusy(conversation)) return
+  if (blockFetchLoading.value) return
   if (attachments.value.length) {
     pushEvent({
       kind: 'session',
@@ -448,6 +446,11 @@ async function onComposerSubmit(value: string, conversation: ConversationApi) {
 }
 
 function onComposerStop(conversation: ConversationApi) {
+  if (blockFetchLoading.value) {
+    resetBlockFetchLoading()
+    pushEvent({ kind: 'session', label: 'loading.cancel', detail: 'stop' })
+    return
+  }
   conversation.stop()
   markIncompleteAssistantsCancelled(conversation)
   pushEvent({ kind: 'session', label: 'stream.stop', detail: 'composer' })
@@ -480,7 +483,7 @@ function clearConversationSession(conversation: ConversationApi) {
 }
 
 function onSuggestionSelect(item: SuggestionItem, conversation: ConversationApi) {
-  if (conversation.isStreaming.value) return
+  if (isSessionBusy(conversation)) return
   draft.value = item.label
   pushEvent({ kind: 'session', label: 'suggestion.select', detail: item.label })
 }
@@ -727,11 +730,13 @@ applyResponseSpeed('normal')
           >
             <template #scenarios>
               <ScenarioInspector
-                v-model:scenario="scenario"
                 v-model:response-speed="responseSpeed"
                 v-model:simulate-upload="simulateUploadProgress"
+                :scenario="scenario"
                 :is-streaming="conversation.isStreaming.value"
+                :is-fetch-loading="blockFetchLoading"
                 :status="conversation.status.value"
+                @update:scenario="(next) => onScenarioSelect(next, conversation)"
                 @update:response-speed="applyResponseSpeed"
                 @run="runScenario(scenario, conversation)"
                 @stop="onComposerStop(conversation)"

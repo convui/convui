@@ -2,7 +2,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { ActionsBlock } from '@convui/ui'
+import { ProtocolBlockSkeleton, ActionsBlock } from '@convui/ui'
 
 const specimen = {
   id: 'blk_actions_1',
@@ -149,5 +149,9 @@ None.
 
 ## Loading
 
-Defer showing action buttons until the host knows which actions are registered
-and allowed; a [Skeleton](./skeleton) row can reserve space during streaming.
+Defer showing action buttons until the host knows which actions are registered and allowed; ProtocolBlockSkeleton can reserve space during fetch loading.
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="actions" label="Loading actions" />
+</ThemeCompare>
+

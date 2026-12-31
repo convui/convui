@@ -1,7 +1,7 @@
 # ProgressBlock
 
 <script setup>
-import { ProgressBlock } from '@convui/ui'
+import { ProtocolBlockSkeleton, ProgressBlock } from '@convui/ui'
 
 const determinate = {
   id: 'blk_progress_1',
@@ -110,5 +110,9 @@ None.
 
 ## Loading
 
-While waiting for the first progress event, a [Skeleton](./skeleton) line is
-appropriate; once the block exists, prefer this progressbar (or indeterminate).
+While waiting for the first progress event, ProtocolBlockSkeleton is appropriate; once the block exists, prefer this progressbar (or indeterminate).
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="progress" label="Loading progress" />
+</ThemeCompare>
+

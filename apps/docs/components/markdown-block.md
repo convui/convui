@@ -1,7 +1,7 @@
 # MarkdownBlock
 
 <script setup>
-import { MarkdownBlock } from '@convui/ui'
+import { ProtocolBlockSkeleton, MarkdownBlock } from '@convui/ui'
 
 const specimen = {
   id: 'blk_md_1',
@@ -134,5 +134,9 @@ None.
 
 ## Loading
 
-Use [Skeleton](./skeleton) or streaming indicators in the conversation shell until
-the markdown block is appended or updated.
+Use ProtocolBlockSkeleton or streaming indicators in the conversation shell until the markdown block is appended or updated.
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="markdown" label="Loading markdown" />
+</ThemeCompare>
+

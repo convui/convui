@@ -1,7 +1,7 @@
 # FallbackBlock
 
 <script setup>
-import { FallbackBlock } from '@convui/ui'
+import { ProtocolBlockSkeleton, FallbackBlock } from '@convui/ui'
 
 const specimen = {
   id: 'blk_fallback_1',
@@ -106,5 +106,9 @@ None.
 
 ## Loading
 
-Not a loading state. For in-flight content use [Skeleton](./skeleton) or
-streaming indicators; reserve FallbackBlock for validation / unknown-type failures.
+Not a loading state for failures. For in-flight content use ProtocolBlockSkeleton or streaming indicators; reserve FallbackBlock for validation / unknown-type failures.
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="fallback" label="Loading fallback" />
+</ThemeCompare>
+
