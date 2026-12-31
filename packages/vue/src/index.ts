@@ -36,6 +36,7 @@ export type {
 export { BlockRenderer } from './components/BlockRenderer'
 export { MessageRenderer } from './components/MessageRenderer'
 export { ConversationProvider } from './components/ConversationProvider'
+export type { ConversationProviderSlots } from './components/ConversationProvider'
 
 // --- Stable: Vue block component registry ------------------------------------
 export {

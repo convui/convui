@@ -89,14 +89,19 @@ Wire `ActionResult.status`: `ok` | `error` | `cancelled` | `pending_confirmation
 ```ts
 const pending = await engine.runAction({ actionId, messageId, payload })
 if (pending.status === 'pending_confirmation' && pending.invocationId) {
-  await engine.confirmAction(pending.invocationId)
-  // or engine.cancelAction(pending.invocationId)
+  // Never confirm automatically: show host UI and wait for the user.
+  const userConfirmed = await askUser(pending) // host dialog → true / false
+  if (userConfirmed) {
+    await engine.confirmAction(pending.invocationId)
+  } else {
+    engine.cancelAction(pending.invocationId)
+  }
 }
 ```
 
 Binding captures: `conversationId`, `invocationId`, action/message/block ids, validated payload clone.
 
-Rejected when: unknown/consumed id, conversation/action/message/block mismatch, payload swap, auth failure, post-cancel confirm, clear/reset invalidation.
+Rejected when: unknown/consumed id, conversation/action/message/block mismatch, payload swap, auth failure, post-cancel confirm, clear/reset invalidation, or the action registration was replaced / unregistered after binding (F03.1).
 
 LLM `confirmed` / payload `requiresConfirmation` are never authority.
 
@@ -110,7 +115,8 @@ LLM `confirmed` / payload `requiresConfirmation` are never authority.
 
 ### Vue `useConversation` ownership (F02.1)
 
-- With `engine`: returns that engine’s registries; conflicting `blockRegistry` / `actionRegistry` / `transport` / `conversationId` options throw.
+- With `engine`: returns that engine’s registries; conflicting `blockRegistry` / `actionRegistry` / `transport` / `conversationId` / `validationMode` options throw.
+- `ConversationProvider` validates the same rules at mount (engine **xor** transport; neither throws) and reports configuration prop changes after mount through Vue error handling instead of ignoring them (F03.1).
 - Without `engine`: creates registries (or uses provided ones) and owns the engine (stops stream on unmount).
 - External engine consumers only unsubscribe on unmount — they do not stop a shared engine.
 

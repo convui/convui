@@ -42,18 +42,35 @@ const {
 <script setup lang="ts">
 import { MockTransport } from '@convui/core'
 import { ConversationProvider } from '@convui/vue'
+
+// Create the transport once in setup, not inline in the template.
+const transport = new MockTransport()
 </script>
 
 <template>
-  <ConversationProvider :transport="new MockTransport()" conversation-id="app-1">
+  <ConversationProvider :transport="transport" conversation-id="app-1">
     <template #default="{ conversation }">
-      <!-- use conversation.messages, conversation.send, … -->
+      <!-- conversation: ConversationContext (messages, send, confirmAction, …) -->
     </template>
   </ConversationProvider>
 </template>
 ```
 
 Child components can call `useConversationContext()` instead of prop drilling.
+
+Provider rules (validated at mount, same as `useConversation`):
+
+- Pass exactly one of `engine` or `transport`. Both, or neither, throws.
+- With `engine`, registries / `conversationId` / `validationMode` props must match the engine or be omitted.
+- Configuration is bound once. Changing `engine`, `transport`, registries, `conversationId` or `validationMode` after mount is reported through Vue's error handler; remount the provider (for example with `:key`) to bind a new conversation.
+
+## Confirming actions
+
+`pending_confirmation` is a request for the **user's** decision. Store the `invocationId`, render a confirmation UI, and call `confirmAction` / `cancelAction` from the user's click. Never call `confirmAction` in the same handler that received `pending_confirmation`. A complete component is in [usage](./usage#minimal-vue-app).
+
+## Typed component contracts
+
+`@convui/ui` declares props, emits and slots for every component (`ComposerEmits`, `MessageSlots`, `MenuEmits`, `SelectionProps`, …), so templates checked by `vue-tsc` catch wrong props, emit payloads and slot props. For example `Message` emits `action(item, block)`, `Composer` emits `submit(value: string)`, and `ErrorState` exposes a `retry` **slot** (it emits no events).
 
 ## External engine
 

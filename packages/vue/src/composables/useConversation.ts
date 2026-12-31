@@ -11,7 +11,8 @@ import type { UseConversationOptions, UseConversationReturn } from '../types'
  *
  * Ownership:
  * - When `engine` is provided, its registries are authoritative. Passing a
- *   different `blockRegistry` / `actionRegistry` is rejected.
+ *   different `blockRegistry` / `actionRegistry`, a `transport`, or a
+ *   `conversationId` / `validationMode` that differs from the engine is rejected.
  * - When creating an engine, optional registries are forwarded; otherwise new
  *   isolated instances are created.
  * - Disposing a consumer that did **not** create the engine only unsubscribes;
@@ -39,6 +40,12 @@ export function useConversation(options: UseConversationOptions): UseConversatio
     }
     if (options.conversationId !== undefined && options.conversationId !== engine.conversationId) {
       throw new Error('useConversation: conversationId option conflicts with the provided engine')
+    }
+    if (
+      options.validationMode !== undefined &&
+      options.validationMode !== engine.getValidationMode()
+    ) {
+      throw new Error('useConversation: validationMode option conflicts with the provided engine')
     }
   } else {
     if (!options.transport) {

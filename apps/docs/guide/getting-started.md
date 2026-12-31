@@ -35,9 +35,12 @@ installDefaultBlockComponents()
 
 ```vue
 <script setup lang="ts">
+import { ref } from 'vue'
 import { MockTransport } from '@convui/core'
+import type { ActionItem, Block } from '@convui/protocol'
 import { useConversation } from '@convui/vue'
 import {
+  Button,
   Conversation,
   MessageList,
   Message,
@@ -48,49 +51,70 @@ import {
 } from '@convui/ui'
 
 const transport = new MockTransport({ scenario: 'success', delayMs: 40 })
-const {
-  messages,
-  isStreaming,
-  error,
-  send,
-  stop,
-  retry,
-  clear,
-  runAction,
-  confirmAction,
-  cancelAction,
-} = useConversation({
-  transport,
-  conversationId: 'demo',
-})
+const { messages, isStreaming, error, send, retry, runAction, confirmAction, cancelAction } =
+  useConversation({
+    transport,
+    conversationId: 'demo',
+  })
 
-async function onAction(messageId: string, a: { id: string; payload?: unknown }) {
+/** Confirmation the user still has to answer (never auto-confirmed). */
+const pending = ref<{ invocationId: string; label: string } | null>(null)
+
+async function onAction(messageId: string, item: ActionItem, block: Block) {
   const result = await runAction({
-    actionId: a.id,
+    actionId: item.id,
     messageId,
-    payload: a.payload,
+    blockId: block.id,
+    payload: item.payload,
   })
   if (result.status === 'pending_confirmation' && result.invocationId) {
-    // Host UI collects explicit consent, then:
-    await confirmAction(result.invocationId)
-    // or cancelAction(result.invocationId)
+    // Do not call confirmAction here: ask the user and wait for their answer.
+    pending.value = { invocationId: result.invocationId, label: item.label }
   }
+}
+
+/** Called only from the user's click on "Confirm". */
+async function onUserConfirm() {
+  const current = pending.value
+  if (!current) return
+  pending.value = null
+  await confirmAction(current.invocationId)
+}
+
+/** Called from the user's click on "Cancel" (or closing the dialog). */
+function onUserCancel() {
+  const current = pending.value
+  if (!current) return
+  pending.value = null
+  cancelAction(current.invocationId)
 }
 </script>
 
 <template>
   <Conversation theme="default">
     <template #messages>
-      <ErrorState v-if="error" :message="error.message" @retry="retry" />
+      <ErrorState v-if="error" :message="error.message">
+        <template #retry>
+          <Button variant="secondary" size="sm" @click="retry">Retry</Button>
+        </template>
+      </ErrorState>
       <MessageList :messages="messages">
         <template #empty>
           <EmptyState title="No messages" description="Send a message to begin." />
         </template>
         <template #message="{ message }">
-          <Message :message="message" @action="(a) => onAction(message.id, a)" />
+          <Message
+            :message="message"
+            @action="(item, block) => onAction(message.id, item, block)"
+          />
         </template>
       </MessageList>
       <StreamingIndicator v-if="isStreaming" />
+      <div v-if="pending" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+        <p id="confirm-title">Run “{{ pending.label }}”?</p>
+        <Button variant="danger" @click="onUserConfirm">Confirm</Button>
+        <Button variant="secondary" @click="onUserCancel">Cancel</Button>
+      </div>
     </template>
     <template #composer>
       <Composer :disabled="isStreaming" @submit="send" />

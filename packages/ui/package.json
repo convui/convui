@@ -29,7 +29,7 @@
     "src/assets/brand"
   ],
   "scripts": {
-    "build": "vite build && cp src/index.d.ts dist/index.d.ts && mkdir -p dist/fonts && cp src/assets/fonts/*.woff2 src/assets/fonts/OFL.txt src/assets/fonts/fonts.css src/assets/fonts/fonts-static.css dist/fonts/",
+    "build": "vite build && cp src/public.d.ts dist/index.d.ts && mkdir -p dist/fonts && cp src/assets/fonts/*.woff2 src/assets/fonts/OFL.txt src/assets/fonts/fonts.css src/assets/fonts/fonts-static.css dist/fonts/",
     "dev": "vite build --watch",
     "test": "vitest run",
     "test:watch": "vitest",

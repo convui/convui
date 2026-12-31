@@ -4,6 +4,7 @@ import {
   type ActionRequest,
   type ActionResult,
 } from '@convui/protocol'
+import type { ZodType } from 'zod'
 
 import {
   ActionInvocationLedger,
@@ -12,21 +13,93 @@ import {
   payloadsEqual,
   type ConfirmableRequest,
 } from './action-invocation'
-import type { ActionHandler, ActionHandlerContext, ActionRegistration } from './define-action'
+import type {
+  ActionAuthorize,
+  ActionHandler,
+  ActionHandlerContext,
+  ActionRegistration,
+  RegisteredAction,
+} from './define-action'
 import type { ActionInvocationStatus } from '../types'
 
-/** Defensive ActionRequest clone so authorize/handler mutations stay isolated. */
-function cloneActionRequest(request: ActionRequest): ActionRequest {
+/** Request fields bound to an intent, without the payload (supplied as a clone). */
+type IntentBase = Omit<ActionRequest, 'payload'>
+
+/**
+ * Validated intent bound to one registration. Carries closures typed against
+ * the registration's own payload type, so no handler is ever invoked with a
+ * payload validated by a different schema.
+ */
+type PreparedIntent = {
+  /** Registration that validated this intent (identity check before execution). */
+  readonly registration: RegisteredAction
+  /** Immutable validated payload snapshot (ledger / dedup / getInvocation). */
+  readonly payload: unknown
+  readonly authorize: ((base: IntentBase) => boolean | Promise<boolean>) | undefined
+  readonly run: (
+    base: IntentBase,
+    ctx: ActionHandlerContext,
+  ) => Promise<ActionResult> | ActionResult
+}
+
+type PrepareResult = { ok: true; intent: PreparedIntent } | { ok: false; message: string }
+
+type StoredAction = {
+  readonly registration: RegisteredAction
+  readonly requiresConfirmation: boolean
+  /** Validate a raw payload once (Zod transforms applied here, never again). */
+  readonly prepare: (payload: unknown) => PrepareResult
+}
+
+function storeAction<TPayload>(registration: ActionRegistration<TPayload>): StoredAction {
+  const view: RegisteredAction = registration
+  const authorize = registration.authorize
+  const schema: ZodType<TPayload> | undefined = registration.payloadSchema
+
+  const bind = (validated: TPayload): PreparedIntent => {
+    // Sever references to caller / Zod objects; every consumer gets a fresh clone.
+    const frozen = clonePayload(validated)
+    return {
+      registration: view,
+      payload: clonePayload(frozen),
+      authorize:
+        authorize === undefined
+          ? undefined
+          : (base) => authorize({ ...base, payload: clonePayload(frozen) }),
+      run: (base, ctx) => registration.handler({ ...base, payload: clonePayload(frozen) }, ctx),
+    }
+  }
+
   return {
-    actionId: request.actionId,
-    messageId: request.messageId,
-    ...(request.blockId !== undefined ? { blockId: request.blockId } : {}),
-    payload: clonePayload(request.payload),
-    ...(request.confirmed !== undefined ? { confirmed: request.confirmed } : {}),
+    registration: view,
+    requiresConfirmation: registration.requiresConfirmation === true,
+    prepare(payload) {
+      if (schema === undefined) {
+        // `ActionRegistration` only allows omitting `payloadSchema` when
+        // TPayload is `unknown` (see ActionPayloadSchemaField), so the raw
+        // payload is passed through as `unknown`. This is the single type
+        // erasure point; TypeScript cannot narrow a generic conditional here.
+        return { ok: true, intent: bind(payload as TPayload) }
+      }
+      const parsed = schema.safeParse(payload)
+      if (!parsed.success) {
+        return {
+          ok: false,
+          message: parsed.error.issues[0]?.message ?? 'Invalid action payload',
+        }
+      }
+      return { ok: true, intent: bind(parsed.data) }
+    },
   }
 }
 
-export type { ActionHandler, ActionHandlerContext, ActionRegistration }
+export type {
+  ActionAuthorize,
+  ActionHandler,
+  ActionHandlerContext,
+  ActionRegistration,
+  RegisteredAction,
+}
 
 export type ActionExecuteOptions = ActionHandlerContext & {
   /** Defaults to empty string when omitted (still isolates per ledger instance). */
@@ -54,37 +127,63 @@ export type InvocationView = {
  * is a client/host control plane, not a substitute for server ACLs.
  */
 export class ActionRegistry {
-  private readonly byId = new Map<string, ActionRegistration>()
-  private readonly ledger: ActionInvocationLedger
+  private readonly byId = new Map<string, StoredAction>()
+  private readonly ledger: ActionInvocationLedger<PreparedIntent>
 
   constructor(options: { maxPendingInvocations?: number } = {}) {
-    this.ledger = new ActionInvocationLedger(options)
+    this.ledger = new ActionInvocationLedger<PreparedIntent>(options)
   }
 
+  /**
+   * Register (or replace) a host action.
+   *
+   * The handler payload type must be backed by `payloadSchema` (its Zod
+   * output); registrations without a schema receive `unknown`.
+   *
+   * Replacing a registration with a different object, or removing it via
+   * `unregister` / `clear`, invalidates pending confirmations for that action
+   * id: an intent validated by the previous schema is never executed by the
+   * new handler.
+   */
   register<TPayload = unknown>(actionId: string, registration: ActionRegistration<TPayload>): void {
     if (!actionId) {
       throw new Error('actionId must be a non-empty string')
     }
-    this.byId.set(actionId, registration as ActionRegistration)
+    const previous = this.byId.get(actionId)
+    const stored = storeAction(registration)
+    if (previous && previous.registration !== stored.registration) {
+      this.ledger.invalidateAction(actionId)
+    }
+    this.byId.set(actionId, stored)
   }
 
-  get(actionId: string): ActionRegistration | undefined {
-    return this.byId.get(actionId)
+  /**
+   * Read-only registration view. Payload types are erased (`never`), so the
+   * returned handler cannot be called with arbitrary payloads; execute through
+   * {@link ActionRegistry.execute} to keep validation and authorization.
+   */
+  get(actionId: string): RegisteredAction | undefined {
+    return this.byId.get(actionId)?.registration
   }
 
   has(actionId: string): boolean {
     return this.byId.has(actionId)
   }
 
-  list(): ReadonlyArray<{ actionId: string; registration: ActionRegistration }> {
-    return Array.from(this.byId.entries()).map(([actionId, registration]) => ({
+  list(): ReadonlyArray<{ actionId: string; registration: RegisteredAction }> {
+    return Array.from(this.byId.entries()).map(([actionId, stored]) => ({
       actionId,
-      registration,
+      registration: stored.registration,
     }))
   }
 
+  /** Remove a registration and invalidate its pending confirmations. */
   unregister(actionId: string): boolean {
-    return this.byId.delete(actionId)
+    const removed = this.byId.delete(actionId)
+    if (removed) {
+      this.ledger.invalidateAction(actionId)
+    }
+    return removed
   }
 
   /**
@@ -177,8 +276,8 @@ export class ActionRegistry {
     const safeRequest = requestParsed.data
     const invocationId = typeof request.invocationId === 'string' ? request.invocationId : undefined
 
-    const registration = this.byId.get(safeRequest.actionId)
-    if (!registration) {
+    const stored = this.byId.get(safeRequest.actionId)
+    if (!stored) {
       return {
         actionId: safeRequest.actionId,
         status: 'error',
@@ -187,9 +286,9 @@ export class ActionRegistry {
     }
 
     // Confirmation-required path: create or reuse binding when not yet confirmed.
-    if (registration.requiresConfirmation && safeRequest.confirmed !== true) {
+    if (stored.requiresConfirmation && safeRequest.confirmed !== true) {
       return this.beginPendingConfirmation({
-        registration,
+        stored,
         safeRequest,
         conversationId,
         invocationId,
@@ -197,55 +296,53 @@ export class ActionRegistry {
     }
 
     // Confirmed / no-confirmation execution path.
-    // `authorizedIntent` is the immutable validated payload (Zod once / ledger snapshot).
+    // `intent` holds the immutable validated payload (Zod once / ledger binding).
     // authorize and handler each receive defensive clones; mutations cannot change intent.
     let boundInvocationId: string | undefined
-    let authorizedIntent: ActionRequest
+    let intent: PreparedIntent
+    let intentRequest: IntentBase
     let flightKey: string
 
-    if (registration.requiresConfirmation) {
+    if (stored.requiresConfirmation) {
       const bound = this.resolveConfirmedBinding({
+        stored,
         safeRequest,
         conversationId,
         invocationId,
       })
       if (!bound.ok) return bound.result
-      // Use the ledger's immutable validated payload — never re-run Zod transforms.
-      authorizedIntent = {
+      // Use the binding's validated intent — never re-run Zod transforms.
+      intent = bound.intent
+      intentRequest = {
         actionId: bound.binding.actionId,
         messageId: bound.binding.messageId,
         ...(bound.binding.blockId !== undefined ? { blockId: bound.binding.blockId } : {}),
-        payload: clonePayload(bound.binding.payload),
         confirmed: true,
       }
       boundInvocationId = bound.binding.invocationId
       flightKey = bound.binding.intentKey
     } else {
-      let validatedPayload: unknown = safeRequest.payload
-      if (registration.payloadSchema) {
-        const payloadParsed = registration.payloadSchema.safeParse(safeRequest.payload)
-        if (!payloadParsed.success) {
-          return {
-            actionId: safeRequest.actionId,
-            status: 'error',
-            message: payloadParsed.error.issues[0]?.message ?? 'Invalid action payload',
-          }
+      const prepared = stored.prepare(safeRequest.payload)
+      if (!prepared.ok) {
+        return {
+          actionId: safeRequest.actionId,
+          status: 'error',
+          message: prepared.message,
         }
-        validatedPayload = payloadParsed.data
       }
-      authorizedIntent = {
+      intent = prepared.intent
+      intentRequest = {
         actionId: safeRequest.actionId,
         messageId: safeRequest.messageId,
         ...(safeRequest.blockId !== undefined ? { blockId: safeRequest.blockId } : {}),
-        payload: clonePayload(validatedPayload),
         ...(safeRequest.confirmed !== undefined ? { confirmed: safeRequest.confirmed } : {}),
       }
       flightKey = intentKey({
         conversationId,
-        actionId: authorizedIntent.actionId,
-        messageId: authorizedIntent.messageId,
-        blockId: authorizedIntent.blockId,
-        payload: validatedPayload,
+        actionId: intentRequest.actionId,
+        messageId: intentRequest.messageId,
+        blockId: intentRequest.blockId,
+        payload: intent.payload,
       })
     }
 
@@ -279,10 +376,10 @@ export class ActionRegistry {
 
       // Re-authorize immediately before execution (including after confirmation).
       // authorize receives a defensive snapshot; mutations must not affect the handler.
-      if (registration.authorize) {
+      if (intent.authorize) {
         let allowed: boolean
         try {
-          allowed = await registration.authorize(cloneActionRequest(authorizedIntent))
+          allowed = await intent.authorize({ ...intentRequest })
         } catch (err) {
           const message = err instanceof Error ? err.message : 'Authorization failed'
           if (boundInvocationId) {
@@ -324,15 +421,17 @@ export class ActionRegistry {
 
       try {
         // Handler always receives a fresh clone of the authorized intent.
-        const requestForHandler = cloneActionRequest(authorizedIntent)
-        const rawResult = await registration.handler(requestForHandler, {
-          signal: ctx.signal,
-          conversationId,
-          ...(boundInvocationId !== undefined ? { invocationId: boundInvocationId } : {}),
-        })
+        const rawResult = await intent.run(
+          { ...intentRequest },
+          {
+            signal: ctx.signal,
+            conversationId,
+            ...(boundInvocationId !== undefined ? { invocationId: boundInvocationId } : {}),
+          },
+        )
         const resultParsed = actionResultSchema.safeParse({
           ...rawResult,
-          actionId: authorizedIntent.actionId,
+          actionId: intentRequest.actionId,
           ...(boundInvocationId !== undefined
             ? { invocationId: boundInvocationId }
             : rawResult.invocationId !== undefined
@@ -379,12 +478,12 @@ export class ActionRegistry {
   }
 
   private beginPendingConfirmation(input: {
-    registration: ActionRegistration
+    stored: StoredAction
     safeRequest: ActionRequest
     conversationId: string
     invocationId: string | undefined
   }): ActionResult {
-    const { registration, safeRequest, conversationId, invocationId } = input
+    const { stored, safeRequest, conversationId, invocationId } = input
     if (invocationId) {
       return {
         actionId: safeRequest.actionId,
@@ -394,17 +493,13 @@ export class ActionRegistry {
       }
     }
 
-    let validatedPayload: unknown = safeRequest.payload
-    if (registration.payloadSchema) {
-      const payloadParsed = registration.payloadSchema.safeParse(safeRequest.payload)
-      if (!payloadParsed.success) {
-        return {
-          actionId: safeRequest.actionId,
-          status: 'error',
-          message: payloadParsed.error.issues[0]?.message ?? 'Invalid action payload',
-        }
+    const prepared = stored.prepare(safeRequest.payload)
+    if (!prepared.ok) {
+      return {
+        actionId: safeRequest.actionId,
+        status: 'error',
+        message: prepared.message,
       }
-      validatedPayload = payloadParsed.data
     }
 
     const key = intentKey({
@@ -412,7 +507,7 @@ export class ActionRegistry {
       actionId: safeRequest.actionId,
       messageId: safeRequest.messageId,
       blockId: safeRequest.blockId,
-      payload: validatedPayload,
+      payload: prepared.intent.payload,
     })
 
     if (this.ledger.isInFlight(key)) {
@@ -424,7 +519,7 @@ export class ActionRegistry {
     }
 
     const existing = this.ledger.findPendingByIntent(key)
-    if (existing) {
+    if (existing && existing.intent?.registration === stored.registration) {
       return {
         actionId: safeRequest.actionId,
         status: 'pending_confirmation',
@@ -432,14 +527,19 @@ export class ActionRegistry {
         invocationId: existing.invocationId,
       }
     }
+    if (existing) {
+      // Stale binding from a replaced registration: never reuse it.
+      this.ledger.consume(existing.invocationId)
+    }
 
     const binding = this.ledger.createPending({
       conversationId,
       actionId: safeRequest.actionId,
       messageId: safeRequest.messageId,
       blockId: safeRequest.blockId,
-      payload: validatedPayload,
+      payload: prepared.intent.payload,
       intentKey: key,
+      intent: prepared.intent,
     })
     return {
       actionId: safeRequest.actionId,
@@ -450,13 +550,18 @@ export class ActionRegistry {
   }
 
   private resolveConfirmedBinding(input: {
+    stored: StoredAction
     safeRequest: ActionRequest
     conversationId: string
     invocationId: string | undefined
   }):
-    | { ok: true; binding: NonNullable<ReturnType<ActionInvocationLedger['getInternal']>> }
+    | {
+        ok: true
+        binding: NonNullable<ReturnType<ActionInvocationLedger<PreparedIntent>['getInternal']>>
+        intent: PreparedIntent
+      }
     | { ok: false; result: ActionResult } {
-    const { safeRequest, conversationId, invocationId } = input
+    const { stored, safeRequest, conversationId, invocationId } = input
     if (!invocationId) {
       return {
         ok: false,
@@ -550,6 +655,22 @@ export class ActionRegistry {
         },
       }
     }
-    return { ok: true, binding }
+    // The intent must have been validated by the registration that is still
+    // current: a replaced / re-registered action never runs a stale intent.
+    const intent = binding.intent
+    if (!intent || intent.registration !== stored.registration) {
+      this.ledger.mark(invocationId, 'failed')
+      this.ledger.consume(invocationId)
+      return {
+        ok: false,
+        result: {
+          actionId: safeRequest.actionId,
+          status: 'error',
+          message: 'Action registration changed after confirmation binding',
+          invocationId,
+        },
+      }
+    }
+    return { ok: true, binding, intent }
   }
 }

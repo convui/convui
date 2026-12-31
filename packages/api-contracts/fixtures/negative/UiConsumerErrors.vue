@@ -1,0 +1,53 @@
+<script setup lang="ts">
+/**
+ * Negative consumer fixture (F03.1 R4). Every `@vue-expect-error` must stay an
+ * error under vue-tsc `strictTemplates`; an unused directive fails typecheck.
+ */
+import {
+  Button,
+  Composer,
+  Menu,
+  Message,
+  MessageList,
+  Selection,
+  Skeleton,
+  Tooltip,
+} from '@convui/ui'
+import { ConversationProvider } from '@convui/vue'
+
+function wantsNumber(value: number): void {
+  void value
+}
+function wantsString(value: string): void {
+  void value
+}
+</script>
+
+<template>
+  <!-- @vue-expect-error invalid variant literal -->
+  <Button variant="purple" />
+  <!-- @vue-expect-error unknown prop -->
+  <Button colour="red" />
+  <!-- @vue-expect-error submit emits a string, not a number -->
+  <Composer @submit="wantsNumber" />
+  <!-- @vue-expect-error Selection emits a boolean -->
+  <Selection label="x" @update:model-value="wantsString" />
+  <!-- @vue-expect-error Selection requires a label -->
+  <Selection />
+  <!-- @vue-expect-error Menu requires items -->
+  <Menu />
+  <!-- @vue-expect-error Menu select emits a string value -->
+  <Menu :items="[]" @select="wantsNumber" />
+  <!-- @vue-expect-error Skeleton lines is a number -->
+  <Skeleton lines="three" />
+  <!-- @vue-expect-error Tooltip requires text -->
+  <Tooltip />
+  <!-- @vue-expect-error Message requires a message -->
+  <Message />
+  <MessageList :messages="[]">
+    <!-- @vue-expect-error message slot has no "role" prop -->
+    <template #message="{ role }">{{ role }}</template>
+  </MessageList>
+  <!-- @vue-expect-error ConversationProvider transport must be a Transport -->
+  <ConversationProvider :transport="42" />
+</template>

@@ -185,6 +185,11 @@ export class ConversationEngine {
     )
   }
 
+  /** Validation mode applied to inbound messages and stream events. */
+  getValidationMode(): ValidationMode {
+    return this.validationMode
+  }
+
   getBlockRegistry(): BlockRegistry {
     return this.blockRegistry
   }

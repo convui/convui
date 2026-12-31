@@ -10,6 +10,10 @@ import {
   defineBlock,
   type ActionRegistration,
   type ConversationSnapshot,
+  type InferActionPayload,
+  type InferBlockInput,
+  type InferBlockPayload,
+  type RegisteredAction,
   type Transport,
   type TransportSendInput,
   type TypedActionRequest,
@@ -23,18 +27,31 @@ import {
   type StreamEvent,
 } from '@convui/protocol'
 import {
+  ConversationProvider,
   createBlockComponentRegistry,
   registerBlock,
+  type ConversationProviderSlots,
   type UseConversationOptions,
   type UseConversationReturn,
 } from '@convui/vue'
 import {
+  Button,
+  Composer,
+  Menu,
+  Message as MessageComponent,
+  Selection,
+  Skeleton,
+  Tooltip,
   type ButtonProps,
   type ComposerProps,
   type ConversationProps,
+  type MenuItem,
   type MessageProps,
+  type SelectionProps,
+  type SkeletonProps,
+  type TooltipProps,
 } from '@convui/ui'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, type VNode } from 'vue'
 import { z } from 'zod'
 
 const refundSchema = z.object({
@@ -66,6 +83,58 @@ const blockReg = defineBlock({
   schema: productSchema,
   meta: { label: 'Product card' },
 })
+
+// R3: the concrete schema survives defineBlock; payload inferred from it.
+const sameSchema: typeof productSchema = blockReg.schema
+type ProductPayload = InferBlockPayload<typeof blockReg>
+const productPayload: ProductPayload = { title: 'Mug', price: 12 }
+const productTitle: string = productPayload.title
+
+const _withDefault = defineBlock({
+  schema: z.object({ title: z.string(), currency: z.string().default('USD') }),
+})
+const parsedOutput: InferBlockPayload<typeof _withDefault> = { title: 't', currency: 'USD' }
+const wireInput: InferBlockInput<typeof _withDefault> = { title: 't' }
+const metaOnly = defineBlock({ meta: { label: 'note' } })
+const metaPayload: InferBlockPayload<typeof metaOnly> = Symbol('anything')
+engineBlockRegistryCompat()
+function engineBlockRegistryCompat(): void {
+  const engineForBlocks = new ConversationEngine({ transport: new MockTransport({ delayMs: 0 }) })
+  engineForBlocks.getBlockRegistry().register('product-card', blockReg)
+  engineForBlocks.getBlockRegistry().register('note', metaOnly)
+}
+
+// Typed renderer without casts: parse with the registration's schema.
+function productTitleOf(block: Block): string | undefined {
+  if (!isBlockType(block, 'custom')) return undefined
+  const parsed = blockReg.schema.safeParse(block.data.payload)
+  return parsed.success ? parsed.data.title : undefined
+}
+
+// R2: payload type follows the schema output; no schema → unknown.
+const transformAction = defineAction({
+  payloadSchema: z.object({ cents: z.string().transform(Number) }),
+  handler: (req) => {
+    const cents: number | undefined = req.payload?.cents
+    return { actionId: req.actionId, status: 'ok', data: { cents } }
+  },
+})
+const transformPayload: InferActionPayload<typeof transformAction> = { cents: 5 }
+const untypedAction = defineAction({
+  handler: (req) => {
+    const raw: unknown = req.payload
+    return { actionId: req.actionId, status: 'ok', data: raw }
+  },
+})
+const untypedRegistration: ActionRegistration = untypedAction
+registry.register('transform', transformAction)
+registry.register('untyped', untypedAction)
+registry.register('inline', {
+  payloadSchema: z.object({ id: z.string() }),
+  handler: (req) => ({ actionId: req.actionId, status: 'ok', data: req.payload?.id }),
+})
+const registeredView: RegisteredAction | undefined = registry.get('refund')
+const listedViews: readonly RegisteredAction[] = registry.list().map((e) => e.registration)
 
 function assertTextContent(block: Block): string {
   if (isBlockType(block, 'text')) {
@@ -125,6 +194,40 @@ registerBlock(
 )
 components.register('product-card', ProductCard)
 
+// R1: provider slot props are typed.
+const providerSlots: ConversationProviderSlots = {
+  default: ({ conversation }) => h('span', conversation.engine.conversationId),
+}
+const providerVNode: VNode = h(ConversationProvider, { transport }, providerSlots)
+
+// R4: render functions against compiled component declarations.
+const menuItems: readonly MenuItem[] = [{ label: 'Copy', value: 'copy' }]
+const renderVNodes: VNode[] = [
+  h(Button, { variant: 'danger', size: 'sm' }, { default: () => 'Delete' }),
+  h(Composer, {
+    modelValue: 'hi',
+    onSubmit: (value: string) => void value,
+    'onUpdate:modelValue': (value: string) => void value,
+  }),
+  h(Selection, { label: 'Agree', modelValue: true, 'onUpdate:modelValue': (v: boolean) => void v }),
+  h(Menu, { items: menuItems, onSelect: (value: string) => void value }),
+  h(Skeleton, { lines: 4 }),
+  h(Tooltip, { text: 'Help' }),
+  h(
+    MessageComponent,
+    {
+      message: { id: 'msg_1', role: 'assistant', protocolVersion: 1, blocks: [] },
+      onAction: (item, block) => void [item.id, block.id],
+    },
+    {
+      block: ({ block, message }: { block: Block; message: Message }) => `${block.id}${message.id}`,
+    },
+  ),
+]
+const selectionProps: SelectionProps = { label: 'x', type: 'radio' }
+const skeletonProps: SkeletonProps = { lines: 2 }
+const tooltipProps: TooltipProps = { text: 't' }
+
 const conversationProps: ConversationProps = { theme: 'dark' }
 const messageProps: MessageProps = {
   message: {
@@ -138,6 +241,21 @@ const composerProps: ComposerProps = { disabled: true }
 const buttonProps: ButtonProps = { variant: 'danger', size: 'sm' }
 
 export {
+  listedViews,
+  metaPayload,
+  parsedOutput,
+  productTitle,
+  productTitleOf,
+  providerVNode,
+  registeredView,
+  renderVNodes,
+  sameSchema,
+  selectionProps,
+  skeletonProps,
+  tooltipProps,
+  transformPayload,
+  untypedRegistration,
+  wireInput,
   assertMessageStart,
   assertTextContent,
   blockReg,

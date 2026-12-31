@@ -33,6 +33,8 @@ Wire action result statuses remain:
 
 **Stable:** `ConversationEngine`, `ConversationEngineOptions`, `ConversationSnapshot`, `Transport`, `MockTransport`, `HttpNdjsonTransport`, `BlockRegistry`, `ActionRegistry`, `defineAction`, `defineBlock`, `createId`.
 
+**Stable types:** `ActionRegistration<TPayload>` (payload = schema output; `unknown` without schema), `RegisteredAction` (read-only `get` / `list` view), `ActionHandler`, `ActionAuthorize`, `TypedActionRequest`, `InferActionPayload`, `BlockRegistration<TSchema>`, `TypedBlockRegistration`, `InferBlockPayload`, `InferBlockInput`.
+
 **Advanced:** `applyStreamEvent`, `EventBus`.
 
 **Internal (compatibility):** `ActionInvocationLedger`, `intentKey`, `StreamSession`, ledger helpers — prefer engine/registry methods.
@@ -52,12 +54,23 @@ Core does **not** depend on Vue, DOM, or any AI SDK.
 | `cancelAction(invocationId)` | Cancel pending confirmation |
 | `subscribe` / `on` | Snapshot and protocol event handlers |
 | `getSnapshot()` | Readonly view of messages, status, error, generation |
+| `getValidationMode()` | `strict` or `lenient` (used to reject conflicting Vue options) |
+
+### Action registry
+
+| Method | Contract |
+| ------ | -------- |
+| `register(id, registration)` | Add or replace. Replacing with a different object invalidates pending confirmations for `id` |
+| `unregister(id)` / `clear()` | Remove; pending confirmations for the removed actions are invalidated |
+| `get(id)` / `list()` | Read-only `RegisteredAction` views (handler payload type erased to `never`) |
+| `execute(request, ctx)` | Validate once, authorize, confirm-gate, run |
+| `getInvocation(id)` / `cancelInvocation(id)` | Inspect / cancel a pending confirmation |
 
 ## `@convui/vue`
 
 **Stable:** `useConversation`, `useConversationContext`, `useMessage`, `useBlockRegistry`, `useActionRegistry`, `ConversationProvider`, `BlockRenderer`, `MessageRenderer`, `registerBlock`, `createBlockComponentRegistry`, injection keys.
 
-`UseConversationOptions` is a discriminated union: pass **either** `transport` **or** `engine`, not both.
+`UseConversationOptions` is a discriminated union: pass **either** `transport` **or** `engine`, not both. `ConversationProvider` enforces the same rule at runtime (both or neither throws) and exports `ConversationProviderSlots` for its typed default slot.
 
 ## `@convui/ui`
 
@@ -72,7 +85,7 @@ import '@convui/ui/themes/default.css' // optional if already bundled via style.
 import '@convui/ui/themes/dark.css'
 ```
 
-Prop and emit types for shell components are declared in the package `index.d.ts` (for example `ConversationProps`, `ComposerProps`, `MessageProps`).
+Props, emits and slots for every component are declared in the package `dist/index.d.ts` (source: `packages/ui/src/public.d.ts`), for example `ConversationProps` / `ConversationSlots`, `ComposerEmits`, `MessageSlots`, `SelectionEmits`, `MenuEmits`, `SkeletonProps`, `TooltipProps`. A vue-tsc test keeps them in sync with the SFCs; generating them from the SFCs is planned for F04 (see [roadmap](./roadmap)).
 
 ## Related guides
 

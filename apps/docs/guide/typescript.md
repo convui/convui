@@ -30,41 +30,56 @@ Compile-time narrowing does **not** replace runtime validation. Always validate 
 
 ## Typed actions
 
-Use `defineAction` so handler payloads follow the Zod schema:
+Use `defineAction` so handler payloads follow the Zod schema **output**:
 
 ```ts
-import { ActionRegistry, defineAction } from '@convui/core'
+import { ActionRegistry, defineAction, type InferActionPayload } from '@convui/core'
 import { z } from 'zod'
 
 const refund = defineAction({
-  payloadSchema: z.object({ orderId: z.string() }),
+  payloadSchema: z.object({
+    orderId: z.string(),
+    cents: z.string().transform(Number), // handler sees number
+  }),
   requiresConfirmation: true,
   handler: (req) => {
-    // req.payload?.orderId is string | undefined
+    // req.payload?.orderId: string | undefined, req.payload?.cents: number | undefined
     return { actionId: req.actionId, status: 'ok', data: { orderId: req.payload?.orderId } }
   },
 })
+type RefundPayload = InferActionPayload<typeof refund> // { orderId: string; cents: number }
 
 const registry = new ActionRegistry()
 registry.register('refund', refund)
 ```
 
+Rules enforced by the types (and matched at runtime):
+
+- The payload type comes from the schema only; a handler annotated with fields the schema does not produce is a type error.
+- Without `payloadSchema` the payload is `unknown`; `register<{ orderId: string }>('x', { handler })` without a schema does not compile.
+- Transforms run once, at validation time. Confirmations reuse that validated output and never re-run the schema.
+- `registry.get()` / `list()` return `RegisteredAction`: the handler type accepts no payload (`never`), so it cannot be called with arbitrary data.
+
 Wire `ActionResult.status` values stay `ok | error | cancelled | pending_confirmation`. Internal ledger states (`pending`, `executing`, …) are separate.
 
 ## Typed custom blocks
 
+`defineBlock` keeps the concrete schema type, so the payload type is inferred instead of written twice:
+
 ```ts
-import { defineBlock, BlockRegistry } from '@convui/core'
+import { BlockRegistry, defineBlock, type InferBlockPayload } from '@convui/core'
 import { z } from 'zod'
 
+const productCard = defineBlock({
+  schema: z.object({ title: z.string(), price: z.number() }),
+})
+type ProductCard = InferBlockPayload<typeof productCard> // { title: string; price: number }
+
 const registry = new BlockRegistry()
-registry.register(
-  'product-card',
-  defineBlock({
-    schema: z.object({ title: z.string(), price: z.number() }),
-  }),
-)
+registry.register('product-card', productCard)
 ```
+
+`InferBlockPayload` is the schema output (`schema.parse` result); `InferBlockInput` is the wire input. They only differ when the schema uses transforms or defaults. The engine validates custom payloads but stores the wire payload, so renderers that need the output type parse with `productCard.schema.safeParse(block.data.payload)` (see [custom blocks](./custom-blocks)).
 
 ## Vue options
 
@@ -81,9 +96,11 @@ useConversation({ transport: new MockTransport() })
 // useConversation({ transport: new MockTransport(), engine })
 ```
 
-## UI component props
+`ConversationProvider` applies the same rule at runtime (both or neither throws) and types its default slot as `{ conversation: ConversationContext }` (`ConversationProviderSlots`).
 
-`@convui/ui` exports prop types such as `ConversationProps`, `MessageProps`, `ComposerProps`, `ButtonProps`, and `IconName` for typed wrappers and tests.
+## UI component contracts
+
+`@convui/ui` exports props, emits and slots types for its components: for example `ConversationProps` / `ConversationSlots`, `MessageProps` / `MessageEmits` / `MessageSlots`, `ComposerProps` / `ComposerEmits` / `ComposerSlots`, `SelectionProps` / `SelectionEmits`, `MenuItem` / `MenuProps` / `MenuEmits`, `SkeletonProps`, `TooltipProps`, `ButtonProps`, and `IconName`. The component declarations carry the same contracts, so `vue-tsc` checks template props, `@event` handlers and slot props (and `h()` calls in render functions).
 
 ## Package resolution
 

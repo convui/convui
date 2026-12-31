@@ -3,7 +3,7 @@ import type { ActionRequest } from '@convui/protocol'
 import { createId } from '../id'
 import type { ActionInvocationStatus } from '../types'
 
-export type ActionInvocationBinding = {
+export type ActionInvocationBinding<TIntent = unknown> = {
   invocationId: string
   conversationId: string
   actionId: string
@@ -15,6 +15,11 @@ export type ActionInvocationBinding = {
   createdAt: number
   /** Intention key used for pending/in-flight deduplication. */
   intentKey: string
+  /**
+   * Opaque registry-owned intent bound to the registration that validated the
+   * payload (F03.1). Never included in snapshots.
+   */
+  intent?: TIntent
 }
 
 /** Default max pending confirmation bindings retained in the ledger. */
@@ -45,12 +50,13 @@ export function payloadsEqual(a: unknown, b: unknown): boolean {
   }
 }
 
-export function clonePayload(payload: unknown): unknown {
-  if (payload === undefined) return undefined
+export function clonePayload<T>(payload: T): T {
+  if (payload === undefined) return payload
   if (typeof globalThis.structuredClone === 'function') {
     return globalThis.structuredClone(payload)
   }
-  return JSON.parse(JSON.stringify(payload)) as unknown
+  const copy: T = JSON.parse(JSON.stringify(payload))
+  return copy
 }
 
 /**
@@ -98,8 +104,8 @@ export function inFlightKey(parts: {
  * Host-local confirmation + in-flight ledger for ActionRegistry (F02.1).
  * Not a distributed idempotency store — privileged ops still need backend control.
  */
-export class ActionInvocationLedger {
-  private readonly byId = new Map<string, ActionInvocationBinding>()
+export class ActionInvocationLedger<TIntent = unknown> {
+  private readonly byId = new Map<string, ActionInvocationBinding<TIntent>>()
   /** intentKey → invocationId for pending_confirmation bindings. */
   private readonly pendingByIntent = new Map<string, string>()
   private readonly inFlight = new Set<string>()
@@ -116,9 +122,10 @@ export class ActionInvocationLedger {
     blockId?: string
     payload: unknown
     intentKey: string
-  }): ActionInvocationBinding {
+    intent?: TIntent
+  }): ActionInvocationBinding<TIntent> {
     this.prunePendingIfNeeded()
-    const binding: ActionInvocationBinding = {
+    const binding: ActionInvocationBinding<TIntent> = {
       invocationId: createId('inv'),
       conversationId: input.conversationId,
       actionId: input.actionId,
@@ -128,6 +135,7 @@ export class ActionInvocationLedger {
       status: 'pending_confirmation',
       createdAt: Date.now(),
       intentKey: input.intentKey,
+      ...(input.intent !== undefined ? { intent: input.intent } : {}),
     }
     this.byId.set(binding.invocationId, binding)
     this.pendingByIntent.set(input.intentKey, binding.invocationId)
@@ -135,7 +143,7 @@ export class ActionInvocationLedger {
   }
 
   /** Snapshot view — payload is always a defensive clone. */
-  getSnapshot(invocationId: string): ActionInvocationBinding | undefined {
+  getSnapshot(invocationId: string): ActionInvocationBinding<never> | undefined {
     const binding = this.byId.get(invocationId)
     if (!binding) return undefined
     return {
@@ -152,11 +160,11 @@ export class ActionInvocationLedger {
   }
 
   /** Internal read — do not expose payload refs outside the registry. */
-  getInternal(invocationId: string): ActionInvocationBinding | undefined {
+  getInternal(invocationId: string): ActionInvocationBinding<TIntent> | undefined {
     return this.byId.get(invocationId)
   }
 
-  findPendingByIntent(intentKeyValue: string): ActionInvocationBinding | undefined {
+  findPendingByIntent(intentKeyValue: string): ActionInvocationBinding<TIntent> | undefined {
     const id = this.pendingByIntent.get(intentKeyValue)
     if (!id) return undefined
     return this.byId.get(id)
@@ -218,6 +226,23 @@ export class ActionInvocationLedger {
     for (const binding of [...this.byId.values()]) {
       if (binding.conversationId !== conversationId) continue
       if (!messageIds.has(binding.messageId)) continue
+      if (binding.status === 'pending_confirmation' || binding.status === 'pending') {
+        this.pendingByIntent.delete(binding.intentKey)
+        this.byId.delete(binding.invocationId)
+        n += 1
+      }
+    }
+    return n
+  }
+
+  /**
+   * Invalidate pending confirmations for one action id across conversations
+   * (registration replaced or removed). Executing handlers are not aborted.
+   */
+  invalidateAction(actionId: string): number {
+    let n = 0
+    for (const binding of [...this.byId.values()]) {
+      if (binding.actionId !== actionId) continue
       if (binding.status === 'pending_confirmation' || binding.status === 'pending') {
         this.pendingByIntent.delete(binding.intentKey)
         this.byId.delete(binding.invocationId)

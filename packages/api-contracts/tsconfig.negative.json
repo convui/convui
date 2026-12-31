@@ -6,5 +6,8 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["fixtures/negative/**/*.ts"]
+  "include": ["fixtures/negative/**/*.ts", "fixtures/negative/**/*.vue"],
+  "vueCompilerOptions": {
+    "strictTemplates": true
+  }
 }

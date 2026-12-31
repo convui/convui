@@ -23,27 +23,58 @@ const actionRegistry = new ActionRegistry()
 actionRegistry.register('delete-order', deleteOrder)
 ```
 
-Attach the registry to `ConversationEngine` or `useConversation({ actionRegistry })`.
+Attach the registry to the engine that runs the actions, together with its transport:
+
+```ts
+import { ConversationEngine, MockTransport } from '@convui/core'
+import { useConversation } from '@convui/vue'
+
+// Core
+const engine = new ConversationEngine({ transport: new MockTransport(), actionRegistry })
+
+// Vue: a transport (or an existing engine) is always required
+const conversation = useConversation({ transport: new MockTransport(), actionRegistry })
+```
+
+## Payload typing
+
+- With `payloadSchema`, `authorize` and `handler` receive the schema **output** (Zod transforms run once, when the request is validated). `defineAction` infers that type from the schema alone, so a handler annotation cannot claim fields the schema does not produce.
+- Without `payloadSchema`, the payload is `unknown`. `register<{ orderId: string }>('x', { handler })` without a schema is a type error.
+- `registry.get(id)` / `registry.list()` return a read-only `RegisteredAction` view whose handler accepts no payload type (`never`). Run actions through `execute` / `runAction`, never by calling handlers directly.
 
 ## Confirmation flow
 
 1. `runAction({ actionId, messageId, payload })` returns `status: 'pending_confirmation'` and an `invocationId` when `requiresConfirmation` is true.
-2. Host UI collects **explicit user consent** (never trust model `confirmed`).
-3. Call `confirmAction(invocationId)` or `cancelAction(invocationId)`.
+2. The host shows its own confirmation UI and waits for **explicit user consent** (never trust model `confirmed`, and never confirm automatically on `pending_confirmation`).
+3. Only the user's answer calls `confirmAction(invocationId)` (confirm) or `cancelAction(invocationId)` (cancel).
 
 ```ts
-const pending = await engine.runAction({
-  actionId: 'delete-order',
-  messageId: 'msg_1',
-  payload: { orderId: 'ord_42' },
-})
+type ConsentPrompt = { actionId: string; payload: unknown }
+/** Host UI: resolves true on the user's Confirm click, false on Cancel / dismiss. */
+type AskUser = (prompt: ConsentPrompt) => Promise<boolean>
 
-if (pending.status === 'pending_confirmation' && pending.invocationId) {
-  await engine.confirmAction(pending.invocationId)
+async function deleteWithConsent(askUser: AskUser) {
+  const pending = await engine.runAction({
+    actionId: 'delete-order',
+    messageId: 'msg_1',
+    payload: { orderId: 'ord_42' },
+  })
+  if (pending.status !== 'pending_confirmation' || !pending.invocationId) return pending
+
+  const view = engine.getActionRegistry().getInvocation(pending.invocationId)
+  const userConfirmed = await askUser({
+    actionId: pending.actionId,
+    payload: view?.payload,
+  })
+  return userConfirmed
+    ? engine.confirmAction(pending.invocationId)
+    : engine.cancelAction(pending.invocationId)
 }
 ```
 
-Bindings are scoped by `conversationId` and capture an immutable validated payload. Payload swaps after binding fail. See [lifecycle](./lifecycle) and [security](./security).
+In Vue, keep the pending `invocationId` in component state and call `confirmAction` / `cancelAction` from the dialog buttons — see the component example in [usage](./usage).
+
+Bindings are scoped by `conversationId` and capture an immutable validated payload. Payload swaps after binding fail. Replacing a registration with a different object (`register` with the same id), `unregister` or `clear` invalidates its pending confirmations, so an intent validated by an earlier schema is never executed by a new handler. See [lifecycle](./lifecycle) and [security](./security).
 
 ## Result statuses (wire)
 

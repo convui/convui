@@ -55,7 +55,7 @@ Last updated: 2026-12-30
 
 - [x] F01 — Protocol security
 - [x] F02 — Core lifecycle / confirmation / isolation
-- [x] F03 — Public API & TypeScript DX (pending independent review)
+- [x] F03 — Public API & TypeScript DX (review fixes in F03.1)
   - Public barrel documentation (stable / advanced / internal)
   - `defineAction` / `defineBlock`, protocol type guards
   - `UseConversationOptions` discriminated union
@@ -63,4 +63,10 @@ Last updated: 2026-12-30
   - `@convui/api-contracts` consumer tests (dist entrypoints)
   - `examples/` functional fixtures
   - VitePress API / TypeScript / extensibility guides
-- [ ] F04 — blocked until F03 approval
+- [x] F03.1 — Public API contract fixes (pending independent review)
+  - `ConversationProvider` runtime validation (engine xor transport, no silent drops)
+  - `ActionRegistry` payload types tied to schema output; replacement invalidates pending intents
+  - `defineBlock` keeps the concrete schema (`InferBlockPayload`)
+  - Complete `@convui/ui` props / emits / slots declarations, SFC consistency test, Vue consumer fixtures
+  - Confirmation examples collect explicit user consent
+- [ ] F04 — blocked until F03.1 approval

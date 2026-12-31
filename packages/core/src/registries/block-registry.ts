@@ -1,9 +1,13 @@
 import { isReservedBlockTypeName } from '@convui/protocol'
 import type { ZodType } from 'zod'
 
-export type BlockRegistration = {
+/**
+ * Block registration metadata. `TSchema` preserves the concrete schema type
+ * (see `defineBlock` / `InferBlockPayload`); the registry stores it erased.
+ */
+export type BlockRegistration<TSchema extends ZodType = ZodType> = {
   /** Optional Zod schema for custom / extended payloads. */
-  schema?: ZodType
+  schema?: TSchema
   /** Host metadata (label, renderer hint, etc.). */
   meta?: Record<string, unknown>
 }

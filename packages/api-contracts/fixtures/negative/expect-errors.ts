@@ -3,14 +3,27 @@
  * Compiled via `tsconfig.negative.json` during `pnpm --filter @convui/api-contracts typecheck`.
  */
 import {
+  ActionRegistry,
   ConversationEngine,
   MockTransport,
   defineAction,
+  defineBlock,
   type ConversationStatus,
+  type InferBlockPayload,
+  type TypedActionRequest,
 } from '@convui/core'
 import { isBlockType, type Block } from '@convui/protocol'
 import type { UseConversationOptions } from '@convui/vue'
-import type { ButtonProps, ConversationProps } from '@convui/ui'
+import {
+  Button,
+  Composer,
+  Menu,
+  Selection,
+  type ButtonProps,
+  type ConversationProps,
+  type SelectionProps,
+} from '@convui/ui'
+import { h } from 'vue'
 import { z } from 'zod'
 
 const engine = new ConversationEngine({
@@ -45,6 +58,75 @@ defineAction({
   },
 })
 
+// --- R2: handler payload types must be backed by a matching schema ----------
+const registry = new ActionRegistry()
+
+// @ts-expect-error typed payload without payloadSchema
+registry.register<{ orderId: string }>('no-schema', {
+  handler: (req) => ({ actionId: req.actionId, status: 'ok', data: req.payload?.orderId }),
+})
+
+// @ts-expect-error handler annotated with a payload type nothing validates (schema required)
+registry.register('annotated-no-schema', {
+  handler: (req: TypedActionRequest<{ orderId: string }>) => ({
+    actionId: req.actionId,
+    status: 'ok',
+  }),
+})
+
+defineAction({
+  payloadSchema: z.object({ orderId: z.string() }),
+  // @ts-expect-error handler cannot require fields the schema does not produce
+  handler: (req: TypedActionRequest<{ orderId: string; amount: number }>) => ({
+    actionId: req.actionId,
+    status: 'ok',
+  }),
+})
+
+defineAction({
+  handler: (req) => {
+    // @ts-expect-error no schema: payload is unknown
+    const _id: string = req.payload.orderId
+    return { actionId: req.actionId, status: 'ok' }
+  },
+})
+
+defineAction({
+  payloadSchema: z.object({ n: z.string().transform(Number) }),
+  handler: (req) => {
+    // @ts-expect-error payload is the schema OUTPUT (number), not the input (string)
+    const _n: string | undefined = req.payload?.n
+    return { actionId: req.actionId, status: 'ok' }
+  },
+})
+
+registry.get('refund')?.handler(
+  // @ts-expect-error registry views do not accept arbitrary payloads
+  { actionId: 'refund', messageId: 'msg_1', payload: { orderId: 'x' } },
+  {},
+)
+
+// --- R3: defineBlock keeps the concrete schema -------------------------------
+const _card = defineBlock({ schema: z.object({ title: z.string() }) })
+// @ts-expect-error inferred payload has no "price" field
+const _price: number = ({} as InferBlockPayload<typeof _card>).price
+// @ts-expect-error wrong payload shape for the inferred type
+const _badCard: InferBlockPayload<typeof _card> = { title: 1 }
+// @ts-expect-error schema must be a Zod schema
+defineBlock({ schema: 'not-a-schema' })
+
+// --- R4: render-function usage of compiled UI declarations -------------------
+// @ts-expect-error invalid Button variant in h()
+h(Button, { variant: 'purple' })
+// @ts-expect-error Composer submit payload is a string
+h(Composer, { onSubmit: (value: number) => void value })
+// @ts-expect-error Menu requires items
+h(Menu, {})
+// @ts-expect-error Selection emits boolean
+h(Selection, { label: 'x', 'onUpdate:modelValue': (value: string) => void value })
+// @ts-expect-error Selection type is checkbox | radio
+const _sel: SelectionProps = { label: 'x', type: 'toggle' }
+
 // @ts-expect-error cannot pass both engine and transport
 const _opts: UseConversationOptions = {
   engine,
@@ -58,6 +140,9 @@ const _theme: ConversationProps = { theme: 'neon' }
 const _btn: ButtonProps = { variant: 'purple' }
 
 void engine
+void _sel
+void _price
+void _badCard
 void _badStatus
 void _opts
 void _theme

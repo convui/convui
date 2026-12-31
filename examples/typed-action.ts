@@ -1,7 +1,15 @@
 /**
- * Example: typed action with Zod payload + host confirmation.
+ * Example: typed action with Zod payload + host confirmation driven by explicit
+ * user consent. `pending_confirmation` never triggers `confirmAction` by itself.
  */
-import { ActionRegistry, ConversationEngine, MockTransport, defineAction } from '@convui/core'
+import {
+  ActionRegistry,
+  ConversationEngine,
+  MockTransport,
+  defineAction,
+  type InferActionPayload,
+} from '@convui/core'
+import type { ActionResult } from '@convui/protocol'
 import { z } from 'zod'
 
 const deleteOrder = defineAction({
@@ -9,6 +17,7 @@ const deleteOrder = defineAction({
     orderId: z.string().min(1),
   }),
   requiresConfirmation: true,
+  // Payload type is the schema output: { orderId: string }.
   authorize: (req) => typeof req.payload?.orderId === 'string',
   handler: async (req) => ({
     actionId: req.actionId,
@@ -17,7 +26,23 @@ const deleteOrder = defineAction({
   }),
 })
 
-export async function runTypedActionExample(): Promise<void> {
+export type DeleteOrderPayload = InferActionPayload<typeof deleteOrder>
+
+/** What the host shows the user before asking for consent. */
+export type ConsentRequest = {
+  actionId: string
+  payload: unknown
+}
+
+/**
+ * Host-provided consent UI: resolves `true` only when the user explicitly
+ * confirms (e.g. clicks "Confirm"), `false` on cancel / dismiss.
+ */
+export type RequestUserConsent = (request: ConsentRequest) => Promise<boolean>
+
+export async function runTypedActionExample(
+  requestUserConsent: RequestUserConsent,
+): Promise<ActionResult | null> {
   const actionRegistry = new ActionRegistry()
   actionRegistry.register('delete-order', deleteOrder)
 
@@ -34,14 +59,18 @@ export async function runTypedActionExample(): Promise<void> {
   })
 
   if (pending.status !== 'pending_confirmation' || !pending.invocationId) {
-    throw new Error('expected pending_confirmation')
+    return pending
   }
 
-  // Host UI collects explicit user consent, then:
-  const result = await engine.confirmAction(pending.invocationId)
-  if (result.status !== 'ok') {
-    throw new Error(result.message ?? 'confirm failed')
-  }
+  // Show the validated intent (not the raw model payload) to the user.
+  const invocation = actionRegistry.getInvocation(pending.invocationId)
+  const userConfirmed = await requestUserConsent({
+    actionId: pending.actionId,
+    payload: invocation?.payload,
+  })
 
-  // Or: engine.cancelAction(pending.invocationId)
+  // Confirm or cancel strictly according to the user's answer.
+  return userConfirmed
+    ? engine.confirmAction(pending.invocationId)
+    : engine.cancelAction(pending.invocationId)
 }

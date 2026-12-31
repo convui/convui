@@ -31,9 +31,12 @@ installDefaultBlockComponents()
 
 ```vue
 <script setup lang="ts">
+import { ref } from 'vue'
 import { MockTransport } from '@convui/core'
+import type { ActionItem, Block } from '@convui/protocol'
 import { useConversation } from '@convui/vue'
 import {
+  Button,
   Conversation,
   MessageList,
   Message,
@@ -60,38 +63,64 @@ const {
   conversationId: 'demo',
 })
 
-async function onAction(
-  messageId: string,
-  a: { id: string; payload?: unknown; requiresConfirmation?: boolean },
-) {
+/** Confirmation the user still has to answer (never auto-confirmed). */
+const pending = ref<{ invocationId: string; label: string } | null>(null)
+
+async function onAction(messageId: string, item: ActionItem, block: Block) {
   const result = await runAction({
-    actionId: a.id,
+    actionId: item.id,
     messageId,
-    payload: a.payload,
+    blockId: block.id,
+    payload: item.payload,
   })
   if (result.status === 'pending_confirmation' && result.invocationId) {
-    // Host UI must collect explicit user consent, then:
-    // await confirmAction(result.invocationId)
-    // or cancelAction(result.invocationId)
-    void confirmAction
-    void cancelAction
+    // Do not call confirmAction here: ask the user and wait for their answer.
+    pending.value = { invocationId: result.invocationId, label: item.label }
   }
+}
+
+/** Called only from the user's click on "Confirm". */
+async function onUserConfirm() {
+  const current = pending.value
+  if (!current) return
+  pending.value = null
+  await confirmAction(current.invocationId)
+}
+
+/** Called from the user's click on "Cancel" (or closing the dialog). */
+function onUserCancel() {
+  const current = pending.value
+  if (!current) return
+  pending.value = null
+  cancelAction(current.invocationId)
 }
 </script>
 
 <template>
   <Conversation theme="default">
     <template #messages>
-      <ErrorState v-if="error" :message="error.message" @retry="retry" />
+      <ErrorState v-if="error" :message="error.message">
+        <template #retry>
+          <Button variant="secondary" size="sm" @click="retry">Retry</Button>
+        </template>
+      </ErrorState>
       <MessageList :messages="messages">
         <template #empty>
           <EmptyState title="No messages" description="Send a message to begin." />
         </template>
         <template #message="{ message }">
-          <Message :message="message" @action="(a) => onAction(message.id, a)" />
+          <Message
+            :message="message"
+            @action="(item, block) => onAction(message.id, item, block)"
+          />
         </template>
       </MessageList>
       <StreamingIndicator v-if="isStreaming" />
+      <div v-if="pending" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+        <p id="confirm-title">Run “{{ pending.label }}”?</p>
+        <Button variant="danger" @click="onUserConfirm">Confirm</Button>
+        <Button variant="secondary" @click="onUserCancel">Cancel</Button>
+      </div>
     </template>
     <template #composer>
       <Composer :disabled="isStreaming" @submit="send" />
@@ -157,12 +186,13 @@ Emit a protocol `custom` block with `data.name: 'product-card'`.
 
 ## Actions
 
-Prefer `defineAction` for typed payloads. Full guide: [custom-actions](./custom-actions).
+Prefer `defineAction` for typed payloads: the handler receives the Zod **output** of `payloadSchema`, and actions without a schema receive `unknown`. Full guide: [custom-actions](./custom-actions).
 
 ```ts
-import { defineAction } from '@convui/core'
+import { ActionRegistry, defineAction } from '@convui/core'
 import { z } from 'zod'
 
+const actionRegistry = new ActionRegistry()
 actionRegistry.register(
   'delete_report',
   defineAction({
@@ -177,7 +207,9 @@ actionRegistry.register(
 )
 ```
 
-Protocol `requiresConfirmation` on action items is a **UI hint** only. Drive consent with `confirmAction(invocationId)` after the user explicitly confirms. The model cannot grant execution rights.
+Pass the registry together with a transport (or an engine that already owns it): `useConversation({ transport, actionRegistry })`.
+
+Protocol `requiresConfirmation` on action items is a **UI hint** only. When `runAction` returns `pending_confirmation`, show your own confirmation UI and call `confirmAction(invocationId)` only from the user's explicit confirm click (or `cancelAction(invocationId)` on cancel), as in the component example above. The model cannot grant execution rights.
 
 Public API inventory: [public-api](./public-api). TypeScript DX: [typescript](./typescript). Vue: [vue-integration](./vue-integration).
 

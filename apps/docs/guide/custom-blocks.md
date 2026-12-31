@@ -5,48 +5,55 @@ Custom blocks use the protocol `custom` type with a host-defined `data.name` and
 ## 1. Define a Zod schema (core)
 
 ```ts
-import { BlockRegistry, defineBlock } from '@convui/core'
+import { BlockRegistry, defineBlock, type InferBlockPayload } from '@convui/core'
 import { z } from 'zod'
 
-const productSchema = z.object({
-  title: z.string(),
-  price: z.number(),
+export const productCard = defineBlock({
+  schema: z.object({
+    title: z.string(),
+    price: z.number(),
+  }),
+  meta: { label: 'Product card' },
 })
 
+/** Inferred from the schema — no duplicated interface. */
+export type ProductCard = InferBlockPayload<typeof productCard>
+
 const blockRegistry = new BlockRegistry()
-blockRegistry.register(
-  'product-card',
-  defineBlock({
-    schema: productSchema,
-    meta: { label: 'Product card' },
-  }),
-)
+blockRegistry.register('product-card', productCard)
 ```
 
-When the engine applies `block.append` for a custom block whose `data.name` is registered, the optional schema is applied (`applyCustomSchema`). Untrusted payloads are still size-limited by `PROTOCOL_LIMITS`.
+`defineBlock` returns a `TypedBlockRegistration` that keeps the concrete schema (`productCard.schema` has its exact Zod type) and is accepted by `BlockRegistry.register`.
+
+When the engine applies `block.append` for a custom block whose `data.name` is registered, the optional schema is applied (`applyCustomSchema`). Invalid payloads are rejected (strict) or replaced by a fallback block (lenient). The stored block keeps the validated **wire** payload: transforms and defaults are not written back. Untrusted payloads are still size-limited by `PROTOCOL_LIMITS`.
 
 ## 2. Register a Vue renderer
 
+Parse the payload with the same schema inside the renderer. This gives the inferred output type without casts, and keeps a defensive check at the rendering boundary.
+
 ```ts
 import { createBlockComponentRegistry, registerBlock } from '@convui/vue'
-import { defineComponent, h } from 'vue'
+import type { CustomBlock } from '@convui/protocol'
+import { defineComponent, h, type PropType } from 'vue'
 
 const blockComponents = createBlockComponentRegistry()
 
-const ProductCard = defineComponent({
+const ProductCardView = defineComponent({
   name: 'ProductCard',
-  props: { block: { type: Object, required: true } },
+  props: { block: { type: Object as PropType<CustomBlock>, required: true } },
   setup(props) {
     return () => {
-      const payload = (props.block as { data?: { payload?: { title?: string } } }).data?.payload
-      return h('div', { class: 'product-card' }, payload?.title ?? '')
+      const parsed = productCard.schema.safeParse(props.block.data.payload)
+      if (!parsed.success) return h('div', { class: 'product-card' }, 'Invalid product')
+      const product: ProductCard = parsed.data
+      return h('div', { class: 'product-card' }, `${product.title} — ${product.price}`)
     }
   },
 })
 
 registerBlock(
   'product-card',
-  { component: ProductCard, schema: productSchema },
+  { component: ProductCardView, schema: productCard.schema },
   blockRegistry,
   blockComponents,
 )

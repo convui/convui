@@ -40,17 +40,24 @@ export { BlockRegistry } from './registries/block-registry'
 export type { BlockRegistration } from './registries/block-registry'
 export { ActionRegistry } from './registries/action-registry'
 export type {
+  ActionAuthorize,
   ActionHandler,
   ActionHandlerContext,
   ActionRegistration,
   ActionExecuteOptions,
   InvocationView,
+  RegisteredAction,
 } from './registries/action-registry'
-export type { TypedActionRequest } from './registries/define-action'
+export type { InferActionPayload, TypedActionRequest } from './registries/define-action'
 
 // --- DX helpers (stable) -----------------------------------------------------
 export { defineAction } from './registries/define-action'
 export { defineBlock } from './registries/define-block'
+export type {
+  InferBlockInput,
+  InferBlockPayload,
+  TypedBlockRegistration,
+} from './registries/define-block'
 
 // --- Advanced ----------------------------------------------------------------
 /** @advanced Pure stream reducer for custom hosts / tests. */
