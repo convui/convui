@@ -19,6 +19,7 @@ import JsonInspector from './components/JsonInspector.vue'
 import MessageEditor from './components/MessageEditor.vue'
 import ThemeTokenEditor from './components/ThemeTokenEditor.vue'
 import ComponentCatalog from './components/ComponentCatalog.vue'
+import FoundationsView from './components/FoundationsView.vue'
 import { messageToStreamEvents } from './demo/fullDemoEvents'
 import { ScenarioTransport, type PlaygroundScenario } from './demo/ScenarioTransport'
 import {
@@ -37,6 +38,7 @@ const docsUrl = (import.meta.env.VITE_CONVUI_DOCS_URL as string | undefined) || 
 
 const theme = ref<ThemeName>('default')
 const catalogOpen = ref(false)
+const foundationsOpen = ref(false)
 const scenario = ref<PlaygroundScenario>('demo')
 const draft = ref('')
 const actionLog = ref<string[]>([])
@@ -359,9 +361,27 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
               type="button"
               class="playground__theme-toggle"
               :aria-pressed="catalogOpen"
-              @click="catalogOpen = !catalogOpen"
+              @click="
+                () => {
+                  catalogOpen = !catalogOpen
+                  foundationsOpen = false
+                }
+              "
             >
               {{ catalogOpen ? 'playground' : 'components' }}
+            </button>
+            <button
+              type="button"
+              class="playground__theme-toggle"
+              :aria-pressed="foundationsOpen"
+              @click="
+                () => {
+                  foundationsOpen = !foundationsOpen
+                  catalogOpen = false
+                }
+              "
+            >
+              {{ foundationsOpen ? 'playground' : 'foundations' }}
             </button>
             <span class="playground__status-pill">
               <span
@@ -387,7 +407,9 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
           </div>
         </header>
 
-        <ComponentCatalog v-if="catalogOpen" :theme="theme" />
+        <FoundationsView v-if="foundationsOpen" />
+
+        <ComponentCatalog v-else-if="catalogOpen" :theme="theme" />
 
         <div v-else class="playground__body">
           <main class="playground__main">

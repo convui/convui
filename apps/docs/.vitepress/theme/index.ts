@@ -5,6 +5,7 @@ import '@convui/ui/fonts.css'
 import './custom.css'
 import DemoFrame from './DemoFrame.vue'
 import PlaygroundNavLink from './PlaygroundNavLink.vue'
+import TokenSwatches from './TokenSwatches.vue'
 
 installDefaultBlockComponents()
 
@@ -13,6 +14,7 @@ export default {
   enhanceApp({ app }) {
     app.component('DemoFrame', DemoFrame)
     app.component('PlaygroundNavLink', PlaygroundNavLink)
+    app.component('TokenSwatches', TokenSwatches)
   },
   setup() {
     if (typeof document !== 'undefined') {

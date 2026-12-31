@@ -1,45 +1,116 @@
+@import './primitives.css';
+
 /**
- * Default (light) semantic theme for @convui/ui.
+ * Default (light) semantic theme for @convui/ui — layer 2 of 3.
  * Opt-in: apply class `convui-theme` (and optionally `convui-theme--default`) on a root element.
- * Values mirror Convui Figma Foundations (Ardósia). Brand colors inspire defaults —
- * consumers override these semantic tokens.
+ *
+ * Colors are semantic roles mapped to the Ardósia primitives in `primitives.css`
+ * (values approved for F04 from the Convui Figma Foundations). Consumers override
+ * these semantic tokens — on the same element that carries `.convui-theme` — to build
+ * their own themes; components only read semantic and component tokens.
+ *
+ * This file also carries the theme-independent foundations (typography, spacing,
+ * geometry, elevation, motion, sizing) shared by every theme. `dark.css` only remaps
+ * colors and elevation.
  */
 .convui-theme,
 .convui-theme--default {
-  /* Color */
-  --convui-primary: #3c526d;
-  --convui-primary-foreground: #ffffff;
-  --convui-background: #f2f1eb;
-  --convui-surface: #ffffff;
-  --convui-foreground: #202a36;
-  --convui-muted: #52606d;
-  --convui-border: #d9dee0;
-  --convui-accent: #e6d699;
-  --convui-accent-foreground: #202a36;
-  --convui-success: #2f6f4e;
-  --convui-warning: #9a6b1f;
-  --convui-danger: #9b3e39;
-  --convui-focus: #3c526d;
+  /* ── Color · core roles ─────────────────────────────────────────── */
+  --convui-background: var(--convui-color-sand-50);
+  --convui-surface: var(--convui-color-white);
+  --convui-foreground: var(--convui-color-graphite-900);
+  --convui-muted: var(--convui-color-graphite-600);
+  /* Decorative separators and card outlines. */
+  --convui-border: var(--convui-color-graphite-100);
+  /* Outline of interactive controls (inputs, outline buttons). See theming guide: contrast. */
+  --convui-control-border: var(--convui-border);
+  --convui-primary: var(--convui-color-ardosia-600);
+  --convui-primary-foreground: var(--convui-color-white);
+  --convui-accent: var(--convui-color-sand-300);
+  --convui-accent-foreground: var(--convui-color-graphite-900);
+  --convui-focus: var(--convui-color-ardosia-600);
 
-  /* Interaction surfaces (IconButton / Button hover matrix) */
-  --convui-action-subtle-hover: #e9edf1;
-  --convui-action-subtle-pressed: #d6dee5;
-  --convui-action-solid-hover: #30465e;
-  --convui-action-solid-pressed: #283c51;
-  --convui-action-disabled-surface: #e7e9eb;
+  /* ── Color · feedback ───────────────────────────────────────────── */
+  --convui-success: var(--convui-color-green-700);
+  --convui-success-surface: var(--convui-color-green-50);
+  --convui-warning: var(--convui-color-amber-700);
+  --convui-warning-surface: var(--convui-color-amber-50);
+  --convui-danger: var(--convui-color-red-700);
+  --convui-danger-surface: var(--convui-color-red-50);
+  /* Text and icons on a solid `--convui-danger` fill (destructive buttons). */
+  --convui-danger-foreground: var(--convui-color-white);
+  /* Destructive hover / pressed, derived from the role (no extra primitive). */
+  --convui-danger-hover: color-mix(in srgb, var(--convui-danger) 88%, var(--convui-foreground));
+  --convui-danger-pressed: color-mix(in srgb, var(--convui-danger) 78%, var(--convui-foreground));
 
-  /* Typography — Convui Organic (SIL OFL), system fallbacks */
+  /* ── Color · interaction states (Figma action matrix) ───────────── */
+  --convui-action-subtle-hover: var(--convui-color-ardosia-100);
+  --convui-action-subtle-pressed: var(--convui-color-ardosia-200);
+  --convui-action-solid-hover: var(--convui-color-ardosia-700);
+  --convui-action-solid-pressed: var(--convui-color-ardosia-800);
+  --convui-action-disabled-surface: var(--convui-color-graphite-50);
+
+  /* State aliases — one vocabulary for every component (no new colors). */
+  --convui-disabled-surface: var(--convui-action-disabled-surface);
+  --convui-disabled-foreground: var(--convui-muted);
+  --convui-disabled-border: var(--convui-border);
+  --convui-selected-surface: var(--convui-action-subtle-pressed);
+  --convui-selected-foreground: var(--convui-foreground);
+  --convui-selected-indicator: var(--convui-primary);
+  --convui-invalid-border: var(--convui-danger);
+  --convui-invalid-foreground: var(--convui-danger);
+  --convui-invalid-surface: var(--convui-danger-surface);
+  --convui-loading-foreground: var(--convui-muted);
+  --convui-skeleton-surface: var(--convui-border);
+
+  /* ── Color · conversation (reserved for MessageBubble; not yet applied) ── */
+  --convui-message-outgoing-background: var(--convui-color-ardosia-600);
+  --convui-message-outgoing-foreground: var(--convui-color-white);
+  --convui-message-incoming-background: var(--convui-color-ardosia-100);
+  --convui-message-incoming-foreground: var(--convui-color-graphite-900);
+
+  /* ── Typography — Convui Organic (SIL OFL), system fallbacks ────── */
   --convui-font-sans: 'Convui Organic', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --convui-font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, monospace;
-  --convui-font-size-sm: 0.8125rem; /* 13px */
-  --convui-font-size-md: 1.0625rem; /* 17px */
-  --convui-font-size-lg: 1.375rem; /* 22px */
-  --convui-font-size-button: 0.9375rem; /* 15px */
+
+  --convui-font-weight-regular: 400;
+  --convui-font-weight-medium: 500;
+  --convui-font-weight-semibold: 600;
+
+  /* Approved type scale (Figma): size / line height / weight */
+  --convui-font-size-display: 4rem; /* 64 */
+  --convui-line-height-display: 1.09375; /* 70/64 */
+  --convui-font-weight-display: var(--convui-font-weight-semibold);
+  --convui-font-size-h2: 2.25rem; /* 36 */
+  --convui-line-height-h2: 1.16667; /* 42/36 */
+  --convui-font-weight-h2: var(--convui-font-weight-semibold);
+  --convui-font-size-h3: 1.375rem; /* 22 */
+  --convui-line-height-h3: 1.27273; /* 28/22 */
+  --convui-font-weight-h3: var(--convui-font-weight-semibold);
+  --convui-font-size-body: 1.0625rem; /* 17 */
+  --convui-line-height-body: 1.52941; /* 26/17 */
+  --convui-font-weight-body: var(--convui-font-weight-regular);
+  --convui-font-size-small: 0.8125rem; /* 13 */
+  --convui-line-height-small: 1.46154; /* 19/13 */
+  --convui-font-weight-small: var(--convui-font-weight-medium);
+  --convui-font-size-code: 0.875rem; /* 14 */
+  --convui-line-height-code: 1.57143; /* 22/14 */
+  --convui-font-weight-code: var(--convui-font-weight-regular);
+  --convui-font-size-button: 0.9375rem; /* 15 */
+  --convui-line-height-button: 1.333; /* 20/15 */
+  --convui-font-weight-button: var(--convui-font-weight-semibold);
+  --convui-font-size-navigation: 0.9375rem; /* 15 */
+  --convui-line-height-navigation: 1.46667; /* 22/15 */
+  --convui-font-weight-navigation: var(--convui-font-weight-medium);
+
+  /* Legacy aliases kept for compatibility (pre-F04 names). */
+  --convui-font-size-sm: var(--convui-font-size-small);
+  --convui-font-size-md: var(--convui-font-size-body);
+  --convui-font-size-lg: var(--convui-font-size-h3);
   --convui-line-height: 1.529; /* 26/17 */
   --convui-line-height-sm: 1.462; /* 19/13 */
-  --convui-line-height-button: 1.333; /* 20/15 */
 
-  /* Spacing — Figma 4 / 8 / 12 / 16 scale */
+  /* ── Spacing — 4 / 8 / 12 / 16 / 24 / 32 ───────────────────────── */
   --convui-space-1: 0.25rem; /* 4 */
   --convui-space-2: 0.5rem; /* 8 */
   --convui-space-3: 0.75rem; /* 12 */
@@ -47,26 +118,35 @@
   --convui-space-5: 1.5rem; /* 24 */
   --convui-space-6: 2rem; /* 32 */
 
-  /* Borders & radius */
+  /* ── Geometry — radius 4 / 8 / 12 / 24 ─────────────────────────── */
   --convui-radius-sm: 0.25rem; /* 4 */
   --convui-radius-md: 0.5rem; /* 8 */
   --convui-radius-lg: 0.75rem; /* 12 */
+  --convui-radius-xl: 1.5rem; /* 24 — large containers only; not a default for controls */
   --convui-border-width: 1px;
   --convui-focus-ring-width: 2px;
 
-  /* Shadows */
+  /* ── Elevation — discreet, Ardósia-tinted ──────────────────────── */
   --convui-shadow-sm: 0 1px 2px rgb(32 42 54 / 0.06);
   --convui-shadow-md: 0 4px 12px rgb(32 42 54 / 0.08);
 
-  /* Motion */
+  /* ── Motion ─────────────────────────────────────────────────────── */
+  /* Interface transitions (hover, focus, color changes). */
   --convui-duration-fast: 120ms;
   --convui-duration-normal: 200ms;
+  /* Continuous animations — one full cycle each. */
+  --convui-duration-spinner: 900ms;
+  --convui-duration-skeleton: 1800ms;
+  --convui-duration-streaming: 1200ms;
   --convui-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --convui-easing-linear: linear;
+  --convui-easing-in-out: ease-in-out;
 
-  /* Sizing */
+  /* ── Sizing ─────────────────────────────────────────────────────── */
+  --convui-control-height: 2.75rem; /* 44 — default controls */
+  --convui-control-height-sm: 2.25rem; /* 36 — compact controls */
   --convui-composer-min-height: 3.25rem;
   --convui-message-max-width: 48rem;
-  --convui-control-height: 2.75rem; /* 44 */
 
   color: var(--convui-foreground);
   background: var(--convui-background);
@@ -75,6 +155,12 @@
   line-height: var(--convui-line-height);
 }
 
+/*
+ * Reduced motion: interface transitions become instant. Continuous animations
+ * (spinner, skeleton, streaming, indeterminate progress) are switched off in
+ * the component styles instead of being given a 0ms duration, which would
+ * otherwise loop infinitely at zero length.
+ */
 @media (prefers-reduced-motion: reduce) {
   .convui-theme,
   .convui-theme--default {

@@ -45,3 +45,21 @@ import { Button } from '@convui/ui'
 | `state` | `'default' \| 'focus' \| 'disabled' \| 'loading'` | `'default'` |
 | `disabled` | `boolean` | `false` |
 | `loadingLabel` | `string` | `'Loading'` |
+
+## Loading
+
+While `state="loading"` the button shows a spinner and `loadingLabel`. The default slot
+stays in the layout, hidden with `visibility: hidden` (and therefore out of the
+accessibility tree), so the button keeps the width of the wider of the two contents and
+does not resize when loading starts or ends. The spinner turns once every
+`--convui-duration-spinner` (900ms) with linear easing; under `prefers-reduced-motion`
+it stops and stays visible as an open ring. See [Foundations · Motion](../design-system/foundations#motion).
+
+## Destructive variant
+
+`variant="danger"` reads `--convui-danger` for the fill and `--convui-danger-foreground`
+for text, so it keeps AA contrast in both themes (dark: `#202a36` on `#f4a7a1`).
+Hover and pressed use `--convui-danger-hover` / `--convui-danger-pressed`. Optional
+component tokens `--convui-button-danger-background`, `--convui-button-danger-foreground`,
+`--convui-button-danger-hover` and `--convui-button-danger-pressed` override only this
+variant.

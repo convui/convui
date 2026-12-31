@@ -1,6 +1,12 @@
 /**
  * Component styles for @convui/ui.
  * Scoped under .convui-* classes; tokens come from .convui-theme.
+ *
+ * Components read semantic tokens (`--convui-primary`, `--convui-danger`, …) and,
+ * where a component exposes them, optional component tokens with a semantic
+ * fallback: `var(--convui-button-danger-background, var(--convui-danger))`.
+ * Component tokens are not declared by default, so overriding a semantic token
+ * anywhere in the tree still reaches the component.
  */
 
 /* ── Primitives ─────────────────────────────────────────────────── */
@@ -116,8 +122,16 @@
 }
 
 .convui-button--danger {
-  background: var(--convui-danger);
-  color: #fff;
+  background: var(--convui-button-danger-background, var(--convui-danger));
+  color: var(--convui-button-danger-foreground, var(--convui-danger-foreground));
+}
+
+.convui-button--danger:hover:not(:disabled) {
+  background: var(--convui-button-danger-hover, var(--convui-danger-hover));
+}
+
+.convui-button--danger:active:not(:disabled) {
+  background: var(--convui-button-danger-pressed, var(--convui-danger-pressed));
 }
 
 .convui-button--focus,
@@ -133,13 +147,36 @@
   border-color: var(--convui-foreground);
 }
 
+.convui-button__body {
+  display: inline-grid;
+  min-width: 0;
+}
+
+/* Label and loading content share one grid cell: the button keeps the width of the
+   wider of the two, so entering or leaving loading does not resize it. */
+.convui-button__label,
+.convui-button__loading {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--convui-space-2);
+  min-width: 0;
+}
+
+.convui-button__label--hidden {
+  visibility: hidden;
+}
+
 .convui-button__spinner {
+  flex: none;
+  box-sizing: border-box;
   width: 1rem;
   height: 1rem;
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  animation: convui-spin var(--convui-duration-normal) linear infinite;
+  animation: convui-spin var(--convui-duration-spinner) var(--convui-easing-linear) infinite;
 }
 
 .convui-button:focus {
@@ -463,8 +500,9 @@
   width: 100%;
   height: 1.25rem;
   border-radius: var(--convui-radius-sm);
-  background: var(--convui-border);
-  animation: convui-pulse var(--convui-duration-normal) ease-in-out infinite alternate;
+  background: var(--convui-skeleton-surface);
+  animation: convui-skeleton-pulse var(--convui-duration-skeleton) var(--convui-easing-in-out)
+    infinite;
 }
 
 .convui-skeleton__line--short {
@@ -712,16 +750,18 @@
   width: 0.4rem;
   height: 0.4rem;
   border-radius: 999px;
-  background: var(--convui-muted);
-  animation: convui-pulse var(--convui-duration-normal) ease-in-out infinite;
+  background: var(--convui-loading-foreground);
+  animation: convui-streaming-dot var(--convui-duration-streaming) var(--convui-easing-in-out)
+    infinite;
 }
 
+/* Even stagger: each dot starts one sixth of a cycle after the previous one. */
 .convui-streaming__dot:nth-child(2) {
-  animation-delay: 120ms;
+  animation-delay: calc(var(--convui-duration-streaming) / 6);
 }
 
 .convui-streaming__dot:nth-child(3) {
-  animation-delay: 240ms;
+  animation-delay: calc(var(--convui-duration-streaming) / 3);
 }
 
 @keyframes convui-pulse {
@@ -736,13 +776,52 @@
   }
 }
 
+/* Streaming: discreet fade with a small lift, resting for the last part of the cycle. */
+@keyframes convui-streaming-dot {
+  0%,
+  70%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-0.125rem);
+  }
+}
+
+/* Skeleton: gentle opacity breathing only — no movement, no size change. */
+@keyframes convui-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
 @keyframes convui-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
+/*
+ * Reduced motion: continuous animations stop, but each loading state keeps a
+ * static, recognisable shape (open ring, dimmed dots, solid skeleton lines).
+ * Animations are removed explicitly rather than given a 0ms duration.
+ */
 @media (prefers-reduced-motion: reduce) {
+  .convui-button__spinner {
+    animation: none;
+  }
+
+  .convui-skeleton__line {
+    animation: none;
+    opacity: 0.8;
+  }
+
   .convui-streaming__dot {
     animation: none;
     opacity: 0.7;
@@ -848,7 +927,11 @@
 }
 
 .convui-btn--primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: var(--convui-action-solid-hover);
+}
+
+.convui-btn--primary:active:not(:disabled) {
+  background: var(--convui-action-solid-pressed);
 }
 
 .convui-btn--secondary {
@@ -861,12 +944,16 @@
 }
 
 .convui-btn--danger {
-  background: var(--convui-danger);
-  color: #fff;
+  background: var(--convui-button-danger-background, var(--convui-danger));
+  color: var(--convui-button-danger-foreground, var(--convui-danger-foreground));
 }
 
 .convui-btn--danger:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: var(--convui-button-danger-hover, var(--convui-danger-hover));
+}
+
+.convui-btn--danger:active:not(:disabled) {
+  background: var(--convui-button-danger-pressed, var(--convui-danger-pressed));
 }
 
 .convui-btn--ghost {

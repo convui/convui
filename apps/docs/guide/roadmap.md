@@ -20,11 +20,11 @@
 | F02   | Core streaming/actions lifecycle, confirmation binding, isolation | Done                  |
 | F03   | Public API surface, TypeScript DX, consumer contracts, API docs   | Fixes in F03.1        |
 | F03.1 | Public API contract fixes (provider, actions, blocks, UI types)   | Done (pending review) |
-| F04   | (blocked until F03.1 approval)                                    | —                     |
+| F04   | Foundations & design tokens (components next, after approval) | Foundations done (pending review) |
 
 ### Proposed for F04: generated UI declarations
 
-`@convui/ui` still ships hand-written declarations (`src/public.d.ts` → `dist/index.d.ts`), kept in sync with the SFCs by a vue-tsc consistency test. `vue-tsc --declaration` already emits correct per-SFC declarations (props, emits, slots), but adopting it changes the published layout (`dist/components/*.vue.d.ts`), requires moving the named prop/emit/slot types into shared `.ts` modules imported by the SFCs, and adds vue-tsc to the build. That pipeline migration is deferred to F04.
+`@convui/ui` still ships hand-written declarations (`src/public.d.ts` → `dist/index.d.ts`), kept in sync with the SFCs by a vue-tsc consistency test. `vue-tsc --declaration` already emits correct per-SFC declarations (props, emits, slots), but adopting it changes the published layout (`dist/components/*.vue.d.ts`), requires moving the named prop/emit/slot types into shared `.ts` modules imported by the SFCs, and adds vue-tsc to the build. That pipeline migration is deferred to the F04 components stage.
 
 ## Planned after MVP (not started)
 

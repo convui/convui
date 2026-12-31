@@ -52,6 +52,7 @@ export default defineConfig({
     },
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
+      { text: 'Design System', link: '/design-system/foundations' },
       { text: 'Components', link: '/components/' },
       { text: 'Architecture', link: '/guide/architecture' },
       // Custom component avoids VitePress base-joining of `/` → `/docs/`.
@@ -86,6 +87,13 @@ export default defineConfig({
             { text: 'Custom actions', link: '/guide/custom-actions' },
             { text: 'Custom transports', link: '/guide/custom-transports' },
           ],
+        },
+      ],
+
+      '/design-system/': [
+        {
+          text: 'Design System',
+          items: [{ text: 'Foundations', link: '/design-system/foundations' }],
         },
       ],
 

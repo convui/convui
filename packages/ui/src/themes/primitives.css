@@ -1,0 +1,66 @@
+/**
+ * Primitive color tokens for @convui/ui — Ardósia palette (layer 1 of 3).
+ *
+ * Layers:
+ *   1. Primitive tokens (this file) — raw palette values, theme-independent.
+ *   2. Semantic tokens (`default.css`, `dark.css`) — roles such as
+ *      `--convui-primary`, mapped to primitives per theme.
+ *   3. Component tokens — optional hooks read by component styles with a
+ *      semantic fallback, e.g. `var(--convui-button-danger-background, var(--convui-danger))`.
+ *
+ * Every hex value used by the bundled themes lives here exactly once. Components
+ * must not read primitives directly: use semantic tokens so themes stay swappable.
+ *
+ * Scoped to theme roots (never `:root`), so several themes can coexist in one
+ * document and nothing leaks into the host application.
+ */
+.convui-theme,
+.convui-theme--default,
+.convui-theme--dark {
+  /* Neutrals */
+  --convui-color-white: #ffffff;
+
+  /* Ardósia — brand blue */
+  --convui-color-ardosia-100: #e9edf1;
+  --convui-color-ardosia-200: #d6dee5;
+  --convui-color-ardosia-400: #8da5bf;
+  --convui-color-ardosia-600: #3c526d;
+  --convui-color-ardosia-700: #30465e;
+  --convui-color-ardosia-800: #283c51;
+
+  /* Graphite — cool neutral ink */
+  --convui-color-graphite-50: #e7e9eb;
+  --convui-color-graphite-100: #d9dee0;
+  --convui-color-graphite-300: #b7c2cd;
+  --convui-color-graphite-500: #526273;
+  --convui-color-graphite-600: #52606d;
+  --convui-color-graphite-700: #485462;
+  --convui-color-graphite-750: #394554;
+  --convui-color-graphite-800: #38434f;
+  --convui-color-graphite-850: #2a3645;
+  --convui-color-graphite-900: #202a36;
+
+  /* Sand — paper and gold accent */
+  --convui-color-sand-50: #f2f1eb;
+  --convui-color-sand-200: #f0e2b4;
+  --convui-color-sand-300: #e6d699;
+  --convui-color-sand-400: #d4c183;
+
+  /* Feedback — green */
+  --convui-color-green-50: #e7f3ec;
+  --convui-color-green-300: #9bd8be;
+  --convui-color-green-700: #27624f;
+  --convui-color-green-900: #243e37;
+
+  /* Feedback — amber */
+  --convui-color-amber-50: #f6edd5;
+  --convui-color-amber-300: #f1d18b;
+  --convui-color-amber-700: #785716;
+  --convui-color-amber-900: #453c26;
+
+  /* Feedback — red */
+  --convui-color-red-50: #f8e7e5;
+  --convui-color-red-300: #f4a7a1;
+  --convui-color-red-700: #9b3e39;
+  --convui-color-red-900: #492d30;
+}

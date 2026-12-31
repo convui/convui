@@ -11,7 +11,12 @@ themeClassNames('default') // light Ardósia
 themeClassNames('dark') // dark Ardósia
 ```
 
-Values follow the Convui Figma Foundations file:
+Tokens come in three layers — primitive (`--convui-color-*`), semantic (roles such as
+`--convui-primary`) and optional component tokens. The full inventory, type scale,
+spacing, geometry, elevation, motion, interaction states, contrast results and custom
+theme examples are on [Design System · Foundations](../design-system/foundations).
+
+Core roles (Convui Figma Foundations):
 
 | Token | Light | Dark |
 | --- | --- | --- |
@@ -22,6 +27,8 @@ Values follow the Convui Figma Foundations file:
 | `--convui-muted` | `#52606d` | `#b7c2cd` |
 | `--convui-border` | `#d9dee0` | `#526273` |
 | `--convui-accent` | `#e6d699` | `#8da5bf` |
+| `--convui-danger` | `#9b3e39` | `#f4a7a1` |
+| `--convui-danger-foreground` | `#ffffff` | `#202a36` |
 
 ## Typography
 
@@ -34,7 +41,8 @@ import '@convui/ui' // includes fonts.css (variable)
 
 ## Customization
 
-Override tokens on any ancestor that carries `.convui-theme`:
+Override tokens on the element that carries `.convui-theme` (tokens resolve there, so
+aliases and components inside follow the override):
 
 ```css
 .my-app.convui-theme {

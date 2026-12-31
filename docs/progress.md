@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Phase 0 — Foundation
 
@@ -69,4 +69,10 @@ Last updated: 2026-12-30
   - `defineBlock` keeps the concrete schema (`InferBlockPayload`)
   - Complete `@convui/ui` props / emits / slots declarations, SFC consistency test, Vue consumer fixtures
   - Confirmation examples collect explicit user consent
-- [ ] F04 — blocked until F03.1 approval
+- [x] F04 — Foundations & design tokens (pending maintainer approval; components not started)
+  - Primitive → semantic → component token layers (`themes/primitives.css` entrypoint)
+  - Approved Ardósia semantic values, feedback surfaces, `danger-foreground`, state aliases, conversation tokens
+  - Typography scale in rem, radius 24, motion tokens (spinner / skeleton / streaming) and reduced motion
+  - Design System / Foundations docs page and Playground foundations view
+  - Token, contrast, multi-theme and docs-sync tests
+- [ ] F04 components — waiting for maintainer approval

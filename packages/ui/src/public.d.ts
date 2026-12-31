@@ -178,7 +178,10 @@ export type ButtonProps = {
   loadingLabel?: string
 }
 export type ButtonSlots = {
-  /** Button label (not rendered while `state` is `loading`). */
+  /**
+   * Button label. While `state` is `loading` it stays in the layout but is hidden
+   * (`visibility: hidden`, out of the accessibility tree) so the button width does not jump.
+   */
   default?: EmptySlot
 }
 export declare const Button: ConvuiComponent<ButtonProps, {}, ButtonSlots>

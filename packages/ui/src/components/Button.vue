@@ -27,8 +27,18 @@ withDefaults(
     :aria-busy="state === 'loading' ? 'true' : undefined"
     :type="type"
   >
-    <span v-if="state === 'loading'" class="convui-button__spinner" aria-hidden="true" />
-    <slot v-if="state !== 'loading'" />
-    <span v-else>{{ loadingLabel }}</span>
+    <!-- Label and loading content overlap in one grid cell so the width stays stable. -->
+    <span class="convui-button__body">
+      <span
+        class="convui-button__label"
+        :class="{ 'convui-button__label--hidden': state === 'loading' }"
+      >
+        <slot />
+      </span>
+      <span v-if="state === 'loading'" class="convui-button__loading">
+        <span class="convui-button__spinner" aria-hidden="true" />
+        <span>{{ loadingLabel }}</span>
+      </span>
+    </span>
   </button>
 </template>
