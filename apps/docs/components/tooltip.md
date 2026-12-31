@@ -18,25 +18,11 @@ Compact text hint shown on hover and keyboard focus — matching Figma
 [Primitives / Tooltip](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-132).
 Not the only source of important information.
 
-## Usage
-
-```vue
-<script setup lang="ts">
-import { IconButton, Tooltip } from '@convui/ui'
-</script>
-
-<template>
-  <Tooltip text="Inspect the message payload">
-    <IconButton label="Inspect payload" icon="code" />
-  </Tooltip>
-</template>
-```
-
 ## Playground
 
 Hover the button, or reach it with <kbd>Tab</kbd>. <kbd>Escape</kbd> dismisses it.
 
-<PropsPlayground v-model="values" component="Tooltip" :controls="controls">
+<PropsPlayground v-model="values" component="Tooltip" :controls="controls" snippet-content='<IconButton label="Inspect payload" icon="code" variant="outline" />'>
   <template #default="{ props }">
     <Tooltip v-bind="props">
       <IconButton label="Inspect payload" icon="code" variant="outline" />
@@ -65,9 +51,23 @@ documentation.
 
 The bubble is positioned with fixed coordinates computed from the trigger, so ancestors
 with `overflow: hidden` or scroll containers cannot clip it. It flips between top and
-bottom when there is no room and is kept 8px inside the viewport horizontally. It follows
+bottom when the alternative has more room and is clamped to an 8px viewport inset on both axes. It follows
 scrolling and resizing while open. An ancestor with `transform`, `filter` or `contain`
 creates a new containing block for fixed elements; avoid those around tooltip triggers.
+
+## Usage
+
+```vue
+<script setup lang="ts">
+import { IconButton, Tooltip } from '@convui/ui'
+</script>
+
+<template>
+  <Tooltip text="Inspect the message payload">
+    <IconButton label="Inspect payload" icon="code" />
+  </Tooltip>
+</template>
+```
 
 ## API
 
@@ -79,7 +79,7 @@ creates a new containing block for fixed elements; avoid those around tooltip tr
 | `placement` | `'top' \| 'bottom'` | `'top'` | Preferred side; flips automatically |
 | `openDelay` | `number` | `300` | Hover delay in ms (focus shows immediately) |
 | `closeDelay` | `number` | `100` | Grace period so the pointer can reach the bubble |
-| `disabled` | `boolean` | `false` | Never shows |
+| `disabled` | `boolean` | `false` | Cancels pending opens, closes immediately and removes the tooltip ID from the trigger |
 
 ### Emits
 
@@ -117,8 +117,7 @@ Component hooks: `--convui-tooltip-max-width` (default `15rem`),
   for manual association.
 - **It never names the trigger.** The trigger keeps its own name (`label` on IconButton);
   a trigger without an accessible name logs a warning.
-- Shows on keyboard focus and on hover, stays open while the pointer is over the bubble,
-  and is dismissed with <kbd>Escape</kbd> (WCAG 1.4.13). Touch input does not open it.
+- Shows on keyboard focus and on hover. Losing either interaction keeps it open while the other remains active. The pointer can cross onto the bubble. It is dismissed with <kbd>Escape</kbd> (WCAG 1.4.13). Touch input does not open it.
 
 ## Usage guidelines
 

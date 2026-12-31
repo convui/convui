@@ -18,21 +18,6 @@ The authored Convui Organic icon set (16 glyphs, 24px optical grid, 1.75px round
 stroke) from the Figma **03 — Convui / Icons** page. No external icon library is used or
 required.
 
-## Usage
-
-```vue
-<script setup lang="ts">
-import { Icon } from '@convui/ui'
-</script>
-
-<template>
-  <!-- Decorative: next to visible text -->
-  <span class="status"><Icon name="check" size="sm" /> Saved</span>
-  <!-- Meaningful on its own: give it a label -->
-  <Icon name="alert" label="Warning" />
-</template>
-```
-
 ## Playground
 
 <PropsPlayground v-model="values" component="Icon" :controls="controls">
@@ -75,6 +60,21 @@ in both themes and in forced-colors (high contrast) mode, without CSS filters.
 The SVG files in `packages/ui/src/assets/icons` stay exactly as exported from Figma; the
 component swaps their ink for `currentColor` when it loads them.
 
+## Usage
+
+```vue
+<script setup lang="ts">
+import { Icon } from '@convui/ui'
+</script>
+
+<template>
+  <!-- Decorative: next to visible text -->
+  <span class="status"><Icon name="check" size="sm" /> Saved</span>
+  <!-- Meaningful on its own: give it a label -->
+  <Icon name="alert" label="Warning" />
+</template>
+```
+
 ## API
 
 ### Props
@@ -104,7 +104,7 @@ on a solid IconButton, `--convui-success` in a success badge).
 - With `label` it is exposed as `role="img"` with that name. Prefer a text label next to
   the icon when possible.
 - Ink contrast is the contrast of the parent text color (all semantic text colors meet AA
-  on their surfaces; see [Foundations · Contrast](../design-system/foundations#contrast)).
+  on their surfaces; see [Foundations · Contrast](../design-system/accessibility#contrast)).
 
 ## Usage guidelines
 

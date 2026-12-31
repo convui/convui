@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import type { VNodeChild } from 'vue'
 import { themeClassNames, type ThemeName } from '@convui/ui'
 
 const props = withDefaults(
@@ -13,6 +14,10 @@ const props = withDefaults(
   },
 )
 
+defineSlots<{
+  default?: (props: { theme: ThemeName }) => VNodeChild
+}>()
+
 const localTheme = ref<ThemeName>(props.theme)
 
 watch(
@@ -24,17 +29,13 @@ watch(
 
 const frameClass = computed(() => themeClassNames(localTheme.value))
 
-onMounted(() => {
-  localTheme.value = props.theme
-})
-
 function toggleTheme() {
   localTheme.value = localTheme.value === 'dark' ? 'default' : 'dark'
 }
 </script>
 
 <template>
-  <div class="convui-demo" :class="frameClass">
+  <div class="convui-demo vp-raw" :class="frameClass">
     <div class="convui-demo__toolbar">
       <strong>{{ title }}</strong>
       <button
@@ -46,6 +47,6 @@ function toggleTheme() {
       </button>
       <p class="convui-demo__meta">Theme: {{ localTheme }}</p>
     </div>
-    <slot />
+    <slot :theme="localTheme" />
   </div>
 </template>

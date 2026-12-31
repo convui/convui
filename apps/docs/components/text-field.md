@@ -30,34 +30,6 @@ const filled = ref('jose@example.com')
 Labeled text input with description, validation message and optional icons — matching
 Figma [Primitives / TextField](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-73).
 
-## Usage
-
-```vue
-<script setup lang="ts">
-import { computed, ref } from 'vue'
-import { TextField } from '@convui/ui'
-
-const email = ref('')
-const error = computed(() =>
-  email.value && !email.value.includes('@') ? 'Enter a valid email address.' : '',
-)
-</script>
-
-<template>
-  <TextField
-    v-model="email"
-    label="Email address"
-    type="email"
-    name="email"
-    autocomplete="email"
-    placeholder="name@example.com"
-    description="We only use it to send the transcript."
-    :error="error"
-    required
-  />
-</template>
-```
-
 ## Playground
 
 <PropsPlayground v-model="values" component="TextField" :controls="controls" direction="column">
@@ -104,6 +76,34 @@ the meaning.
   <TextField label="Verified email" model-value="jose@example.com" icon-end="check" />
 </ThemeCompare>
 
+## Usage
+
+```vue
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { TextField } from '@convui/ui'
+
+const email = ref('')
+const error = computed(() =>
+  email.value && !email.value.includes('@') ? 'Enter a valid email address.' : '',
+)
+</script>
+
+<template>
+  <TextField
+    v-model="email"
+    label="Email address"
+    type="email"
+    name="email"
+    autocomplete="email"
+    placeholder="name@example.com"
+    description="We only use it to send the transcript."
+    :error="error"
+    required
+  />
+</template>
+```
+
 ## API
 
 ### Props
@@ -149,7 +149,7 @@ Other native attributes (`id`, `minlength`, `pattern`, `inputmode`, …) fall th
 | `--convui-focus` | Focused outline |
 | `--convui-invalid-border`, `--convui-invalid-foreground` | Error outline and message |
 | `--convui-muted` | Placeholder, description, icons |
-| `--convui-disabled-foreground`, `--convui-disabled-border` | Disabled |
+| `--convui-disabled-surface`, `--convui-disabled-foreground`, `--convui-disabled-border` | Disabled |
 | `--convui-control-height`, `--convui-radius-md` | Geometry |
 
 The decorative `--convui-border` is not used by the field: the outline of an interactive
@@ -163,6 +163,8 @@ control reads `--convui-control-border`.
 - Errors are written in words, not only shown by the red border.
 - Disabled fields use the native `disabled` attribute (not focusable, not submitted). Use
   `readonly` when the value must stay focusable and be submitted.
+
+Host `aria-describedby` IDs are preserved and deduplicated with the visible description or error ID. A local error or `state="error"` takes precedence for `aria-invalid`. Otherwise the input honors the host value. A local error message takes precedence for `aria-errormessage`; the host can supply its own ID when the local message is absent.
 
 ## Usage guidelines
 

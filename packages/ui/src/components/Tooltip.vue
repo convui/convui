@@ -6,6 +6,7 @@ import {
   onMounted,
   onUpdated,
   ref,
+  watch,
   useId,
   type VNodeChild,
 } from 'vue'
@@ -50,6 +51,8 @@ const hasTrigger = computed(() => Boolean(slots.default))
 
 const GAP = 8
 const MARGIN = 8
+let hovered = false
+let focused = false
 let openTimer: ReturnType<typeof setTimeout> | undefined
 let closeTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -69,17 +72,25 @@ function place() {
   const viewportHeight = window.innerHeight
   const above = target.top - GAP - box.height
   const below = target.bottom + GAP
-  let side: 'top' | 'bottom' = props.placement
-  if (side === 'top' && above < MARGIN && below + box.height <= viewportHeight - MARGIN)
-    side = 'bottom'
-  if (side === 'bottom' && below + box.height > viewportHeight - MARGIN && above >= MARGIN)
-    side = 'top'
+  const room = { top: target.top - GAP - MARGIN, bottom: viewportHeight - MARGIN - below }
+  const opposite = props.placement === 'top' ? 'bottom' : 'top'
+  const side =
+    room[props.placement] < box.height && room[opposite] > room[props.placement]
+      ? opposite
+      : props.placement
+  const top = Math.max(
+    MARGIN,
+    Math.min(side === 'top' ? above : below, viewportHeight - box.height - MARGIN),
+  )
   const centered = target.left + target.width / 2 - box.width / 2
   const left = Math.min(
     Math.max(MARGIN, centered),
     Math.max(MARGIN, viewportWidth - box.width - MARGIN),
   )
-  position.value = { top: side === 'top' ? above : below, left, side }
+  const previous = position.value
+  if (top !== previous.top || left !== previous.left || side !== previous.side) {
+    position.value = { top, left, side }
+  }
 }
 
 async function show() {
@@ -95,26 +106,44 @@ function hide() {
   open.value = false
 }
 
-function scheduleShow(event: PointerEvent) {
+function onPointerEnter(event: PointerEvent) {
   if (event.pointerType === 'touch') return
+  hovered = true
+  if (props.disabled || !props.text) return
   clearTimers()
-  openTimer = setTimeout(() => void show(), props.openDelay)
+  if (!open.value) openTimer = setTimeout(() => void show(), props.openDelay)
 }
 
-function scheduleHide() {
-  clearTimeout(openTimer)
-  clearTimeout(closeTimer)
-  closeTimer = setTimeout(hide, props.closeDelay)
+function onPointerLeave(event: PointerEvent) {
+  if (event.pointerType === 'touch') return
+  if (event.relatedTarget instanceof Node && anchor.value?.contains(event.relatedTarget)) return
+  hovered = false
+  clearTimers()
+  if (!focused) closeTimer = setTimeout(hide, props.closeDelay)
+}
+
+function onFocusIn() {
+  focused = true
+  void show()
 }
 
 function onFocusOut(event: FocusEvent) {
   const next = event.relatedTarget
   if (next instanceof Node && anchor.value?.contains(next)) return
-  hide()
+  focused = false
+  if (!hovered) hide()
 }
 
+watch(
+  () => [props.disabled, props.text] as const,
+  ([disabled, text]) => {
+    if (disabled || !text) hide()
+  },
+  { flush: 'sync' },
+)
+
 function onDocumentKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && open.value) hide()
+  if (event.key === 'Escape') hide()
 }
 
 function onViewportChange() {
@@ -153,14 +182,14 @@ function linkTrigger() {
   const el = triggerElement()
   if (!el) return
   const name = accessibleName(el)
-  if (!name) {
+  if (!name && !props.disabled && props.text) {
     console.warn(
       '[convui] Tooltip trigger has no accessible name. A tooltip must not be the only name of a control: set `label` / `aria-label` on the trigger.',
     )
   }
   const tokens = new Set((el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean))
   const repeatsName = name.toLowerCase() === props.text.trim().toLowerCase()
-  if (repeatsName) tokens.delete(id)
+  if (props.disabled || !props.text || repeatsName) tokens.delete(id)
   else tokens.add(id)
   if (tokens.size) el.setAttribute('aria-describedby', [...tokens].join(' '))
   else el.removeAttribute('aria-describedby')
@@ -176,6 +205,7 @@ onMounted(() => {
 
 onUpdated(() => {
   if (hasTrigger.value) linkTrigger()
+  onViewportChange()
 })
 
 onBeforeUnmount(() => {
@@ -193,9 +223,9 @@ defineExpose({ show, hide })
     v-if="hasTrigger"
     ref="anchor"
     class="convui-tooltip-anchor"
-    @pointerenter="scheduleShow"
-    @pointerleave="scheduleHide"
-    @focusin="show"
+    @pointerenter="onPointerEnter"
+    @pointerleave="onPointerLeave"
+    @focusin="onFocusIn"
     @focusout="onFocusOut"
   >
     <slot :id="id" :described-by="id" />
@@ -207,11 +237,13 @@ defineExpose({ show, hide })
       role="tooltip"
       :hidden="!open"
       :style="{ top: `${position.top}px`, left: `${position.left}px` }"
-      @pointerenter="clearTimers"
-      @pointerleave="scheduleHide"
+      @pointerenter="onPointerEnter"
+      @pointerleave="onPointerLeave"
     >
       {{ text }}
     </span>
   </span>
-  <span v-else :id="id" class="convui-tooltip" role="tooltip">{{ text }}</span>
+  <span v-else-if="!disabled && text" :id="id" class="convui-tooltip" role="tooltip">{{
+    text
+  }}</span>
 </template>

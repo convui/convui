@@ -30,16 +30,22 @@
 
   /* Graphite — cool neutral ink */
   --convui-color-graphite-50: #e7e9eb;
+  --convui-color-graphite-75: #e2e4e2;
   --convui-color-graphite-100: #d9dee0;
   --convui-color-graphite-300: #b7c2cd;
+  --convui-color-graphite-325: #b8c0c5;
+  --convui-color-graphite-350: #a6b2bd;
   /* Control borders (F04 Primitives proposal, pending visual approval). */
   --convui-color-graphite-400: #7a8794;
   --convui-color-graphite-450: #7d8e9f;
+  --convui-color-graphite-475: #687686;
   --convui-color-graphite-500: #526273;
+  --convui-color-graphite-550: #566575;
   --convui-color-graphite-600: #52606d;
   --convui-color-graphite-700: #485462;
   --convui-color-graphite-750: #394554;
   --convui-color-graphite-800: #38434f;
+  --convui-color-graphite-825: #354352;
   --convui-color-graphite-850: #2a3645;
   --convui-color-graphite-900: #202a36;
 

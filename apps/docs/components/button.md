@@ -2,7 +2,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { Button } from '@convui/ui'
+import { Button, TextField } from '@convui/ui'
 import { initialValues } from '../.vitepress/theme/playground'
 
 const controls = [
@@ -17,21 +17,136 @@ const controls = [
 ]
 const values = ref(initialValues(controls))
 
-const saving = ref(false)
-function toggleSaving() {
-  saving.value = !saving.value
-}
-const submitted = ref('')
-function onSubmit(event) {
+const variants = [
+  { value: 'primary', label: 'Primary' },
+  { value: 'secondary', label: 'Secondary' },
+  { value: 'ghost', label: 'Ghost' },
+  { value: 'danger', label: 'Danger' },
+]
+const treatments = variants.slice(0, 2)
+const states = [
+  { value: 'default', label: 'Default' },
+  { value: 'focus', label: 'Focus' },
+  { value: 'disabled', label: 'Disabled' },
+  { value: 'loading', label: 'Loading' },
+]
+const saving = ref({ default: false, dark: false })
+const email = ref({ default: 'ada@example.com', dark: 'ada@example.com' })
+const submitted = ref({ default: '', dark: '' })
+function onSubmit(theme, event) {
   const data = new FormData(event.target, event.submitter)
-  submitted.value = `intent=${data.get('intent')} · email=${data.get('email')}`
+  submitted.value[theme] = `intent=${data.get('intent')} · email=${data.get('email')}`
+}
+function resetForm(theme) {
+  email.value[theme] = 'ada@example.com'
+  submitted.value[theme] = ''
 }
 </script>
 
-Actions in four variants, two sizes and the full state set — matching Figma
-[Primitives / Button](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-50).
-The Figma file defines Primary and Secondary; Ghost and Danger are existing Convui
-variants built from the same tokens.
+Use Button for actions and form submissions. Compare the four variants in Light and Dark, then use the playground to try different states, sizes and icons. [Figma specification](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-50)
+
+## Playground
+
+<PropsPlayground v-model="values" class="convui-component-playground" component="Button" :controls="controls">
+  <template #default="{ props, text }">
+    <Button v-bind="props">{{ text }}</Button>
+  </template>
+</PropsPlayground>
+
+## Variants
+
+<ThemeCompare direction="column">
+  <div class="convui-button-specimens">
+    <Button v-for="variant in variants" :key="variant.value" :variant="variant.value">
+      {{ variant.label }}
+    </Button>
+  </div>
+</ThemeCompare>
+
+## States
+
+Point at or press Default to see hover and pressed feedback. Focus is shown as a specimen below. Use Tab to see the real keyboard focus indicator.
+
+<ThemeCompare direction="column">
+  <div class="convui-button-specimens">
+    <div v-for="variant in treatments" :key="variant.value" class="convui-button-specimens__group" role="group" :aria-label="`${variant.label} states`">
+      <p class="convui-button-specimens__heading">{{ variant.label }}</p>
+      <Button v-for="state in states" :key="state.value" :variant="variant.value" :state="state.value" loading-label="Loading">
+        {{ state.label }}
+      </Button>
+    </div>
+  </div>
+</ThemeCompare>
+
+## Sizes
+
+<ThemeCompare direction="column">
+  <div class="convui-button-specimens">
+    <div v-for="variant in treatments" :key="variant.value" class="convui-button-specimens__group" role="group" :aria-label="`${variant.label} sizes`">
+      <p class="convui-button-specimens__heading">{{ variant.label }}</p>
+      <Button :variant="variant.value" size="sm">Small · 36 px</Button>
+      <Button :variant="variant.value">Medium · 44 px</Button>
+    </div>
+  </div>
+</ThemeCompare>
+
+## Icons
+
+`iconStart` and `iconEnd` take a bundled [Icon](./icon) name; the `icon-start` and
+`icon-end` slots accept any content instead. Icons are decorative (hidden from assistive
+technology): the label names the action. Small buttons use 16px icons, medium 20px.
+
+<ThemeCompare direction="column">
+  <div class="convui-button-specimens">
+    <Button icon-start="send">Send</Button>
+    <Button variant="secondary" icon-end="chevron-right">Next</Button>
+    <Button variant="ghost" size="sm" icon-start="copy">Copy</Button>
+  </div>
+</ThemeCompare>
+
+## Loading and stable width
+
+<ThemeCompare direction="column" v-slot="{ theme }">
+  <div class="convui-demo__row">
+    <Button class="convui-button-loading-specimen" :state="saving[theme] ? 'loading' : 'default'" loading-label="Saving…">
+      Save changes
+    </Button>
+    <Button variant="secondary" @click="saving[theme] = !saving[theme]">
+      {{ saving[theme] ? 'Stop loading' : 'Start loading' }}
+    </Button>
+  </div>
+</ThemeCompare>
+
+While `state="loading"` the button is disabled (no repeated action), exposes
+`aria-busy="true"`, keeps its variant colors, and shows a spinner and `loadingLabel`.
+
+The content row (icons and label) is always laid out — hidden while loading — and alone
+decides the width. The spinner and loading label are laid over it and clipped to the same
+box. So the width does not change when loading starts or ends, **even when spinner +
+`loadingLabel` are wider than the label**: the loading label then ends with an ellipsis
+(its full text stays available to assistive technology). Pick a short `loadingLabel` or reserve room inside the content row when the full loading text matters.
+
+The spinner turns once every `--convui-duration-spinner` (900ms, linear). Under
+`prefers-reduced-motion` it stops and stays visible as an open ring. See
+[Foundations · Motion](../design-system/motion).
+
+## In a form
+
+`Button` renders a native `<button>`: `type` is a prop (default `button`, so it never
+submits by accident), and `name`, `value` and `form` are typed props. Other native
+attributes (`formaction`, …) fall through to it.
+
+<ThemeCompare direction="column" v-slot="{ theme }">
+  <form class="convui-demo__stack" @submit.prevent="onSubmit(theme, $event)" @reset="resetForm(theme)">
+    <TextField v-model="email[theme]" label="Email" name="email" type="email" />
+    <div class="convui-demo__row">
+      <Button type="submit" name="intent" value="save">Save</Button>
+      <Button type="submit" name="intent" value="publish" variant="secondary">Publish</Button>
+      <Button type="reset" variant="ghost">Reset</Button>
+    </div>
+  </form>
+  <p v-if="submitted[theme]" class="convui-demo__meta" role="status">Submitted: {{ submitted[theme] }}</p>
+</ThemeCompare>
 
 ## Usage
 
@@ -64,102 +179,6 @@ async function save(): Promise<void> {
   <Button variant="secondary">Cancel</Button>
 </template>
 ```
-
-## Playground
-
-<PropsPlayground v-model="values" component="Button" :controls="controls">
-  <template #default="{ props, text }">
-    <Button v-bind="props">{{ text }}</Button>
-  </template>
-</PropsPlayground>
-
-## Variants
-
-<ThemeCompare>
-  <Button>Primary</Button>
-  <Button variant="secondary">Secondary</Button>
-  <Button variant="ghost">Ghost</Button>
-  <Button variant="danger">Delete</Button>
-</ThemeCompare>
-
-## Sizes
-
-<ThemeCompare>
-  <Button size="sm">Small · 36px</Button>
-  <Button>Medium · 44px</Button>
-  <Button size="sm" variant="secondary">Small</Button>
-  <Button variant="secondary">Medium</Button>
-</ThemeCompare>
-
-## States
-
-Hover and pressed are real interaction states: point at and press the buttons below.
-`state="focus"` forces the focus look for documentation; in an app, `:focus-visible`
-draws it from keyboard focus.
-
-<ThemeCompare>
-  <Button>Default</Button>
-  <Button state="focus">Focus</Button>
-  <Button disabled>Disabled</Button>
-  <Button state="loading" loading-label="Loading">Loading</Button>
-  <Button variant="secondary">Default</Button>
-  <Button variant="secondary" state="focus">Focus</Button>
-  <Button variant="secondary" disabled>Disabled</Button>
-  <Button variant="secondary" state="loading" loading-label="Loading">Loading</Button>
-</ThemeCompare>
-
-## Icons
-
-`iconStart` and `iconEnd` take a bundled [Icon](./icon) name; the `icon-start` and
-`icon-end` slots accept any content instead. Icons are decorative (hidden from assistive
-technology): the label names the action. Small buttons use 16px icons, medium 20px.
-
-<ThemeCompare>
-  <Button icon-start="send">Send</Button>
-  <Button variant="secondary" icon-end="chevron-right">Next</Button>
-  <Button variant="ghost" size="sm" icon-start="copy">Copy</Button>
-</ThemeCompare>
-
-## Loading and stable width
-
-While `state="loading"` the button is disabled (no repeated action), exposes
-`aria-busy="true"`, keeps its variant colors, and shows a spinner and `loadingLabel`.
-
-The content row (icons and label) is always laid out — hidden while loading — and alone
-decides the width. The spinner and loading label are laid over it and clipped to the same
-box. So the width does not change when loading starts or ends, **even when spinner +
-`loadingLabel` are wider than the label**: the loading label then ends with an ellipsis
-(its full text stays available to assistive technology). Pick a `loadingLabel` that fits,
-or give the button a `min-width`, when the full loading text matters.
-
-<ThemeCompare>
-  <Button :state="saving ? 'loading' : 'default'" loading-label="Saving your changes, please wait">
-    Save
-  </Button>
-  <Button variant="secondary" @click="toggleSaving">{{ saving ? 'Stop loading' : 'Start loading' }}</Button>
-</ThemeCompare>
-
-The spinner turns once every `--convui-duration-spinner` (900ms, linear). Under
-`prefers-reduced-motion` it stops and stays visible as an open ring. See
-[Foundations · Motion](../design-system/foundations#motion).
-
-## In a form
-
-`Button` renders a native `<button>`: `type` is a prop (default `button`, so it never
-submits by accident), and `name`, `value` and `form` are typed props. Other native
-attributes (`formaction`, …) fall through to it.
-
-<ThemeCompare direction="column">
-  <form class="convui-demo__stack" @submit.prevent="onSubmit">
-    <input name="email" value="ada@example.com" aria-label="Email" />
-    <div class="convui-demo__row">
-      <Button type="submit" name="intent" value="save">Save</Button>
-      <Button type="submit" name="intent" value="publish" variant="secondary">Publish</Button>
-      <Button type="reset" variant="ghost">Reset</Button>
-    </div>
-  </form>
-  <p v-if="submitted" class="convui-demo__meta">Submitted: {{ submitted }}</p>
-</ThemeCompare>
 
 ## API
 
@@ -205,7 +224,7 @@ disabled or loading button emits no `click`.
 | `--convui-action-subtle-hover`, `--convui-action-subtle-pressed` | Secondary and ghost hover / pressed |
 | `--convui-danger`, `--convui-danger-foreground`, `--convui-danger-hover`, `--convui-danger-pressed` | Danger variant |
 | `--convui-focus`, `--convui-focus-ring-width` | Focus ring (2px) |
-| `--convui-disabled-foreground`, `--convui-disabled-border` | Disabled |
+| `--convui-disabled-surface`, `--convui-disabled-foreground`, `--convui-disabled-border` | Disabled |
 | `--convui-control-height`, `--convui-control-height-sm`, `--convui-radius-md` | Geometry |
 | `--convui-duration-spinner` | Spinner turn (900ms) |
 

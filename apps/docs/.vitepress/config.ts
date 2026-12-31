@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitepress'
+import { defineConfig, postcssIsolateStyles } from 'vitepress'
 import { resolve } from 'node:path'
 
 /**
@@ -25,30 +25,48 @@ const base = process.env.CONVUI_DOCS_BASE || '/'
  * One sidebar for the Design System and the component catalog, so Foundations and
  * every primitive page are reachable from each other (F04 Primitives).
  */
+const foundationItems = [
+  { text: 'Overview', link: '/design-system/foundations' },
+  { text: 'Colors', link: '/design-system/colors' },
+  { text: 'Themes', link: '/design-system/themes' },
+  { text: 'Typography', link: '/design-system/typography' },
+  { text: 'Spacing & Sizing', link: '/design-system/spacing-sizing' },
+  { text: 'Borders & Radius', link: '/design-system/borders-radius' },
+  { text: 'Elevation', link: '/design-system/elevation' },
+  { text: 'Motion', link: '/design-system/motion' },
+  { text: 'Accessibility', link: '/design-system/accessibility' },
+  { text: 'Design Tokens', link: '/design-system/design-tokens' },
+]
+
+const primitiveItems = [
+  { text: 'Button', link: '/components/button' },
+  { text: 'IconButton', link: '/components/icon-button' },
+  { text: 'Icon', link: '/components/icon' },
+  { text: 'TextField', link: '/components/text-field' },
+  { text: 'Selection', link: '/components/selection' },
+  { text: 'StatusBadge', link: '/components/status-badge' },
+  { text: 'Menu', link: '/components/menu' },
+  { text: 'Tooltip', link: '/components/tooltip' },
+  { text: 'Skeleton', link: '/components/skeleton' },
+]
+
 const designSystemSidebar = [
   {
     text: 'Design System',
     items: [
-      { text: 'Foundations', link: '/design-system/foundations' },
-      { text: 'Components overview', link: '/components/' },
+      { text: 'Overview', link: '/design-system/' },
+      { text: 'Foundations', collapsed: false, items: foundationItems },
     ],
   },
   {
     text: 'Primitives',
-    items: [
-      { text: 'Button', link: '/components/button' },
-      { text: 'IconButton', link: '/components/icon-button' },
-      { text: 'Icon', link: '/components/icon' },
-      { text: 'TextField', link: '/components/text-field' },
-      { text: 'Selection', link: '/components/selection' },
-      { text: 'StatusBadge', link: '/components/status-badge' },
-      { text: 'Menu', link: '/components/menu' },
-      { text: 'Tooltip', link: '/components/tooltip' },
-      { text: 'Skeleton', link: '/components/skeleton' },
-    ],
+    collapsed: false,
+    items: primitiveItems,
   },
+  // Add the Generative Blocks and Composition groups here as their pages ship.
   {
     text: 'Conversation',
+    collapsed: true,
     items: [
       { text: 'Conversation', link: '/components/conversation' },
       { text: 'Message', link: '/components/message' },
@@ -67,6 +85,15 @@ export default defineConfig({
   base,
   cleanUrls: true,
   lastUpdated: true,
+  markdown: {
+    theme: { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' },
+  },
+  transformPageData(page) {
+    const catalog =
+      page.relativePath.startsWith('design-system/') ||
+      primitiveItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath)
+    if (catalog) page.frontmatter.pageClass = 'convui-catalog'
+  },
   // Dead internal links fail the build (F02.1). External remotes may 404 offline.
   ignoreDeadLinks: [/^https?:\/\/localhost/, /^https?:\/\/127\.0\.0\.1/],
   head: [
@@ -90,7 +117,7 @@ export default defineConfig({
       { text: 'Guide', link: '/guide/getting-started' },
       {
         text: 'Design System',
-        link: '/design-system/foundations',
+        link: '/design-system/',
         activeMatch: '^/design-system/',
       },
       { text: 'Components', link: '/components/', activeMatch: '^/components/' },
@@ -143,6 +170,11 @@ export default defineConfig({
     },
   },
   vite: {
+    css: {
+      postcss: {
+        plugins: [postcssIsolateStyles({ includeFiles: [/vitepress.*vp-doc\.css$/] })],
+      },
+    },
     define: {
       // Consumed by PlaygroundNavLink (client). Prefer explicit env; fallback above.
       'import.meta.env.VITE_CONVUI_PLAYGROUND_URL': JSON.stringify(playgroundUrl),
@@ -155,6 +187,7 @@ export default defineConfig({
     resolve: {
       alias: {
         // Raw theme sources for the Foundations explorer (`?raw`); must precede `@convui/ui`.
+        '@convui/ui/styles': resolve(__dirname, '../../../packages/ui/src/styles'),
         '@convui/ui/themes': resolve(__dirname, '../../../packages/ui/src/themes'),
         '@convui/ui/fonts.css': resolve(
           __dirname,

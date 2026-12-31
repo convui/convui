@@ -14,7 +14,7 @@ themeClassNames('dark') // dark Ardósia
 Tokens come in three layers — primitive (`--convui-color-*`), semantic (roles such as
 `--convui-primary`) and optional component tokens. The full inventory, type scale,
 spacing, geometry, elevation, motion, interaction states, contrast results and custom
-theme examples are on [Design System · Foundations](../design-system/foundations).
+theme examples are on [Foundations · Themes](../design-system/themes).
 
 Core roles (Convui Figma Foundations):
 

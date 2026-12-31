@@ -4,11 +4,15 @@
  * public props of the real component, rendered live in Light and Dark, and the
  * matching Vue snippet can be copied.
  */
-import { computed, ref, useId, type VNodeChild } from 'vue'
+import { Button, Selection, TextField, themeClassNames, type ThemeName } from '@convui/ui'
+import { useData } from 'vitepress'
+import { computed, useId, type VNodeChild } from 'vue'
 
+import CopyValue from './CopyValue.vue'
 import ThemeCompare from './ThemeCompare.vue'
 import {
   componentProps,
+  initialValues,
   snippet,
   type PlaygroundControl,
   type PlaygroundValues,
@@ -19,12 +23,12 @@ const props = withDefaults(
     /** Component name used in the generated snippet. */
     component: string
     controls: readonly PlaygroundControl[]
-    /** Static attributes prepended to the snippet, e.g. `label="Copy"`. */
-    extraAttrs?: string
+    /** Authored Vue markup for a structured default slot. */
+    snippetContent?: string
     direction?: 'row' | 'column'
   }>(),
   {
-    extraAttrs: '',
+    snippetContent: '',
     direction: 'row',
   },
 )
@@ -32,17 +36,19 @@ const props = withDefaults(
 const values = defineModel<PlaygroundValues>({ required: true })
 
 defineSlots<{
-  default?: (props: { props: PlaygroundValues; text: string }) => VNodeChild
+  default?: (props: { props: PlaygroundValues; text: string; theme: ThemeName }) => VNodeChild
 }>()
 
 const baseId = useId()
+const { isDark } = useData()
+const frameTheme = computed(() => themeClassNames(isDark.value ? 'dark' : 'default'))
 const bound = computed(() => componentProps(props.controls, values.value))
 const slotText = computed(() => {
   const control = props.controls.find((item) => item.type === 'text' && item.slot)
   return control ? String(values.value[control.prop] ?? '') : ''
 })
 const code = computed(() =>
-  snippet(props.component, props.controls, values.value, props.extraAttrs),
+  snippet(props.component, props.controls, values.value, props.snippetContent),
 )
 
 function update(prop: string, value: string | number | boolean) {
@@ -50,77 +56,61 @@ function update(prop: string, value: string | number | boolean) {
 }
 
 function reset() {
-  values.value = Object.fromEntries(
-    props.controls.map((control) => [control.prop, control.default]),
-  )
-}
-
-const copied = ref(false)
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(code.value)
-    copied.value = true
-    setTimeout(() => (copied.value = false), 1500)
-  } catch {
-    copied.value = false
-  }
+  values.value = initialValues(props.controls)
 }
 </script>
 
 <template>
-  <div class="convui-props-playground">
+  <div class="convui-props-playground vp-raw" :class="frameTheme">
     <fieldset class="convui-props-playground__controls">
       <legend>Props playground</legend>
-      <div v-for="control in controls" :key="control.prop" class="convui-props-playground__control">
-        <label :for="`${baseId}-${control.prop}`">
-          {{ control.label ?? (control.type === 'text' && control.slot ? 'slot' : control.prop) }}
+      <template v-for="control in controls" :key="control.prop">
+        <Selection
+          v-if="control.type === 'boolean'"
+          :label="control.label ?? control.prop"
+          :model-value="Boolean(values[control.prop])"
+          @update:model-value="update(control.prop, Boolean($event))"
+        />
+        <TextField
+          v-else-if="control.type === 'text'"
+          class="convui-props-playground__control"
+          :label="control.label ?? (control.slot ? 'slot' : control.prop)"
+          :model-value="String(values[control.prop] ?? '')"
+          @update:model-value="update(control.prop, $event)"
+        />
+        <label v-else class="convui-props-playground__control">
+          {{ control.label ?? control.prop }}
+          <select
+            v-if="control.type === 'select'"
+            :id="`${baseId}-${control.prop}`"
+            :value="values[control.prop]"
+            @change="update(control.prop, ($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="option in control.options" :key="option" :value="option">
+              {{ option === '' ? '(none)' : option }}
+            </option>
+          </select>
+          <input
+            v-else
+            :id="`${baseId}-${control.prop}`"
+            type="number"
+            :min="control.min"
+            :max="control.max"
+            :value="values[control.prop]"
+            @input="update(control.prop, Number(($event.target as HTMLInputElement).value))"
+          />
         </label>
-        <select
-          v-if="control.type === 'select'"
-          :id="`${baseId}-${control.prop}`"
-          :value="values[control.prop]"
-          @change="update(control.prop, ($event.target as HTMLSelectElement).value)"
-        >
-          <option v-for="option in control.options" :key="option" :value="option">
-            {{ option === '' ? '(none)' : option }}
-          </option>
-        </select>
-        <input
-          v-else-if="control.type === 'boolean'"
-          :id="`${baseId}-${control.prop}`"
-          type="checkbox"
-          :checked="Boolean(values[control.prop])"
-          @change="update(control.prop, ($event.target as HTMLInputElement).checked)"
-        />
-        <input
-          v-else-if="control.type === 'number'"
-          :id="`${baseId}-${control.prop}`"
-          type="number"
-          :min="control.min"
-          :max="control.max"
-          :value="values[control.prop]"
-          @input="update(control.prop, Number(($event.target as HTMLInputElement).value))"
-        />
-        <input
-          v-else
-          :id="`${baseId}-${control.prop}`"
-          type="text"
-          :value="values[control.prop]"
-          @input="update(control.prop, ($event.target as HTMLInputElement).value)"
-        />
-      </div>
-      <button type="button" class="convui-props-playground__reset" @click="reset">Reset</button>
+      </template>
+      <Button variant="secondary" size="sm" @click="reset">Reset</Button>
     </fieldset>
 
-    <ThemeCompare :direction="direction">
-      <slot :props="bound" :text="slotText" />
+    <ThemeCompare v-slot="{ theme }" :direction="direction">
+      <slot :props="bound" :text="slotText" :theme="theme" />
     </ThemeCompare>
 
     <div class="convui-props-playground__code">
       <pre><code>{{ code }}</code></pre>
-      <button type="button" class="convui-props-playground__copy" @click="copy">
-        {{ copied ? 'Copied' : 'Copy' }}
-      </button>
+      <CopyValue class="convui-props-playground__copy" :value="code" label="Copy snippet" />
     </div>
   </div>
 </template>

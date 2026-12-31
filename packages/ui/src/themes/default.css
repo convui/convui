@@ -52,12 +52,12 @@
   --convui-action-subtle-pressed: var(--convui-color-ardosia-200);
   --convui-action-solid-hover: var(--convui-color-ardosia-700);
   --convui-action-solid-pressed: var(--convui-color-ardosia-800);
-  --convui-action-disabled-surface: var(--convui-color-graphite-50);
+  --convui-action-disabled-surface: var(--convui-color-graphite-75);
 
   /* State aliases — one vocabulary for every component (no new colors). */
   --convui-disabled-surface: var(--convui-action-disabled-surface);
-  --convui-disabled-foreground: var(--convui-muted);
-  --convui-disabled-border: var(--convui-border);
+  --convui-disabled-foreground: var(--convui-color-graphite-550);
+  --convui-disabled-border: var(--convui-color-graphite-325);
   --convui-selected-surface: var(--convui-action-subtle-pressed);
   --convui-selected-foreground: var(--convui-foreground);
   --convui-selected-indicator: var(--convui-primary);

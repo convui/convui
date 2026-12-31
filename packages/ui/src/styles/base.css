@@ -215,19 +215,15 @@
 
 .convui-button:disabled,
 .convui-button--disabled {
-  background: var(--convui-background);
-  border-color: transparent;
+  background: var(--convui-disabled-surface);
+  border-color: var(--convui-disabled-border);
   color: var(--convui-disabled-foreground);
   cursor: not-allowed;
 }
 
-.convui-button--secondary:disabled,
-.convui-button--secondary.convui-button--disabled {
-  border-color: var(--convui-disabled-border);
-}
-
 /* Loading keeps the variant colors (Figma): only the interaction is blocked. */
 .convui-button--loading.convui-button--primary:disabled {
+  border-color: transparent;
   background: var(--convui-primary);
   color: var(--convui-primary-foreground);
 }
@@ -239,11 +235,13 @@
 }
 
 .convui-button--loading.convui-button--ghost:disabled {
+  border-color: transparent;
   background: transparent;
   color: var(--convui-primary);
 }
 
 .convui-button--loading.convui-button--danger:disabled {
+  border-color: transparent;
   background: var(--convui-button-danger-background, var(--convui-danger));
   color: var(--convui-button-danger-foreground, var(--convui-danger-foreground));
 }
@@ -343,7 +341,8 @@
 }
 
 .convui-icon-button:disabled {
-  background: transparent;
+  border-color: var(--convui-disabled-border);
+  background: var(--convui-disabled-surface);
   color: var(--convui-disabled-foreground);
   cursor: not-allowed;
 }
@@ -423,8 +422,14 @@
 
 .convui-text-field--disabled .convui-text-field__control {
   border-color: var(--convui-disabled-border);
+  background: var(--convui-disabled-surface);
   color: var(--convui-disabled-foreground);
   cursor: not-allowed;
+}
+
+.convui-text-field--disabled .convui-text-field__icon,
+.convui-text-field__input:disabled::placeholder {
+  color: var(--convui-disabled-foreground);
 }
 
 .convui-text-field__input:disabled {
@@ -620,6 +625,9 @@
   left: 0;
   z-index: var(--convui-tooltip-z-index, 1000);
   width: max-content;
+  max-width: min(var(--convui-tooltip-max-width, 15rem), calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  overflow: auto;
 }
 
 .convui-tooltip--floating[hidden] {
@@ -685,6 +693,8 @@
 }
 
 .convui-menu__item:disabled {
+  background: var(--convui-disabled-surface);
+  box-shadow: inset 0 0 0 var(--convui-border-width) var(--convui-disabled-border);
   color: var(--convui-disabled-foreground);
   cursor: not-allowed;
 }

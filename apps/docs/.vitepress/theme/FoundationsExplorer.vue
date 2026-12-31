@@ -1,377 +1,234 @@
 <script setup lang="ts">
-/**
- * Foundations token explorer (moved from the Playground in F04 Primitives; the
- * VitePress site is the official Convui catalog).
- *
- * Token names come from the shipped CSS files of `@convui/ui` (imported as raw
- * text), and every value is read back with `getComputedStyle` from real
- * `.convui-theme` roots — light and dark side by side. Nothing here is a
- * hardcoded copy of the palette.
- */
+import { Button, TextField, themeClassNames } from '@convui/ui'
 import primitivesCss from '@convui/ui/themes/primitives.css?raw'
 import lightCss from '@convui/ui/themes/default.css?raw'
 import darkCss from '@convui/ui/themes/dark.css?raw'
-import { Button, Skeleton, StreamingIndicator, themeClassNames, type ThemeName } from '@convui/ui'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import componentCss from '@convui/ui/styles/base.css?raw'
+import { useData } from 'vitepress'
+import { computed, onMounted, ref } from 'vue'
 
-type Group = { id: string; title: string; match: (name: string) => boolean }
+import CopyValue from './CopyValue.vue'
 
-function tokenNames(...sources: string[]): string[] {
-  const names = new Set<string>()
-  for (const source of sources) {
-    const withoutComments = source.replace(/\/\*[\s\S]*?\*\//g, '')
-    for (const match of withoutComments.matchAll(/(--convui-[\w-]+)\s*:/g)) {
-      names.add(match[1]!)
-    }
-  }
-  return [...names]
+const props = defineProps<{ paletteOnly?: boolean }>()
+const themes = [
+  { name: 'default', label: 'Light' },
+  { name: 'dark', label: 'Dark' },
+] as const
+
+function declarations(css: string) {
+  return new Map(
+    [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--convui-[\w-]+)\s*:\s*([^;]+);/g)].map(
+      ([, name, value]) => [name!, value!.trim()],
+    ),
+  )
 }
 
-const ALL = tokenNames(primitivesCss, lightCss, darkCss)
+const primitives = declarations(primitivesCss)
+const definitions = {
+  default: new Map([...primitives, ...declarations(lightCss.replace(/@media[\s\S]*$/, ''))]),
+  dark: new Map([
+    ...primitives,
+    ...declarations(lightCss.replace(/@media[\s\S]*$/, '')),
+    ...declarations(darkCss),
+  ]),
+}
 
-const GROUPS: Group[] = [
-  { id: 'primitives', title: 'Primitive colors', match: (n) => n.startsWith('--convui-color-') },
+const fallbacks = new Map<string, Set<string>>()
+for (const match of componentCss.matchAll(/var\((--convui-[\w-]+),\s*/g)) {
+  const name = match[1]!
+  const start = match.index + match[0].length
+  let depth = 1
+  let end = start
+  while (depth && end < componentCss.length) {
+    if (componentCss[end] === '(') depth++
+    else if (componentCss[end] === ')') depth--
+    end++
+  }
+  const values = fallbacks.get(name) ?? new Set<string>()
+  values.add(componentCss.slice(start, end - 1).trim())
+  fallbacks.set(name, values)
+}
+
+const groups = [
+  { label: 'Palette', match: /^--convui-color-/ },
+  { label: 'Typography', match: /^--convui-(font|line-height)-/ },
   {
-    id: 'typography',
-    title: 'Typography',
-    match: (n) => /^--convui-(font|line-height)-/.test(n),
+    label: 'Spacing & sizing',
+    match: /^--convui-(space|control-height|composer-min-height|message-max-width)/,
   },
-  { id: 'spacing', title: 'Spacing', match: (n) => n.startsWith('--convui-space-') },
-  {
-    id: 'geometry',
-    title: 'Geometry & sizing',
-    match: (n) =>
-      /^--convui-(radius|border-width|focus-ring|control-height|composer|message-max)/.test(n),
-  },
-  { id: 'elevation', title: 'Elevation', match: (n) => n.startsWith('--convui-shadow-') },
-  {
-    id: 'motion',
-    title: 'Motion',
-    match: (n) => /^--convui-(duration|easing)/.test(n),
-  },
-  { id: 'semantic', title: 'Semantic colors & states', match: () => true },
+  { label: 'Borders & radius', match: /^--convui-(radius|border-width|focus-ring)/ },
+  { label: 'Elevation', match: /^--convui-shadow-/ },
+  { label: 'Motion', match: /^--convui-(duration|easing)/ },
 ]
-
-const grouped = computed(() => {
-  const taken = new Set<string>()
-  return GROUPS.map((group) => {
-    const tokens = ALL.filter((name) => !taken.has(name) && group.match(name))
-    for (const name of tokens) taken.add(name)
-    return { ...group, tokens }
-  }).sort((a, b) => order(a.id) - order(b.id))
-})
-
-function order(id: string): number {
-  return [
-    'semantic',
-    'primitives',
-    'typography',
-    'spacing',
-    'geometry',
-    'elevation',
-    'motion',
-  ].indexOf(id)
-}
-
+const all = [
+  ...new Set([...definitions.default.keys(), ...definitions.dark.keys(), ...fallbacks.keys()]),
+].map((name) => ({
+  name,
+  category:
+    groups.find((group) => group.match.test(name))?.label ??
+    (definitions.default.has(name) ? 'Semantic roles' : 'Component hooks'),
+}))
+const categories = ['Semantic roles', ...groups.map((group) => group.label), 'Component hooks']
 const filter = ref('')
-const roots = ref<Record<ThemeName, HTMLElement | null>>({ default: null, dark: null })
-const values = ref<Record<ThemeName, Record<string, string>>>({ default: {}, dark: {} })
+const category = ref('')
+const root = ref<HTMLElement | null>(null)
+const values = ref<Record<string, Record<string, string>>>({})
+const { isDark } = useData()
+const query = computed(() => filter.value.trim().toLowerCase().split(/\s+/).filter(Boolean))
+const visible = computed(() =>
+  all.filter(
+    (token) =>
+      (!props.paletteOnly || token.category === 'Palette') &&
+      (!category.value || token.category === category.value) &&
+      query.value.every((term) => token.name.includes(term)),
+  ),
+)
+const sections = computed(() =>
+  categories
+    .map((label) => ({ label, tokens: visible.value.filter((token) => token.category === label) }))
+    .filter(({ tokens }) => tokens.length),
+)
 
-function setRoot(theme: ThemeName, el: unknown) {
-  roots.value[theme] = el instanceof HTMLElement ? el : null
+function reset() {
+  filter.value = ''
+  category.value = ''
+  root.value?.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
 }
 
-async function readValues() {
-  await nextTick()
-  for (const theme of ['default', 'dark'] as const) {
-    const root = roots.value[theme]
-    if (!root) continue
-    const styles = getComputedStyle(root)
-    values.value[theme] = Object.fromEntries(
-      ALL.map((name) => [name, styles.getPropertyValue(name).trim()]),
+function readValues() {
+  for (const theme of themes) {
+    const pane = root.value?.querySelector<HTMLElement>(`[data-token-theme="${theme.name}"]`)
+    if (!pane) continue
+    const styles = getComputedStyle(pane)
+    values.value[theme.name] = Object.fromEntries(
+      all.map(({ name }) => {
+        const defined = styles.getPropertyValue(name).trim()
+        const candidates = fallbacks.get(name)
+        if (defined || candidates?.size !== 1) return [name, defined]
+        pane.style.setProperty('--docs-token-preview', `var(${name}, ${[...candidates][0]})`)
+        return [name, styles.getPropertyValue('--docs-token-preview').trim()]
+      }),
     )
+    pane.style.removeProperty('--docs-token-preview')
   }
+}
+
+function expression(theme: 'default' | 'dark', name: string) {
+  const definition = definitions[theme].get(name)
+  if (definition?.includes('var(')) return definition
+  if (!definition && fallbacks.has(name)) return [...fallbacks.get(name)!].join(' / ')
+  return ''
+}
+
+function isColor(value?: string) {
+  return /^(#|rgb|hsl|color-mix|oklch)/i.test(value ?? '')
 }
 
 onMounted(readValues)
-
-function isColor(value: string): boolean {
-  return /^(#|rgb|hsl|color-mix|oklch)/i.test(value)
-}
-
-function visible(tokens: string[]): string[] {
-  const query = filter.value.trim().toLowerCase()
-  return query ? tokens.filter((name) => name.includes(query)) : tokens
-}
-
-const TYPE_STYLES = [
-  'display',
-  'h2',
-  'h3',
-  'body',
-  'small',
-  'code',
-  'button',
-  'navigation',
-] as const
-
-function typeStyle(style: (typeof TYPE_STYLES)[number]) {
-  return {
-    fontFamily: style === 'code' ? 'var(--convui-font-mono)' : 'var(--convui-font-sans)',
-    fontSize: `var(--convui-font-size-${style})`,
-    lineHeight: `var(--convui-line-height-${style})`,
-    fontWeight: `var(--convui-font-weight-${style})`,
-  }
-}
-
-const loading = ref(true)
 </script>
 
 <template>
-  <div class="foundations vp-raw">
-    <header class="foundations__header">
-      <div>
-        <p class="foundations__eyebrow">Convui / foundations</p>
-        <p class="foundations__title">Design tokens</p>
-        <p class="foundations__note">
-          {{ ALL.length }} tokens read from <code>@convui/ui</code> theme files; values are computed
-          from live <code>.convui-theme</code> roots.
-        </p>
-      </div>
-      <div class="foundations__tools">
-        <input
+  <div
+    ref="root"
+    class="convui-token-reference vp-raw"
+    :class="themeClassNames(isDark ? 'dark' : 'default')"
+  >
+    <div class="convui-token-reference__toolbar">
+      <div class="convui-token-reference__tools">
+        <TextField
           v-model="filter"
-          class="foundations__filter"
+          label="Search tokens"
           type="search"
-          placeholder="filter tokens…"
-          aria-label="Filter tokens"
+          placeholder="e.g. primary foreground"
         />
-        <button type="button" class="foundations__refresh" @click="readValues">re-read</button>
+        <label v-if="!paletteOnly" class="convui-props-playground__control">
+          Category
+          <select v-model="category">
+            <option value="">All categories</option>
+            <option v-for="item in categories" :key="item">{{ item }}</option>
+          </select>
+        </label>
       </div>
-    </header>
-
-    <div class="foundations__themes">
-      <section
-        v-for="theme in ['default', 'dark'] as const"
-        :key="theme"
-        :ref="(el) => setRoot(theme, el)"
-        class="foundations__theme"
-        :class="themeClassNames(theme)"
-        :data-theme="theme"
-        :aria-label="theme === 'dark' ? 'Dark theme' : 'Light theme'"
-      >
-        <p class="foundations__theme-title">{{ theme === 'dark' ? 'Dark' : 'Light' }}</p>
-
-        <div class="foundations__demo">
-          <p class="foundations__group-title">Motion</p>
-          <div class="foundations__demo-row">
-            <Button :state="loading ? 'loading' : 'default'" loading-label="Saving">
-              Save changes
-            </Button>
-            <Button variant="secondary" @click="loading = !loading">
-              {{ loading ? 'stop loading' : 'start loading' }}
-            </Button>
-            <Button variant="danger">Delete</Button>
-          </div>
-          <StreamingIndicator />
-          <Skeleton :lines="2" />
-        </div>
-
-        <div class="foundations__demo">
-          <p class="foundations__group-title">Typography</p>
-          <p
-            v-for="style in TYPE_STYLES"
-            :key="style"
-            class="foundations__type"
-            :style="typeStyle(style)"
-          >
-            {{ style }} · ação · conexão
-          </p>
-        </div>
-
-        <div v-for="group in grouped" :key="group.id" class="foundations__group">
-          <p class="foundations__group-title">{{ group.title }}</p>
-          <ul class="foundations__list">
-            <li v-for="name in visible(group.tokens)" :key="name" class="foundations__row">
-              <span
-                v-if="isColor(values[theme][name] ?? '')"
-                class="foundations__swatch"
-                :style="{ background: `var(${name})` }"
-              />
-              <span v-else class="foundations__swatch foundations__swatch--empty" />
-              <code class="foundations__name">{{ name }}</code>
-              <code class="foundations__value">{{ values[theme][name] }}</code>
-            </li>
-          </ul>
-        </div>
-      </section>
+      <div class="convui-token-reference__actions">
+        <p class="convui-token-reference__count" aria-live="polite">
+          {{ visible.length }} {{ visible.length === 1 ? 'token' : 'tokens' }}
+        </p>
+        <Button v-if="query.length || category" variant="ghost" size="sm" @click="reset"
+          >Clear filters</Button
+        >
+        <Button v-if="!paletteOnly" variant="secondary" size="sm" @click="readValues"
+          >Refresh values</Button
+        >
+      </div>
     </div>
+    <div
+      v-for="theme in themes"
+      :key="theme.name"
+      hidden
+      :data-token-theme="theme.name"
+      :class="themeClassNames(theme.name)"
+    />
+    <p v-if="!visible.length" class="convui-token-reference__empty">
+      No tokens match your search. Try part of a CSS variable name or choose another category.
+    </p>
+    <section
+      v-for="{ label, tokens } in sections"
+      :key="label"
+      class="convui-token-reference__section"
+      :aria-label="label"
+    >
+      <h2 class="convui-token-reference__heading">{{ label }}</h2>
+      <div class="convui-token-reference__header" aria-hidden="true">
+        <span>CSS variable</span><span>Light</span><span>Dark</span>
+      </div>
+      <ul class="convui-token-reference__list">
+        <li v-for="{ name } in tokens" :key="name" class="convui-token-reference__entry">
+          <div class="convui-token-reference__row">
+            <div class="convui-token-reference__name">
+              <code>{{ name }}</code>
+              <CopyValue :value="name" :label="`Copy token name ${name}`" />
+            </div>
+            <div
+              v-for="theme in themes"
+              :key="theme.name"
+              class="convui-token-reference__value"
+              :class="themeClassNames(theme.name)"
+            >
+              <strong class="convui-token-reference__theme">{{ theme.label }}</strong>
+              <div class="convui-token-reference__resolved">
+                <span
+                  v-if="isColor(values[theme.name]?.[name])"
+                  class="convui-token-reference__swatch"
+                  :style="{ background: values[theme.name]?.[name] }"
+                  aria-hidden="true"
+                />
+                <code v-if="values[theme.name]?.[name]">{{ values[theme.name]?.[name] }}</code>
+                <span v-else-if="values[theme.name]" class="convui-token-reference__category"
+                  >Depends on usage</span
+                >
+                <CopyValue
+                  v-if="values[theme.name]?.[name]"
+                  :value="values[theme.name]![name]!"
+                  :label="`Copy ${theme.label} value for ${name}`"
+                />
+              </div>
+            </div>
+          </div>
+          <details
+            v-if="expression('default', name) || expression('dark', name)"
+            class="convui-token-reference__source"
+          >
+            <summary>
+              {{ definitions.default.has(name) ? 'Token source' : 'Component fallback' }}
+            </summary>
+            <template v-for="theme in themes" :key="theme.name">
+              <p v-if="expression(theme.name, name)">
+                {{ theme.label }} · <code>{{ expression(theme.name, name) }}</code>
+              </p>
+            </template>
+          </details>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
-
-<style scoped>
-.foundations {
-  margin: 1.5rem 0;
-}
-
-.foundations__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.foundations__title,
-.foundations__eyebrow,
-.foundations__note {
-  margin: 0;
-}
-
-.foundations__title {
-  margin-top: 0.25rem;
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-
-.foundations__eyebrow {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.75;
-}
-
-.foundations__note {
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-  opacity: 0.8;
-}
-
-.foundations__tools {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.foundations__filter,
-.foundations__refresh {
-  min-height: 2.25rem;
-  border: 1px solid currentColor;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.8125rem;
-  padding: 0 0.75rem;
-}
-
-.foundations__refresh {
-  cursor: pointer;
-}
-
-.foundations__themes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.foundations__theme {
-  display: flex;
-  flex-direction: column;
-  gap: var(--convui-space-5);
-  min-width: 0;
-  box-sizing: border-box;
-  border: var(--convui-border-width) solid var(--convui-border);
-  border-radius: var(--convui-radius-lg);
-  padding: var(--convui-space-5);
-}
-
-.foundations__theme-title {
-  margin: 0;
-  font-weight: var(--convui-font-weight-h3);
-  font-size: var(--convui-font-size-h3);
-  line-height: var(--convui-line-height-h3);
-}
-
-.foundations__demo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--convui-space-3);
-  padding: var(--convui-space-4);
-  border: var(--convui-border-width) solid var(--convui-border);
-  border-radius: var(--convui-radius-md);
-  background: var(--convui-surface);
-}
-
-.foundations__demo-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--convui-space-2);
-}
-
-.foundations__type {
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.foundations__group-title {
-  margin: 0 0 var(--convui-space-2);
-  color: var(--convui-muted);
-  font-size: var(--convui-font-size-small);
-  font-weight: var(--convui-font-weight-small);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.foundations__list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.foundations__row {
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--convui-space-3);
-  min-height: 2rem;
-  border-bottom: var(--convui-border-width) solid var(--convui-border);
-  font-size: var(--convui-font-size-small);
-}
-
-.foundations__swatch {
-  width: 2rem;
-  height: 1.25rem;
-  border: var(--convui-border-width) solid var(--convui-border);
-  border-radius: var(--convui-radius-sm);
-}
-
-.foundations__swatch--empty {
-  border-style: dashed;
-  opacity: 0.4;
-}
-
-.foundations__name,
-.foundations__value {
-  overflow-wrap: anywhere;
-  font-family: var(--convui-font-mono);
-  font-size: 0.75rem;
-}
-
-.foundations__value {
-  max-width: 16rem;
-  color: var(--convui-muted);
-  text-align: end;
-}
-
-@media (max-width: 960px) {
-  .foundations__themes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-</style>

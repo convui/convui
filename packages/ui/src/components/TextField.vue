@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed, useAttrs, useId, type StyleValue, type VNodeChild } from 'vue'
+import {
+  computed,
+  useAttrs,
+  useId,
+  type InputHTMLAttributes,
+  type StyleValue,
+  type VNodeChild,
+} from 'vue'
 
 import Icon, { type IconName } from './Icon.vue'
 
@@ -67,10 +74,41 @@ const inputId = computed(() => (typeof attrs.id === 'string' && attrs.id ? attrs
 const descriptionId = computed(() => `${inputId.value}-description`)
 const errorId = computed(() => `${inputId.value}-error`)
 
-const inputAttrs = computed(() => {
-  const { class: _class, style: _style, id: _id, ...rest } = attrs
-  return rest
-})
+function inputAttrs() {
+  const {
+    class: _class,
+    style: _style,
+    id: _id,
+    'aria-describedby': hostDescription,
+    'aria-invalid': hostInvalid,
+    'aria-errormessage': hostError,
+    ...rest
+  } = attrs
+  const ids = new Set(typeof hostDescription === 'string' ? hostDescription.match(/\S+/g) : [])
+  if (props.error) ids.add(errorId.value)
+  else if (props.description) ids.add(descriptionId.value)
+
+  const invalid: InputHTMLAttributes['aria-invalid'] =
+    hostInvalid === true ||
+    hostInvalid === false ||
+    hostInvalid === 'true' ||
+    hostInvalid === 'false' ||
+    hostInvalid === 'grammar' ||
+    hostInvalid === 'spelling'
+      ? hostInvalid
+      : 'false'
+
+  return {
+    ...rest,
+    'aria-describedby': ids.size ? [...ids].join(' ') : undefined,
+    'aria-invalid': hasError.value || invalid,
+    'aria-errormessage': props.error
+      ? errorId.value
+      : typeof hostError === 'string'
+        ? hostError
+        : undefined,
+  }
+}
 
 // Consumer-provided `style` fall-through, re-applied on the root.
 const rootStyle = computed(() => attrs.style as StyleValue)
@@ -78,13 +116,6 @@ const rootStyle = computed(() => attrs.style as StyleValue)
 const isDisabled = computed(() => props.disabled || props.state === 'disabled')
 const hasError = computed(() => Boolean(props.error) || props.state === 'error')
 const isFilled = computed(() => props.modelValue.length > 0 || props.state === 'filled')
-
-const describedBy = computed(() => {
-  const ids: string[] = []
-  if (props.error) ids.push(errorId.value)
-  else if (props.description) ids.push(descriptionId.value)
-  return ids.length ? ids.join(' ') : undefined
-})
 
 function onInput(event: Event) {
   const target = event.target
@@ -118,7 +149,7 @@ function onInput(event: Event) {
         </slot>
       </span>
       <input
-        v-bind="inputAttrs"
+        v-bind="inputAttrs()"
         :id="inputId"
         class="convui-text-field__input"
         :type="type"
@@ -130,9 +161,6 @@ function onInput(event: Event) {
         :value="modelValue"
         :placeholder="placeholder"
         :disabled="isDisabled"
-        :aria-invalid="hasError ? 'true' : 'false'"
-        :aria-describedby="describedBy"
-        :aria-errormessage="error ? errorId : undefined"
         @input="onInput"
       />
       <span v-if="iconEnd || $slots['icon-end']" class="convui-text-field__icon" aria-hidden="true">

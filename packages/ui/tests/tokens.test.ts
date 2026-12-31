@@ -55,7 +55,10 @@ const APPROVED: Record<string, [light: string, dark: string]> = {
   'action-subtle-pressed': ['#d6dee5', '#485462'],
   'action-solid-hover': ['#30465e', '#f0e2b4'],
   'action-solid-pressed': ['#283c51', '#d4c183'],
-  'action-disabled-surface': ['#e7e9eb', '#38434f'],
+  'action-disabled-surface': ['#e2e4e2', '#354352'],
+  'disabled-surface': ['#e2e4e2', '#354352'],
+  'disabled-foreground': ['#566575', '#a6b2bd'],
+  'disabled-border': ['#b8c0c5', '#687686'],
   'message-outgoing-background': ['#3c526d', '#e6d699'],
   'message-outgoing-foreground': ['#ffffff', '#202a36'],
   'message-incoming-background': ['#e9edf1', '#394554'],
@@ -499,28 +502,34 @@ describe('F04 motion', () => {
 })
 
 describe('F04 docs stay in sync with the shipped tokens', () => {
-  const docs = readFileSync(
-    join(UI_ROOT, '..', '..', 'apps', 'docs', 'design-system', 'foundations.md'),
-    'utf8',
-  )
+  const docsRoot = join(UI_ROOT, '..', '..', 'apps', 'docs')
+  const readDocs = (path: string) => readFileSync(join(docsRoot, path), 'utf8')
 
-  test('every light/dark value documented on the Foundations page matches the CSS', () => {
-    const rows = [
-      ...docs.matchAll(/^\| `(--convui-[\w-]+)` +\| `(#[0-9a-f]{6})` +\| `(#[0-9a-f]{6})` +\|$/gim),
-    ]
-    expect(rows.length).toBeGreaterThanOrEqual(38)
-    for (const [, name, lightValue, darkValue] of rows) {
-      expect(light.get(name!), name).toBe(lightValue)
-      expect(dark.get(name!), name).toBe(darkValue)
+  test('the reference takes both bundled themes and component fallbacks from the UI sources', () => {
+    const explorer = readDocs('.vitepress/theme/FoundationsExplorer.vue')
+    expect(readDocs('design-system/design-tokens.md')).toContain('<FoundationsExplorer />')
+    for (const theme of ['primitives', 'default', 'dark']) {
+      expect(explorer).toContain(`@convui/ui/themes/${theme}.css?raw`)
     }
+    expect(explorer).toContain('@convui/ui/styles/base.css?raw')
+    expect(explorer).toContain('getComputedStyle(pane)')
+    expect(explorer).toContain('styles.getPropertyValue(name)')
   })
 
-  test('every documented primitive matches the CSS', () => {
-    const rows = [...docs.matchAll(/^\| `(--convui-color-[\w-]+)` +\| `(#[0-9a-f]{6})` +\|$/gim)]
-    const declared = [...light.keys()].filter((name) => name.startsWith('--convui-color-'))
-    expect(rows.map((row) => row[1]).sort()).toEqual(declared.sort())
-    for (const [, name, value] of rows) {
-      expect(light.get(name!), name).toBe(value)
+  test('the palette is live and every semantic swatch references a token in both themes', () => {
+    const colors = readDocs('design-system/colors.md')
+    expect(colors).toContain('<FoundationsExplorer palette-only />')
+    const swatches = [...colors.matchAll(/<TokenSwatches :tokens="([^"]+)"/g)]
+    const names = swatches.flatMap(([, list]) => [...list!.matchAll(/'([\w-]+)'/g)])
+    expect(names.length).toBeGreaterThanOrEqual(20)
+    for (const [, name] of names) {
+      expect(light.has(`--convui-${name}`), name).toBe(true)
+      expect(dark.has(`--convui-${name}`), name).toBe(true)
+    }
+    for (const page of ['foundations', 'colors', 'design-tokens']) {
+      expect(readDocs(`design-system/${page}.md`)).not.toMatch(
+        /^\| `--convui-[\w-]+` +\| `#[0-9a-f]{6}`/im,
+      )
     }
   })
 })

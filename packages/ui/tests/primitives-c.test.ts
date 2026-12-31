@@ -223,6 +223,80 @@ describe('Tooltip', () => {
     wrapper.unmount()
   })
 
+  test('disabling clears queued/open hints and removes only its own description id', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(Tooltip, {
+      props: { text: 'Details', openDelay: 50 },
+      slots: { default: () => h('button', { 'aria-describedby': 'host' }, 'Action') },
+      attachTo: document.body,
+    })
+    const anchor = wrapper.find('.convui-tooltip-anchor')
+    const trigger = wrapper.find('button')
+    const bubble = wrapper.find('[role="tooltip"]')
+    expect(trigger.attributes('aria-describedby')).toBe(`host ${bubble.attributes('id')}`)
+    await anchor.trigger('pointerenter', { pointerType: 'mouse' })
+    await wrapper.setProps({ disabled: true })
+    vi.advanceTimersByTime(100)
+    expect(bubble.attributes('hidden')).toBeDefined()
+    expect(trigger.attributes('aria-describedby')).toBe('host')
+    await wrapper.setProps({ disabled: false })
+    trigger.element.focus()
+    await nextTick()
+    expect(bubble.attributes('hidden')).toBeUndefined()
+    await wrapper.setProps({ disabled: true })
+    expect(bubble.attributes('hidden')).toBeDefined()
+    expect(trigger.attributes('aria-describedby')).toBe('host')
+    wrapper.unmount()
+  })
+
+  test('keeps the tooltip open while either focus or hover remains', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountWithTrigger()
+    const anchor = wrapper.find('.convui-tooltip-anchor')
+    const trigger = wrapper.find('button').element
+    const bubble = wrapper.find('[role="tooltip"]')
+    trigger.focus()
+    await anchor.trigger('pointerenter', { pointerType: 'mouse' })
+    await anchor.trigger('pointerleave', { pointerType: 'mouse' })
+    vi.advanceTimersByTime(100)
+    await nextTick()
+    expect(bubble.attributes('hidden')).toBeUndefined()
+    await anchor.trigger('pointerenter', { pointerType: 'mouse' })
+    trigger.blur()
+    await nextTick()
+    expect(bubble.attributes('hidden')).toBeUndefined()
+    await anchor.trigger('pointerleave', { pointerType: 'mouse' })
+    vi.advanceTimersByTime(20)
+    await nextTick()
+    expect(bubble.attributes('hidden')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  test('clamps both axes when neither side has room', async () => {
+    const wrapper = mountWithTrigger()
+    const anchor = wrapper.find('.convui-tooltip-anchor').element
+    const bubble = wrapper.find<HTMLElement>('[role="tooltip"]').element
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({
+        x: window.innerWidth - 20,
+        y: window.innerHeight / 2,
+        width: 40,
+        height: 40,
+      }),
+    )
+    const height = window.innerHeight - 20
+    vi.spyOn(bubble, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ width: 240, height }),
+    )
+    wrapper.find('button').element.focus()
+    await nextTick()
+    await nextTick()
+    expect(Number.parseFloat(bubble.style.top)).toBeGreaterThanOrEqual(8)
+    expect(Number.parseFloat(bubble.style.top) + height).toBeLessThanOrEqual(window.innerHeight - 8)
+    expect(bubble.style.left).toBe(`${window.innerWidth - 248}px`)
+    wrapper.unmount()
+  })
+
   test('is positioned in the viewport with fixed coordinates (no clipping) and flips', async () => {
     const wrapper = mountWithTrigger()
     const anchor = wrapper.find('.convui-tooltip-anchor').element as HTMLElement

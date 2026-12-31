@@ -2,7 +2,7 @@
  * Props playground schema for the component pages (F04 Primitives).
  *
  * Each control edits one public prop of the real component; `slot` controls edit
- * the text of a slot. The generated snippet omits values equal to the default.
+ * the text of a slot. The generated snippet includes the current controls, including initial values.
  */
 export type PlaygroundControl =
   | {
@@ -34,11 +34,11 @@ function kebab(name: string): string {
 }
 
 function escapeAttr(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+  return escapeText(value).replace(/"/g, '&quot;')
 }
 
 function escapeText(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/{/g, '&#123;')
 }
 
 /** Props bound to the live component (slot controls excluded). */
@@ -64,23 +64,21 @@ export function snippet(
   component: string,
   controls: readonly PlaygroundControl[],
   values: PlaygroundValues,
-  extraAttrs = '',
+  content = '',
 ): string {
   const attrs: string[] = []
-  let slotText = ''
+  let slotText = content
   for (const control of controls) {
     const value = values[control.prop]
     if (control.type === 'text' && control.slot) {
-      slotText = String(value ?? '')
+      slotText = escapeText(String(value ?? ''))
       continue
     }
-    if (value === undefined || value === control.default) continue
+    if (value === undefined || (control.type === 'select' && value === '')) continue
     const name = kebab(control.prop)
-    if (control.type === 'boolean') attrs.push(value ? name : `:${name}="false"`)
-    else if (control.type === 'number') attrs.push(`:${name}="${value}"`)
-    else if (value !== '') attrs.push(`${name}="${escapeAttr(String(value))}"`)
+    if (control.type === 'boolean' || control.type === 'number') attrs.push(`:${name}="${value}"`)
+    else attrs.push(`${name}="${escapeAttr(String(value))}"`)
   }
-  if (extraAttrs) attrs.unshift(extraAttrs)
   const open = attrs.length ? `<${component} ${attrs.join(' ')}` : `<${component}`
-  return slotText ? `${open}>${escapeText(slotText)}</${component}>` : `${open} />`
+  return slotText ? `${open}>${slotText}</${component}>` : `${open} />`
 }

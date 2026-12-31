@@ -11,10 +11,46 @@ const controls = [
   { prop: 'icon', type: 'boolean', default: true },
 ]
 const values = ref(initialValues(controls))
+const tones = [
+  { value: 'neutral', name: 'Neutral', label: 'Pending' },
+  { value: 'success', name: 'Success', label: 'Complete' },
+  { value: 'warning', name: 'Warning', label: 'Needs review' },
+  { value: 'danger', name: 'Danger', label: 'Failed' },
+  { value: 'info', name: 'Info', label: 'Syncing' },
+]
 </script>
 
 Short status label on a feedback surface, with an optional icon — matching Figma
 [Primitives / Status](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-114).
+
+## Playground
+
+<PropsPlayground v-model="values" class="convui-component-playground" component="StatusBadge" :controls="controls">
+  <template #default="{ props, text }">
+    <StatusBadge v-bind="props">{{ text }}</StatusBadge>
+  </template>
+</PropsPlayground>
+
+## Tones
+
+Compare each tone with its default icon and as text only. The icon supports the wording: info for neutral and info, check for success, and alert for warning and danger.
+
+<span id="text-only" class="convui-legacy-anchor" aria-hidden="true"></span>
+
+<ThemeCompare direction="column">
+  <div class="convui-status-specimens">
+    <div class="convui-status-specimens__row convui-specimens__header" aria-hidden="true">
+      <span class="convui-status-specimens__tone">Tone</span><span>With icon</span><span>Text only</span>
+    </div>
+    <div v-for="tone in tones" :key="tone.value" class="convui-status-specimens__row" role="group" :aria-label="tone.name">
+      <span class="convui-status-specimens__tone">{{ tone.name }}</span>
+      <div><StatusBadge :status="tone.value" icon><span class="convui-status-specimens__label">{{ tone.label }}</span></StatusBadge></div>
+      <div><StatusBadge :status="tone.value"><span class="convui-status-specimens__label">{{ tone.label }}</span></StatusBadge></div>
+    </div>
+  </div>
+</ThemeCompare>
+
+Info uses the neutral surface with primary ink.
 
 ## Usage
 
@@ -29,41 +65,6 @@ import { StatusBadge } from '@convui/ui'
   <StatusBadge status="danger" icon="alert">Failed</StatusBadge>
 </template>
 ```
-
-## Playground
-
-<PropsPlayground v-model="values" component="StatusBadge" :controls="controls">
-  <template #default="{ props, text }">
-    <StatusBadge v-bind="props">{{ text }}</StatusBadge>
-  </template>
-</PropsPlayground>
-
-## Tones
-
-With `icon` set to `true` each tone uses its default glyph: info (neutral, info), check
-(success) and alert (warning, danger).
-
-<ThemeCompare>
-  <StatusBadge icon>Pending</StatusBadge>
-  <StatusBadge status="success" icon>Complete</StatusBadge>
-  <StatusBadge status="warning" icon>Needs review</StatusBadge>
-  <StatusBadge status="danger" icon>Failed</StatusBadge>
-  <StatusBadge status="info" icon>Syncing</StatusBadge>
-</ThemeCompare>
-
-## Text only
-
-<ThemeCompare>
-  <StatusBadge>Pending</StatusBadge>
-  <StatusBadge status="success">Complete</StatusBadge>
-  <StatusBadge status="warning">Needs review</StatusBadge>
-  <StatusBadge status="danger">Failed</StatusBadge>
-  <StatusBadge status="info">Syncing</StatusBadge>
-</ThemeCompare>
-
-`info` has no dedicated feedback surface in the approved palette: it uses the neutral
-surface with the primary ink until a decision is made (listed in the F04 Primitives
-report).
 
 ## API
 
@@ -97,7 +98,7 @@ None.
 | `--convui-radius-md`, `--convui-font-size-small` | Geometry and type |
 
 Every text / surface pair meets WCAG AA (see
-[Foundations · Contrast](../design-system/foundations#contrast)).
+[Foundations · Contrast](../design-system/accessibility#contrast)).
 
 ## Accessibility
 

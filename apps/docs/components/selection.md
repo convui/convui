@@ -25,38 +25,6 @@ function onSubmit(event) {
 Checkbox and radio built on native inputs — matching Figma
 [Primitives / Selection](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-92).
 
-## Usage
-
-```vue
-<script setup lang="ts">
-import { ref } from 'vue'
-import { Selection } from '@convui/ui'
-
-const terms = ref(false)
-const plan = ref<'monthly' | 'yearly'>('monthly')
-</script>
-
-<template>
-  <Selection v-model="terms" label="I accept the terms" name="terms" required />
-  <Selection
-    type="radio"
-    name="plan"
-    value="monthly"
-    label="Monthly"
-    :model-value="plan === 'monthly'"
-    @update:model-value="(checked) => checked && (plan = 'monthly')"
-  />
-  <Selection
-    type="radio"
-    name="plan"
-    value="yearly"
-    label="Yearly"
-    :model-value="plan === 'yearly'"
-    @update:model-value="(checked) => checked && (plan = 'yearly')"
-  />
-</template>
-```
-
 ## Playground
 
 <PropsPlayground v-model="values" component="Selection" :controls="controls">
@@ -111,6 +79,38 @@ A checkbox `indeterminate` state (for "select all" parents) was evaluated. The n
 property and `aria-checked="mixed"` are straightforward, but the Figma file has no visual
 for it, so it is not part of the API until a design is approved (see the F04 Primitives
 report).
+
+## Usage
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Selection } from '@convui/ui'
+
+const terms = ref(false)
+const plan = ref<'monthly' | 'yearly'>('monthly')
+</script>
+
+<template>
+  <Selection v-model="terms" label="I accept the terms" name="terms" required />
+  <Selection
+    type="radio"
+    name="plan"
+    value="monthly"
+    label="Monthly"
+    :model-value="plan === 'monthly'"
+    @update:model-value="(checked) => checked && (plan = 'monthly')"
+  />
+  <Selection
+    type="radio"
+    name="plan"
+    value="yearly"
+    label="Yearly"
+    :model-value="plan === 'yearly'"
+    @update:model-value="(checked) => checked && (plan = 'yearly')"
+  />
+</template>
+```
 
 ## API
 

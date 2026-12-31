@@ -6,9 +6,9 @@ Shell that applies theme classes and lays out messages + composer slots.
 import { Conversation, EmptyState, Composer } from '@convui/ui'
 </script>
 
-<DemoFrame title="Conversation shell">
+<DemoFrame v-slot="{ theme }" title="Conversation shell">
   <div style="height: 280px; border: 1px solid var(--convui-border); border-radius: 12px; overflow: hidden;">
-    <Conversation theme="default">
+    <Conversation :theme="theme">
       <template #messages>
         <EmptyState title="Start a conversation" description="Ask a question to see structured blocks." />
       </template>

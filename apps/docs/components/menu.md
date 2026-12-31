@@ -19,53 +19,6 @@ Vertical list of actions with icons, disabled items and full keyboard support �
 Figma [Primitives / Menu](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-115).
 No popover dependency: the host decides when the menu is shown.
 
-## Usage
-
-```vue
-<script setup lang="ts">
-import { nextTick, ref } from 'vue'
-import { IconButton, Menu, type MenuItem } from '@convui/ui'
-
-const items: readonly MenuItem[] = [
-  { label: 'Copy message', value: 'copy', icon: 'copy' },
-  { label: 'Retry response', value: 'retry', icon: 'retry' },
-]
-const open = ref(false)
-const menu = ref<InstanceType<typeof Menu> | null>(null)
-
-async function toggle(): Promise<void> {
-  open.value = !open.value
-  if (open.value) {
-    await nextTick()
-    await menu.value?.focus('first')
-  }
-}
-
-function onSelect(value: string): void {
-  open.value = false
-  void value
-}
-</script>
-
-<template>
-  <IconButton
-    label="Message actions"
-    icon="chevron-right"
-    has-popup="menu"
-    :expanded="open"
-    @click="toggle"
-  />
-  <Menu
-    v-if="open"
-    ref="menu"
-    :items="items"
-    label="Message actions"
-    @select="onSelect"
-    @close="open = false"
-  />
-</template>
-```
-
 ## Static menu
 
 Use the Arrow keys, <kbd>Home</kbd>, <kbd>End</kbd> or type a letter after focusing an
@@ -81,11 +34,61 @@ item. Disabled items are skipped.
 
 The menu has no built-in popover. The host renders it when open, moves focus into it
 with the exposed `focus()` method, closes it on `select` or `close` (Escape / Tab), and
-returns focus to the trigger.
+returns focus to the trigger synchronously. Escape leaves focus there. Tab and Shift+Tab continue in their native direction from the trigger.
 
 <ThemeCompare direction="column">
   <MenuTriggerDemo :items="items" />
 </ThemeCompare>
+
+## Usage
+
+```vue
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
+import { IconButton, Menu, type MenuItem } from '@convui/ui'
+
+const items: readonly MenuItem[] = [
+  { label: 'Copy message', value: 'copy', icon: 'copy' },
+  { label: 'Retry response', value: 'retry', icon: 'retry' },
+]
+const open = ref(false)
+const menu = ref<InstanceType<typeof Menu> | null>(null)
+const trigger = ref<HTMLElement | null>(null)
+
+async function toggle(): Promise<void> {
+  open.value = !open.value
+  if (open.value) {
+    await nextTick()
+    await menu.value?.focus('first')
+  }
+}
+
+function close(): void {
+  open.value = false
+  trigger.value?.querySelector('button')?.focus()
+}
+</script>
+
+<template>
+  <span ref="trigger">
+    <IconButton
+      label="Message actions"
+      icon="chevron-right"
+      has-popup="menu"
+      :expanded="open"
+      @click="toggle"
+    />
+  </span>
+  <Menu
+    v-if="open"
+    ref="menu"
+    :items="items"
+    label="Message actions"
+    @select="close"
+    @close="close"
+  />
+</template>
+```
 
 ## API
 
@@ -124,18 +127,18 @@ None.
 | `--convui-foreground` | Item text and icons |
 | `--convui-action-subtle-hover`, `--convui-action-subtle-pressed` | Item hover / pressed |
 | `--convui-focus`, `--convui-focus-ring-width` | Focused item ring |
-| `--convui-disabled-foreground` | Disabled item |
+| `--convui-disabled-surface`, `--convui-disabled-foreground`, `--convui-disabled-border` | Disabled item |
 
 ## Accessibility
 
-Implements the WAI-ARIA menu pattern completely:
+Keyboard and accessibility behavior:
 
 - `role="menu"` with `aria-orientation="vertical"`; items are `role="menuitem"` native
   buttons.
 - Roving tabindex: only one item is in the tab order.
 - <kbd>↓</kbd> / <kbd>↑</kbd> move and wrap, <kbd>Home</kbd> / <kbd>End</kbd> jump,
   printable characters jump to the next matching label, disabled items are skipped.
-- <kbd>Escape</kbd> and <kbd>Tab</kbd> emit `close`; the host returns focus to the trigger.
+- <kbd>Escape</kbd> and <kbd>Tab</kbd> emit `close`; the host returns focus to the trigger synchronously. Escape leaves focus there. Tab and Shift+Tab continue in their native direction from the trigger.
 - Give the trigger `has-popup="menu"` and `:expanded` (Button and IconButton render them
   as `aria-haspopup` / `aria-expanded`), plus `controls` with the menu id.
 - For a plain list of buttons that is always visible (not a menu), prefer native buttons

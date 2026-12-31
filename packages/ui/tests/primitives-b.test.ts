@@ -49,6 +49,37 @@ describe('TextField', () => {
     wrapper.unmount()
   })
 
+  test('merges changing host descriptions and prioritizes a local validation message', async () => {
+    const description = ref('context field-description context')
+    const error = ref('')
+    const wrapper = mount({
+      render: () =>
+        h(TextField, {
+          id: 'field',
+          label: 'Email',
+          description: 'Help',
+          error: error.value,
+          'aria-describedby': description.value,
+          'aria-invalid': 'grammar',
+          'aria-errormessage': 'host-error',
+        }),
+    })
+    const input = wrapper.find('input')
+    expect(input.attributes('aria-describedby')).toBe('context field-description')
+    expect(input.attributes('aria-invalid')).toBe('grammar')
+    expect(input.attributes('aria-errormessage')).toBe('host-error')
+
+    description.value = 'updated'
+    await nextTick()
+    expect(input.attributes('aria-describedby')).toBe('updated field-description')
+    error.value = 'Enter a valid email address'
+    await nextTick()
+    expect(input.attributes('aria-describedby')).toBe('updated field-error')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    expect(input.attributes('aria-errormessage')).toBe('field-error')
+    wrapper.unmount()
+  })
+
   test('v-model round trip', async () => {
     const value = ref('jose@')
     const wrapper = mount({

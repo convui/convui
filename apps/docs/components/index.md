@@ -41,3 +41,5 @@ copyable examples and accessibility notes. The design tokens behind them are on
   inline with `currentColor`
 - A design-system component is complete only with its implementation, tests and
   interactive documentation page here
+
+Light and Dark demos use their own theme, regardless of the site appearance. They stack when the content column is too narrow for both previews.

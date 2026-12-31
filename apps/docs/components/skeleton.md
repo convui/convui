@@ -17,20 +17,6 @@ const values = ref(initialValues(controls))
 Loading placeholder with a soft opacity pulse — matching Figma
 [Primitives / Skeleton](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-134).
 
-## Usage
-
-```vue
-<script setup lang="ts">
-import { Skeleton } from '@convui/ui'
-
-defineProps<{ loading: boolean }>()
-</script>
-
-<template>
-  <Skeleton v-if="loading" :lines="3" title label="Loading the conversation" />
-</template>
-```
-
 ## Playground
 
 <PropsPlayground v-model="values" component="Skeleton" :controls="controls" direction="column">
@@ -69,7 +55,21 @@ component hooks to match the content being loaded:
 Opacity only, 1 → 0.6 → 1 over `--convui-duration-skeleton` (1800ms, ease-in-out). No
 shimmer or moving gradient. Under `prefers-reduced-motion` the pulse stops and the bars
 stay solid; `animated: false` stops it on demand. See
-[Foundations · Motion](../design-system/foundations#motion).
+[Foundations · Motion](../design-system/motion).
+
+## Usage
+
+```vue
+<script setup lang="ts">
+import { Skeleton } from '@convui/ui'
+
+defineProps<{ loading: boolean }>()
+</script>
+
+<template>
+  <Skeleton v-if="loading" :lines="3" title label="Loading the conversation" />
+</template>
+```
 
 ## API
 

@@ -8,6 +8,7 @@ const items: readonly MenuItem[] = [
 ]
 const open = ref(false)
 const menu = ref<InstanceType<typeof Menu> | null>(null)
+const trigger = ref<HTMLElement | null>(null)
 
 async function toggle(): Promise<void> {
   open.value = !open.value
@@ -17,26 +18,28 @@ async function toggle(): Promise<void> {
   }
 }
 
-function onSelect(value: string): void {
+function close(): void {
   open.value = false
-  void value
+  trigger.value?.querySelector('button')?.focus()
 }
 </script>
 
 <template>
-  <IconButton
-    label="Message actions"
-    icon="chevron-right"
-    has-popup="menu"
-    :expanded="open"
-    @click="toggle"
-  />
+  <span ref="trigger">
+    <IconButton
+      label="Message actions"
+      icon="chevron-right"
+      has-popup="menu"
+      :expanded="open"
+      @click="toggle"
+    />
+  </span>
   <Menu
     v-if="open"
     ref="menu"
     :items="items"
     label="Message actions"
-    @select="onSelect"
-    @close="open = false"
+    @select="close"
+    @close="close"
   />
 </template>
