@@ -15,10 +15,12 @@ convui turns structured AI responses into interactive, composable, accessible in
 
 ## Quick start
 
+Requirements: Node.js >= 22, pnpm 11+.
+
 ```bash
 pnpm install
 pnpm build
-pnpm dev        # playground
+pnpm dev        # playground (:5173) + docs (:5174, also at /docs/)
 pnpm test
 pnpm typecheck
 pnpm lint
@@ -61,4 +63,4 @@ Functional examples (compiled package entrypoints): [`examples/`](./examples/).
 
 ## License
 
-MIT for the library. Font family licensing is handled separately.
+MIT for the library code. `@convui/ui` also ships the Convui Organic font files, which are licensed under the SIL Open Font License 1.1 (see `packages/ui/src/assets/fonts/OFL.txt`); its package license is `MIT AND OFL-1.1`.

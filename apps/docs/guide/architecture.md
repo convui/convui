@@ -63,7 +63,7 @@ Actions requested by the model are never executed automatically. The host applic
 - Slots, class hooks, and replaceable components
 - Accessibility: keyboard navigation, labels, reduced motion
 
-Brand identity (Ardósia palette, Convui Organic) is used in docs and playground only. Component themes use semantic tokens and are opt-in / scoped.
+Components consume semantic tokens only. The package ships the default themes (`themes/default.css`, `themes/dark.css`), built on the Ardósia primitive palette (`themes/primitives.css`), and the Convui Organic font as an opt-in entrypoint (`fonts.css`, licensed under OFL-1.1). Themes are opt-in / scoped; hosts can override every semantic token.
 
 ## Dependency rules
 
@@ -77,7 +77,9 @@ protocol  ←  core  ←  vue  ←  ui
 - Protocol is the lowest layer
 - Core depends only on protocol
 - Vue depends on core + protocol
-- UI depends on vue abstractions + protocol
+- UI depends on vue + core (`defineBlock` for generative blocks) + protocol
+- Between published packages these are `peerDependencies`, so an application installs one copy of each (provide/inject keys and the default block component registry live in `@convui/vue`). `vue` and `zod` are peers as well. The four packages are versioned and released together.
+- Protocol and core are framework- and DOM-free: ESLint forbids Vue / UI imports and browser-only globals there, and their typecheck has no DOM lib.
 
 ## Security model
 
@@ -99,7 +101,6 @@ Transports emit typed streaming events (validated). The engine applies ordered u
 - **Transport** — HTTP/SSE/NDJSON/WebSocket/mocks behind one interface
 - Guides: [Public API](./public-api), [Custom blocks](./custom-blocks), [Custom actions](./custom-actions), [Custom transports](./custom-transports), [Vue integration](./vue-integration), [TypeScript](./typescript)
 - Planned later: Nuxt module, charts package, React/Svelte adapters, devtools
-
 
 ## SSR
 

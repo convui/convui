@@ -7,3 +7,8 @@ pnpm-lock.yaml
 !docs/**/*.md
 !README.md
 !CONTRIBUTING.md
+!packages/*/README.md
+# docs/*.md guides are symlinks (Prettier skips symlinks), so check their targets directly.
+# Guides are being brought under the check one by one; extend to !apps/docs/**/*.md once all pass.
+!apps/docs/guide/architecture.md
+!apps/docs/guide/roadmap.md
