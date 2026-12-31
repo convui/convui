@@ -2757,3 +2757,1155 @@
     opacity: 0.55;
   }
 }
+
+/* ── Generative blocks (F06) ─────────────────────────────────────── */
+
+.convui-gblock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--convui-space-4);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-lg);
+  background: var(--convui-surface);
+  color: var(--convui-foreground);
+}
+
+.convui-gblock__fallback {
+  margin: 0;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.convui-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Figma Generative titles — Convui/h3 22/28 SemiBold */
+.convui-gblock-entity-card__title,
+.convui-gblock-chart__title,
+.convui-gblock-references__title,
+.convui-gblock-steps__title,
+.convui-gblock-schedule__title,
+.convui-gblock-form__title,
+.convui-gblock-choice__title,
+.convui-gblock-attachment__title,
+.convui-gblock-approval__title,
+.convui-gblock-data-table__title,
+.convui-gblock-custom-renderer__title {
+  margin: 0;
+  font-size: var(--convui-font-size-h3);
+  font-weight: var(--convui-font-weight-semibold);
+  line-height: var(--convui-line-height-h3);
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-entity-card__subtitle,
+.convui-gblock-chart__subtitle,
+.convui-gblock-form__desc,
+.convui-gblock-choice__desc,
+.convui-gblock-attachment__desc,
+.convui-gblock-attachment__hint,
+.convui-gblock-custom-renderer__desc,
+.convui-gblock-custom-renderer__note,
+.convui-gblock-chart__summary,
+.convui-gblock-steps__progress,
+.convui-gblock-references__helper,
+.convui-gblock-data-table__summary,
+.convui-gblock-schedule__month {
+  margin: 0;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+  overflow-wrap: anywhere;
+}
+
+/* Approval body copy is Convui/body (17/26), not muted small. */
+.convui-gblock-approval__message {
+  margin: 0;
+  color: var(--convui-foreground);
+  font-size: var(--convui-font-size-body);
+  font-weight: var(--convui-font-weight-regular, 400);
+  line-height: var(--convui-line-height-body);
+  overflow-wrap: anywhere;
+}
+
+/* EntityCard — Figma 34:10 / 34:30 */
+.convui-gblock-entity-card__header {
+  display: flex;
+  gap: var(--convui-space-3);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-gblock-entity-card__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--convui-foreground);
+}
+
+.convui-gblock-entity-card__titles {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--convui-space-1);
+  min-width: 0;
+}
+
+.convui-gblock-entity-card__divider {
+  width: 100%;
+  height: var(--convui-border-width);
+  background: var(--convui-border);
+}
+
+.convui-gblock-entity-card__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+  margin: 0;
+  width: 100%;
+}
+
+.convui-gblock-entity-card__field {
+  display: flex;
+  gap: var(--convui-space-2);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-gblock-entity-card__field dt {
+  flex: 1 1 17.5rem; /* ~280px label column — Figma 34:20 */
+  margin: 0;
+  min-width: 0;
+  max-width: 17.5rem;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-entity-card__field dd {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--convui-foreground);
+  font-size: var(--convui-font-size-sm); /* 15/20 SemiBold */
+  font-weight: var(--convui-font-weight-semibold);
+  line-height: 1.333;
+  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+
+.convui-gblock-entity-card__actions,
+.convui-gblock-form__actions,
+.convui-gblock-approval__actions,
+.convui-gblock-attachment__actions,
+.convui-gblock-choice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--convui-space-2);
+  align-items: center;
+}
+
+.convui-gblock-entity-card__action {
+  width: 10rem; /* 160px — Figma action chip */
+  min-width: 10rem;
+}
+
+.convui-gblock-chart__header,
+.convui-gblock-schedule__header,
+.convui-gblock-approval__header,
+.convui-gblock-custom-renderer__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-1);
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-gblock-approval__header {
+  flex-direction: row;
+  gap: var(--convui-space-2);
+  align-items: center;
+}
+
+/* Chart — Figma 34:52: value above bar, day below; track 126px */
+.convui-gblock-chart__visual {
+  display: flex;
+  gap: var(--convui-space-3);
+  align-items: flex-end;
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-gblock-chart__col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--convui-space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.convui-gblock-chart__value {
+  color: var(--convui-foreground);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+  white-space: nowrap;
+}
+
+.convui-gblock-chart__track {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 3rem;
+  height: 7.875rem; /* 126px — Figma max bar */
+}
+
+.convui-gblock-chart__bar {
+  width: 3rem; /* 48px */
+  border-radius: var(--convui-radius-md); /* 8px */
+  background: var(--convui-primary);
+}
+
+.convui-gblock-chart__day {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.convui-gblock-chart__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--convui-font-size-sm);
+}
+
+.convui-gblock-chart__table th,
+.convui-gblock-chart__table td {
+  padding: var(--convui-space-1) var(--convui-space-2);
+  border-bottom: var(--convui-border-width) solid var(--convui-border);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-references__list,
+.convui-gblock-steps__list,
+.convui-gblock-schedule__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.convui-gblock-references__item,
+.convui-gblock-schedule__item {
+  display: flex;
+  gap: var(--convui-space-3);
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--convui-space-3);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-background);
+}
+
+.convui-gblock-references__index {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 1.875rem; /* 30px */
+  padding: var(--convui-space-1);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-surface);
+  color: var(--convui-foreground);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+}
+
+.convui-gblock-references__item-body,
+.convui-gblock-schedule__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--convui-space-1);
+  min-width: 0;
+}
+
+.convui-gblock-references__link {
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-references__link:hover .convui-gblock-references__item-title {
+  text-decoration: underline;
+}
+
+.convui-gblock-references__item-title,
+.convui-gblock-schedule__item-title,
+.convui-gblock-steps__label {
+  font-size: var(--convui-font-size-sm);
+  font-weight: var(--convui-font-weight-semibold);
+  line-height: 1.333;
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-references__meta,
+.convui-gblock-references__desc,
+.convui-gblock-references__source,
+.convui-gblock-schedule__when,
+.convui-gblock-schedule__meta,
+.convui-gblock-schedule__tz {
+  margin: 0;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-references__chevron {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--convui-foreground);
+}
+
+/* Steps — Figma 34:251: 32px markers, status text */
+.convui-gblock-steps__item {
+  display: flex;
+  gap: var(--convui-space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.convui-gblock-steps__marker {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 2rem; /* 32px */
+  height: 2rem;
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: 999px; /* circular — Figma 34:251 */
+  background: var(--convui-background);
+  color: var(--convui-muted);
+}
+
+.convui-gblock-steps__number {
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+}
+
+.convui-gblock-steps__item[data-step-status='complete'] .convui-gblock-steps__marker {
+  background: var(--convui-success-surface);
+  color: var(--convui-success, var(--convui-foreground));
+}
+
+.convui-gblock-steps__item[data-step-status='current'] .convui-gblock-steps__marker {
+  background: var(--convui-primary);
+  color: var(--convui-primary-foreground);
+}
+
+.convui-gblock-steps__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-1);
+  min-width: 0;
+}
+
+.convui-gblock-steps__status {
+  margin: 0;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+}
+
+.convui-gblock-steps__status[data-step-status='complete'] {
+  color: var(--convui-success, var(--convui-foreground));
+}
+
+.convui-gblock-schedule__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--convui-muted);
+}
+
+.convui-gblock-form__fields,
+.convui-gblock-choice__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+}
+
+.convui-gblock-choice__invalid {
+  margin: 0;
+  color: var(--convui-danger);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+  overflow-wrap: anywhere;
+}
+
+/* Attachment — Figma 34:171/184/199/214 panel states */
+.convui-gblock-attachment__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--convui-space-4);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-lg);
+  background: var(--convui-background);
+}
+
+.convui-gblock-attachment__file-row {
+  display: flex;
+  gap: var(--convui-space-2);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-gblock-attachment__file-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--convui-foreground);
+}
+
+.convui-gblock-attachment[data-attachment-state='ready'] .convui-gblock-attachment__file-icon {
+  color: var(--convui-success, var(--convui-foreground));
+}
+
+.convui-gblock-attachment[data-attachment-state='failed'] .convui-gblock-attachment__file-icon {
+  color: var(--convui-danger);
+}
+
+.convui-gblock-attachment__file-name {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--convui-foreground);
+  font-size: var(--convui-font-size-body);
+  font-weight: var(--convui-font-weight-regular, 400);
+  line-height: var(--convui-line-height-body);
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-attachment__progress {
+  width: 100%;
+  height: 0.5rem; /* 8px */
+  overflow: hidden;
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-border);
+}
+
+.convui-gblock-attachment__progress-bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--convui-primary);
+}
+
+.convui-gblock-attachment__hint--danger {
+  color: var(--convui-danger);
+}
+
+/* Choice — Figma 34:129: background option chips */
+.convui-gblock-choice__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-1);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--convui-space-3);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-background);
+}
+
+.convui-gblock-choice__row .convui-selection {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  gap: var(--convui-space-3);
+}
+
+.convui-gblock-choice__row .convui-selection:hover:not(.convui-selection--disabled) {
+  background: transparent;
+}
+
+.convui-gblock-choice__option-desc {
+  margin: 0;
+  padding-inline-start: calc(1.5rem + var(--convui-space-3));
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-choice__actions,
+.convui-gblock-schedule__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--convui-space-2);
+}
+
+.convui-gblock-approval__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--convui-primary);
+}
+
+.convui-gblock-approval__icon[data-approval-icon='approved'] {
+  color: var(--convui-success, var(--convui-primary));
+}
+
+.convui-gblock-approval__icon[data-approval-icon='rejected'] {
+  color: var(--convui-muted);
+}
+
+.convui-gblock-approval__header {
+  justify-content: flex-start;
+}
+
+.convui-gblock-approval__result {
+  margin: 0;
+  font-size: var(--convui-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-approval__result--success {
+  color: var(--convui-success, var(--convui-foreground));
+}
+
+.convui-gblock-approval__result--muted {
+  color: var(--convui-muted);
+}
+
+.convui-gblock-approval__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--convui-space-3);
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-background);
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-approval__detail-code {
+  font-family: var(--convui-font-mono, ui-monospace, monospace);
+  font-size: 0.875rem; /* 14/22 code */
+  line-height: 1.571;
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-approval__detail-meta {
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+}
+
+.convui-gblock-form__success {
+  display: flex;
+  gap: var(--convui-space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--convui-success, var(--convui-foreground));
+  font-size: var(--convui-font-size-body);
+  font-weight: var(--convui-font-weight-regular, 400);
+  line-height: var(--convui-line-height-body);
+}
+
+.convui-gblock-form__success .convui-icon {
+  flex-shrink: 0;
+  color: var(--convui-success, var(--convui-foreground));
+}
+
+.convui-gblock-schedule__desc {
+  margin: 0;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+  overflow-wrap: anywhere;
+}
+
+/* Figma Schedule master 34:325 is 480px; keep fluid below that. */
+.convui-gblock-schedule {
+  max-width: 30rem;
+}
+
+.convui-gblock-schedule__calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-1);
+  min-width: 0;
+}
+
+/* 7 equal columns ≈ 60px at 448 content width (480 card − 16×2 padding). */
+.convui-gblock-schedule__weekdays,
+.convui-gblock-schedule__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--convui-space-1); /* 4px — Figma Schedule 34:325 */
+  width: 100%;
+}
+
+.convui-gblock-schedule__weekday {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: var(--convui-space-1);
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+  text-align: center;
+}
+
+.convui-gblock-schedule__day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 2.5rem; /* Figma day cells ~60×60 at 480 card; fluid via aspect-ratio */
+  padding: var(--convui-space-2);
+  border: none;
+  border-radius: var(--convui-radius-md);
+  background: transparent;
+  color: var(--convui-muted);
+  font: inherit;
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+  text-align: center;
+  cursor: pointer;
+}
+
+.convui-gblock-schedule__day[data-available='true']:not([data-selected='true']) {
+  background: var(--convui-background);
+  color: var(--convui-foreground);
+}
+
+.convui-gblock-schedule__day:hover:not(:disabled):not([data-selected='true']) {
+  background: color-mix(in srgb, var(--convui-border) 35%, var(--convui-background));
+}
+
+.convui-gblock-schedule__day:focus-visible {
+  outline: 2px solid var(--convui-focus-ring, var(--convui-primary));
+  outline-offset: 2px;
+}
+
+.convui-gblock-schedule__day[data-selected='true'] {
+  background: var(--convui-primary);
+  color: var(--convui-primary-foreground);
+}
+
+.convui-gblock-schedule__day:disabled,
+.convui-gblock-schedule__day[data-available='false'] {
+  background: transparent;
+  color: var(--convui-muted);
+  cursor: not-allowed;
+}
+
+.convui-gblock-schedule__day[data-empty='true'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.convui-gblock-schedule__times {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+  padding-top: var(--convui-space-3);
+  border-top: var(--convui-border-width) solid var(--convui-border);
+}
+
+.convui-gblock-schedule__times-label {
+  margin: 0;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+}
+
+.convui-gblock-schedule__time-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--convui-space-2);
+}
+
+.convui-gblock-schedule__time {
+  box-sizing: border-box;
+  min-width: 5rem;
+  padding: var(--convui-space-3);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-surface);
+  color: var(--convui-foreground);
+  font: inherit;
+  font-size: var(--convui-font-size-sm);
+  font-weight: var(--convui-font-weight-semibold);
+  line-height: 1.333;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.convui-gblock-schedule__time:hover:not(:disabled):not([data-selected='true']) {
+  background: var(--convui-action-subtle-hover, var(--convui-background));
+}
+
+.convui-gblock-schedule__time:focus-visible {
+  outline: 2px solid var(--convui-focus-ring, var(--convui-primary));
+  outline-offset: 2px;
+}
+
+.convui-gblock-schedule__time[data-selected='true'] {
+  border-color: transparent;
+  background: var(--convui-primary);
+  color: var(--convui-primary-foreground);
+}
+
+.convui-gblock-schedule__time:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.convui-gblock-data-table__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--convui-space-2);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-gblock-data-table__toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--convui-space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.convui-gblock-data-table__pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--convui-space-2);
+  align-items: center;
+  width: 100%;
+}
+
+.convui-gblock-data-table__page-label {
+  flex: 1 1 auto;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+}
+
+.convui-gblock-data-table__divider {
+  width: 100%;
+  height: var(--convui-border-width);
+  background: var(--convui-border);
+}
+
+.convui-gblock-data-table__wrap {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.convui-gblock-data-table__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.convui-gblock-data-table__table caption {
+  caption-side: bottom;
+  padding: var(--convui-space-2) 0;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  text-align: start;
+}
+
+.convui-gblock-data-table__table th,
+.convui-gblock-data-table__table td {
+  padding: var(--convui-space-2) 0;
+  border-bottom: var(--convui-border-width) solid var(--convui-border);
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.convui-gblock-data-table__table th {
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+}
+
+.convui-gblock-data-table__table td {
+  color: var(--convui-foreground);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small, 1.46154);
+}
+
+.convui-gblock-data-table__table td[data-col='0'] {
+  font-size: var(--convui-font-size-body);
+  font-weight: var(--convui-font-weight-regular, 400);
+  line-height: var(--convui-line-height-body);
+}
+
+.convui-gblock-data-table__table tr:last-child td {
+  border-bottom: none;
+}
+
+.convui-gblock-data-table__status {
+  font-weight: var(--convui-font-weight-medium);
+}
+
+.convui-gblock-data-table__status--success {
+  color: var(--convui-success, var(--convui-primary));
+}
+
+.convui-gblock-data-table__status--warning {
+  color: var(--convui-warning, var(--convui-foreground));
+}
+
+.convui-gblock-data-table__status--danger {
+  color: var(--convui-danger);
+}
+
+.convui-gblock-data-table__status--muted {
+  color: var(--convui-muted);
+}
+
+.convui-gblock-data-table__status--info {
+  color: var(--convui-primary);
+}
+
+.convui-gblock-custom-renderer__preview {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--convui-space-3);
+  overflow: auto;
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+  background: var(--convui-background);
+  color: var(--convui-foreground);
+  font-family: var(--convui-font-mono, ui-monospace, monospace);
+  font-size: 0.875rem;
+  line-height: 1.571;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Generative block skeletons (Figma 105:1499) — pulse tokens shared with PBS. */
+.convui-generative-block-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--convui-space-4);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-lg);
+  background: var(--convui-surface);
+}
+
+.convui-gbs__bone {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  max-width: 100%;
+  border-radius: var(--convui-skeleton-radius, var(--convui-radius-md));
+  background: var(--convui-skeleton-surface);
+  animation: convui-skeleton-pulse var(--convui-duration-skeleton) var(--convui-easing-in-out)
+    infinite;
+}
+
+.convui-generative-block-skeleton--static .convui-gbs__bone {
+  animation: none;
+}
+
+.convui-gbs__bone--line {
+  width: 100%;
+  height: 0.75rem;
+}
+
+.convui-gbs__bone--title {
+  width: var(--convui-skeleton-title-width, 55%);
+  height: 0.875rem;
+}
+
+.convui-gbs__bone--short {
+  width: var(--convui-skeleton-last-line-width, 68%);
+}
+
+.convui-gbs__bone--mid {
+  width: 72%;
+}
+
+.convui-gbs__bone--fill {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.convui-gbs__bone--field {
+  width: 100%;
+  height: 2.5rem;
+}
+
+.convui-gbs__bone--button-sm {
+  flex: 0 0 auto;
+  width: 8.125rem;
+  height: 1.75rem;
+}
+
+.convui-gbs__bone--radio,
+.convui-gbs__bone--marker,
+.convui-gbs__bone--icon {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  margin-top: 0.125rem;
+}
+
+.convui-gbs__bone--marker {
+  width: 2rem; /* match Steps 32px markers */
+  height: 2rem;
+  margin-top: 0;
+  border-radius: 999px;
+}
+
+.convui-gbs__bone--index {
+  flex: 0 0 auto;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: var(--convui-radius-md);
+}
+
+.convui-gbs__bone--chevron {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.25rem;
+  border-radius: var(--convui-radius-sm);
+}
+
+.convui-gbs__bone--divider {
+  width: 100%;
+  height: var(--convui-border-width);
+  border-radius: 0;
+}
+
+.convui-gbs__bone--label {
+  flex: 1 1 10rem;
+  max-width: 17.5rem;
+  min-width: 0;
+}
+
+.convui-gbs__bone--value {
+  flex: 0 0 5rem;
+  width: 5rem;
+}
+
+.convui-gbs__bone--panel {
+  width: 100%;
+  height: 3.5rem;
+}
+
+.convui-gbs__bone--cell {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 0.75rem;
+}
+
+.convui-gbs__bone--chip {
+  flex: 0 0 auto;
+  width: 4.5rem;
+  height: 1.75rem;
+}
+
+.convui-gbs__bone--toolbar-meta {
+  margin-inline-start: auto;
+  width: 6.5rem;
+}
+
+.convui-gbs__bone--weekday {
+  width: 100%;
+  height: 0.75rem;
+}
+
+.convui-gbs__bone--day {
+  width: 100%;
+  height: 1.75rem;
+}
+
+.convui-gbs__bone--bar-v {
+  flex: 1 1 0;
+  width: 100%;
+  max-width: 2rem;
+  min-width: 0;
+  margin-top: auto;
+  border-radius: var(--convui-radius-sm) var(--convui-radius-sm) 0 0;
+}
+
+.convui-gbs__chart {
+  display: flex;
+  gap: var(--convui-space-2);
+  align-items: flex-end;
+  min-height: 7.875rem; /* match Chart track 126px */
+  width: 100%;
+}
+
+.convui-gbs__actions,
+.convui-gbs__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--convui-space-2);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-gbs__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--convui-space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-gbs__stack {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--convui-space-1);
+  min-width: 0;
+}
+
+.convui-gbs__stack--fill {
+  flex: 1 1 auto;
+}
+
+.convui-gbs__field-row {
+  display: flex;
+  gap: var(--convui-space-2);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.convui-gbs__card-row,
+.convui-gbs__dropzone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-2);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--convui-space-3);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+}
+
+.convui-gbs__dropzone {
+  align-items: center;
+  border-style: dashed;
+}
+
+.convui-gbs__weekdays,
+.convui-gbs__cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--convui-space-1);
+  width: 100%;
+}
+
+.convui-gbs__table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--convui-space-3);
+  border: var(--convui-border-width) solid var(--convui-border);
+  border-radius: var(--convui-radius-md);
+}
+
+.convui-gbs__table-row {
+  display: flex;
+  gap: var(--convui-space-3);
+  width: 100%;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .convui-gblock-attachment__progress-bar {
+    transition: none;
+  }
+
+  .convui-gbs__bone {
+    animation: none;
+  }
+}

@@ -27,9 +27,10 @@
 | F04.2.1 | Targeted review fixes: MessageList scroll, attachment progress, Exposed APIs, Composer a11y, docs/playground | Implemented (pending visual approval) |
 | F04.3 | Playground V2 shell, compositions, FloatingConversation public API, VitePress sync | Implemented (pending visual approval) |
 | F04.3.1 | Visual review fixes + FloatingConversation library component + ErrorState integration | Implemented (pending visual approval) |
-| F05 | Protocol Blocks visual/a11y/docs maturity (existing 11 renderers) | Implemented (pending visual approval) |
-| F05.1 | Protocol Blocks stabilization: fetch-loading lifecycle, MessageActions/Suggestions phase, ProtocolBlockSkeleton geometry, docs | Implemented (pending visual approval) |
-| F05.1.1 | Targeted fixes: FloatingConversation pointer pass-through, fetch-loading generation ownership | Implemented (pending visual approval) |
+| F05 | Protocol Blocks visual/a11y/docs maturity (existing 11 renderers) | Approved (Done with visual approval) |
+| F05.1 | Protocol Blocks stabilization: fetch-loading lifecycle, MessageActions/Suggestions phase, ProtocolBlockSkeleton geometry, docs | Approved (Done with visual approval) |
+| F05.1.1 | Targeted fixes: FloatingConversation pointer pass-through, fetch-loading generation ownership | Approved (Done with visual approval) |
+| F06 | Generative Blocks (`type: 'custom'` + `registerGenerativeBlocks`) UI, schemas, VitePress catalog | Implemented (pending review and visual approval) |
 
 ### Generated UI declarations (evaluated in F04 Primitives)
 

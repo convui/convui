@@ -45,6 +45,8 @@ export { default as Menu } from './components/Menu.vue'
 export { default as Skeleton } from './components/Skeleton.vue'
 export { default as ProtocolBlockSkeleton } from './components/ProtocolBlockSkeleton.vue'
 export type { ProtocolBlockSkeletonKind } from './components/ProtocolBlockSkeleton.vue'
+export { default as GenerativeBlockSkeleton } from './components/GenerativeBlockSkeleton.vue'
+export type { GenerativeBlockSkeletonKind } from './components/GenerativeBlockSkeleton.vue'
 export { default as Icon } from './components/Icon.vue'
 
 export { default as MessageBubble } from './components/MessageBubble.vue'
@@ -73,6 +75,57 @@ export { default as ActionsBlock } from './blocks/ActionsBlock.vue'
 export { default as ConfirmationBlock } from './blocks/ConfirmationBlock.vue'
 export { default as FallbackBlock } from './blocks/FallbackBlock.vue'
 export { default as CustomBlock } from './blocks/CustomBlock.vue'
+
+export { GENERATIVE_BLOCK_NAMES, isGenerativeBlockName } from './generative/names'
+export type { GenerativeBlockName } from './generative/names'
+export {
+  generativeSchemas,
+  entityCardSchema,
+  chartSchema,
+  formSchema,
+  choiceSchema,
+  attachmentSchema,
+  referencesSchema,
+  stepsSchema,
+  approvalSchema,
+  scheduleSchema,
+  dataTableSchema,
+  customRendererSchema,
+} from './generative/schemas'
+export type {
+  EntityCardPayload,
+  ChartPayload,
+  FormPayload,
+  ChoicePayload,
+  AttachmentPayload,
+  ReferencesPayload,
+  StepsPayload,
+  ApprovalPayload,
+  SchedulePayload,
+  DataTablePayload,
+  CustomRendererPayload,
+  GenerativePayloadMap,
+} from './generative/schemas'
+export { parseGenerativePayload } from './generative/parse'
+export type {
+  ParseGenerativeResult,
+  ParseGenerativeSuccess,
+  ParseGenerativeFailure,
+} from './generative/parse'
+export { registerGenerativeBlocks } from './generative/registerGenerativeBlocks'
+export type { RegisterGenerativeBlocksOptions } from './generative/registerGenerativeBlocks'
+
+export { default as EntityCard } from './generative/EntityCard.vue'
+export { default as Chart } from './generative/Chart.vue'
+export { default as Form } from './generative/Form.vue'
+export { default as Choice } from './generative/Choice.vue'
+export { default as AttachmentBlock } from './generative/AttachmentBlock.vue'
+export { default as References } from './generative/References.vue'
+export { default as Steps } from './generative/Steps.vue'
+export { default as Approval } from './generative/Approval.vue'
+export { default as Schedule } from './generative/Schedule.vue'
+export { default as DataTable } from './generative/DataTable.vue'
+export { default as CustomRenderer } from './generative/CustomRenderer.vue'
 
 export { parseSafeMarkdown } from './utils/safeMarkdown'
 export type { MdBlock, MdInline } from './utils/safeMarkdown'

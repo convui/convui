@@ -2,7 +2,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { ProtocolBlockSkeleton, Skeleton } from '@convui/ui'
+import { GenerativeBlockSkeleton, ProtocolBlockSkeleton, Skeleton } from '@convui/ui'
 import { initialValues } from '../.vitepress/theme/playground'
 
 const controls = [
@@ -189,3 +189,63 @@ import { ProtocolBlockSkeleton } from '@convui/ui'
 | `label` | `string` | `'Loading blocks'` | Accessible name of the single status region |
 
 Full taxonomy: [Protocol Blocks overview](/design-system/protocol-blocks#loading-placeholders).
+
+## Generative Blocks {#generative-blocks}
+
+Generative UI also uses **host-controlled** fetch loading. There is no
+`loading` field on generative payloads. Use `GenerativeBlockSkeleton` for
+recommended geometry per generative `data.name` (Figma
+[Skeleton / Generative Blocks](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=105-1499)).
+Bones reuse the same skeleton surface tokens and 1800ms opacity pulse as
+[ProtocolBlockSkeleton](#protocol-blocks); `prefers-reduced-motion` and
+`animated: false` keep them static.
+
+### Variant catalogue (Light / Dark)
+
+<ThemeCompare direction="column">
+  <div class="convui-demo__stack" role="group" aria-label="GenerativeBlockSkeleton variants">
+    <p class="convui-demo__meta">entity-card</p>
+    <GenerativeBlockSkeleton kind="entity-card" label="Loading entity card" />
+    <p class="convui-demo__meta">chart</p>
+    <GenerativeBlockSkeleton kind="chart" label="Loading chart" />
+    <p class="convui-demo__meta">form</p>
+    <GenerativeBlockSkeleton kind="form" label="Loading form" />
+    <p class="convui-demo__meta">choice</p>
+    <GenerativeBlockSkeleton kind="choice" label="Loading choice" />
+    <p class="convui-demo__meta">attachment</p>
+    <GenerativeBlockSkeleton kind="attachment" label="Loading attachment" />
+    <p class="convui-demo__meta">references</p>
+    <GenerativeBlockSkeleton kind="references" label="Loading references" />
+    <p class="convui-demo__meta">steps</p>
+    <GenerativeBlockSkeleton kind="steps" label="Loading steps" />
+    <p class="convui-demo__meta">approval</p>
+    <GenerativeBlockSkeleton kind="approval" label="Loading approval" />
+    <p class="convui-demo__meta">schedule</p>
+    <GenerativeBlockSkeleton kind="schedule" label="Loading schedule" />
+    <p class="convui-demo__meta">data-table</p>
+    <GenerativeBlockSkeleton kind="data-table" label="Loading data table" />
+    <p class="convui-demo__meta">custom-renderer</p>
+    <GenerativeBlockSkeleton kind="custom-renderer" label="Loading custom renderer" />
+  </div>
+</ThemeCompare>
+
+```vue
+<script setup lang="ts">
+import { GenerativeBlockSkeleton } from '@convui/ui'
+</script>
+
+<template>
+  <GenerativeBlockSkeleton kind="entity-card" label="Loading entity card" />
+</template>
+```
+
+| Prop | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `kind` | Generative block name | `'entity-card'` | Sets placeholder geometry |
+| `animated` | `boolean` | `true` | 1800ms opacity pulse (off under reduced motion) |
+| `label` | `string` | `'Loading generative block'` | Accessible name of the single status region |
+
+Do **not** use these placeholders for form submit, approve/reject, or upload
+progress — those are live component / host states.
+
+Catalog: [Generative Blocks](/design-system/generative-blocks).

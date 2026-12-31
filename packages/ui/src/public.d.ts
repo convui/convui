@@ -8,6 +8,7 @@
  * Appearance is unchanged by these declarations.
  */
 /* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` mirrors Vue's DefineComponent defaults ("no emits / no slots / no bindings"); `Record<string, never>` would add index signatures to `$props`. */
+import type { BlockRegistry } from '@convui/core'
 import type {
   ActionItem,
   ActionsBlock as ActionsBlockModel,
@@ -25,6 +26,7 @@ import type {
   TextBlock as TextBlockModel,
 } from '@convui/protocol'
 import type { BlockComponentRegistry } from '@convui/vue'
+import type { z } from 'zod'
 import type {
   ComponentOptionsMixin,
   DefineComponent,
@@ -739,6 +741,276 @@ export declare const CustomBlock: ConvuiComponent<
   {},
   CustomBlockSlots
 >
+
+/** Generative UI (F06) — custom blocks via `type: 'custom'` + `data.name`. */
+export declare const GENERATIVE_BLOCK_NAMES: readonly [
+  'entity-card',
+  'chart',
+  'form',
+  'choice',
+  'attachment',
+  'references',
+  'steps',
+  'approval',
+  'schedule',
+  'data-table',
+  'custom-renderer',
+]
+export type GenerativeBlockName = (typeof GENERATIVE_BLOCK_NAMES)[number]
+export declare function isGenerativeBlockName(value: string): value is GenerativeBlockName
+
+export type EntityCardPayload = {
+  kind: 'project' | 'service'
+  title: string
+  subtitle?: string
+  fields: { label: string; value: string }[]
+  action?: { id: string; label: string }
+}
+export type ChartPayload = {
+  title: string
+  subtitle?: string
+  points: { label: string; value: number }[]
+  summary?: string
+  maxBars?: number
+}
+export type FormPayload = {
+  title: string
+  description?: string
+  fields: {
+    id: string
+    label: string
+    type?: 'text' | 'email'
+    value?: string
+    required?: boolean
+    disabled?: boolean
+  }[]
+  submitLabel?: string
+  cancelLabel?: string
+  doneLabel?: string
+  state?: 'ready' | 'invalid' | 'submitted'
+  errors?: Record<string, string>
+  successMessage?: string
+}
+export type ChoicePayload = {
+  title: string
+  description?: string
+  mode: 'single' | 'multiple'
+  options: { id: string; label: string; description?: string; disabled?: boolean }[]
+  selected?: string[]
+  continueLabel?: string
+  invalid?: boolean
+  invalidMessage?: string
+}
+export type AttachmentPayload = {
+  title?: string
+  description?: string
+  state: 'empty' | 'uploading' | 'ready' | 'failed'
+  items?: { id: string; name: string; sizeLabel?: string; progress?: number; error?: string }[]
+  acceptHint?: string
+  browseLabel?: string
+  emptyMessage?: string
+}
+export type ReferencesPayload = {
+  title?: string
+  /** Helper count line under the title (defaults to “N references used…”). */
+  helper?: string
+  items: { id?: string; title: string; description?: string; source?: string; url?: string }[]
+}
+export type StepsPayload = {
+  title?: string
+  /** Optional “Step N of M” override. */
+  progressLabel?: string
+  steps: {
+    id?: string
+    label: string
+    description?: string
+    status: 'pending' | 'current' | 'complete'
+  }[]
+}
+export type ApprovalPayload = {
+  state: 'pending' | 'approved' | 'rejected'
+  title: string
+  message?: string
+  detail?: {
+    code: string
+    meta?: string | Record<string, string | number | boolean>
+  }
+  approvedMessage?: string
+  rejectedMessage?: string
+  approveLabel?: string
+  rejectLabel?: string
+  doneLabel?: string
+  reviseLabel?: string
+  actionId?: string
+}
+export type SchedulePayload = {
+  title?: string
+  description?: string
+  timezoneLabel?: string
+  monthLabel?: string
+  weekdays?: string[]
+  days?: { date: string; label: string; available?: boolean; selected?: boolean }[]
+  times?: { id: string; label: string; selected?: boolean; disabled?: boolean }[]
+  timesLabel?: string
+  confirmLabel?: string
+  items?: { id?: string; title: string; whenLabel: string; meta?: string }[]
+  emptyMessage?: string
+}
+export type DataTablePayload = {
+  title?: string
+  columns: string[]
+  rows: (string | number | boolean | null)[][]
+  caption?: string
+  resultSummary?: string
+  filterLabel?: string
+  sortLabel?: string
+  filters?: { id: string; label: string }[]
+  pageLabel?: string
+  hasNext?: boolean
+  nextLabel?: string
+  statusTokens?: Record<string, 'success' | 'warning' | 'danger' | 'muted' | 'info'>
+}
+export type CustomRendererPayload = {
+  title?: string
+  description?: string
+  name?: string
+  note?: string
+  preview?: string
+}
+
+export type GenerativePayloadMap = {
+  'entity-card': EntityCardPayload
+  chart: ChartPayload
+  form: FormPayload
+  choice: ChoicePayload
+  attachment: AttachmentPayload
+  references: ReferencesPayload
+  steps: StepsPayload
+  approval: ApprovalPayload
+  schedule: SchedulePayload
+  'data-table': DataTablePayload
+  'custom-renderer': CustomRendererPayload
+}
+
+export declare const entityCardSchema: z.ZodType<EntityCardPayload>
+export declare const chartSchema: z.ZodType<ChartPayload>
+export declare const formSchema: z.ZodType<FormPayload>
+export declare const choiceSchema: z.ZodType<ChoicePayload>
+export declare const attachmentSchema: z.ZodType<AttachmentPayload>
+export declare const referencesSchema: z.ZodType<ReferencesPayload>
+export declare const stepsSchema: z.ZodType<StepsPayload>
+export declare const approvalSchema: z.ZodType<ApprovalPayload>
+export declare const scheduleSchema: z.ZodType<SchedulePayload>
+export declare const dataTableSchema: z.ZodType<DataTablePayload>
+export declare const customRendererSchema: z.ZodType<CustomRendererPayload>
+export declare const generativeSchemas: {
+  readonly [K in GenerativeBlockName]: z.ZodType<GenerativePayloadMap[K]>
+}
+
+export type ParseGenerativeSuccess<TName extends GenerativeBlockName> = {
+  ok: true
+  data: GenerativePayloadMap[TName]
+}
+export type ParseGenerativeFailure = { ok: false; data: undefined }
+export type ParseGenerativeResult<TName extends GenerativeBlockName> =
+  ParseGenerativeSuccess<TName> | ParseGenerativeFailure
+
+export declare function parseGenerativePayload<TName extends GenerativeBlockName>(
+  name: TName,
+  payload: unknown,
+): ParseGenerativeResult<TName>
+
+export type RegisterGenerativeBlocksOptions = {
+  blockRegistry: BlockRegistry
+  blockComponents: BlockComponentRegistry
+  include?: readonly GenerativeBlockName[]
+}
+export declare function registerGenerativeBlocks(options: RegisterGenerativeBlocksOptions): void
+
+export type GenerativeBlockProps<TPayload> = {
+  block?: CustomBlockModel
+  data?: TPayload
+}
+
+export type EntityCardEmits = {
+  action: (id: string) => void
+}
+export declare const EntityCard: ConvuiComponent<
+  GenerativeBlockProps<EntityCardPayload>,
+  EntityCardEmits
+>
+
+export declare const Chart: ConvuiComponent<GenerativeBlockProps<ChartPayload>>
+
+export type FormEmits = {
+  submit: (values: Record<string, string>) => void
+  cancel: () => void
+  done: () => void
+  action: (item: ActionItem) => void
+}
+export declare const Form: ConvuiComponent<GenerativeBlockProps<FormPayload>, FormEmits>
+
+export type ChoiceEmits = {
+  'update:selected': (ids: string[]) => void
+  commit: (ids: string[]) => void
+}
+export declare const Choice: ConvuiComponent<GenerativeBlockProps<ChoicePayload>, ChoiceEmits>
+
+export type AttachmentBlockEmits = {
+  browse: () => void
+  cancel: () => void
+  retry: () => void
+  remove: (id: string) => void
+}
+export declare const AttachmentBlock: ConvuiComponent<
+  GenerativeBlockProps<AttachmentPayload>,
+  AttachmentBlockEmits
+>
+
+export declare const References: ConvuiComponent<GenerativeBlockProps<ReferencesPayload>>
+export declare const Steps: ConvuiComponent<GenerativeBlockProps<StepsPayload>>
+
+export type ApprovalEmits = {
+  approve: () => void
+  reject: () => void
+  confirm: () => void
+  cancel: () => void
+  done: () => void
+  revise: () => void
+}
+export declare const Approval: ConvuiComponent<GenerativeBlockProps<ApprovalPayload>, ApprovalEmits>
+
+export type ScheduleEmits = {
+  'select-date': (date: string) => void
+  'select-time': (id: string) => void
+  confirm: () => void
+}
+export declare const Schedule: ConvuiComponent<GenerativeBlockProps<SchedulePayload>, ScheduleEmits>
+
+export type DataTableEmits = {
+  filter: (id?: string) => void
+  sort: () => void
+  next: () => void
+}
+export declare const DataTable: ConvuiComponent<
+  GenerativeBlockProps<DataTablePayload>,
+  DataTableEmits
+>
+export declare const CustomRenderer: ConvuiComponent<GenerativeBlockProps<CustomRendererPayload>>
+
+/** Approximate geometry for host-controlled generative block fetch loading. */
+export type GenerativeBlockSkeletonKind = GenerativeBlockName
+
+export type GenerativeBlockSkeletonProps = {
+  /** Approximate geometry for the generative block that will replace this placeholder. */
+  kind?: GenerativeBlockSkeletonKind
+  /** Opacity pulse (1800ms). Always off under `prefers-reduced-motion`. */
+  animated?: boolean
+  /** Accessible name of the loading region. */
+  label?: string
+}
+/** Host-controlled fetch-loading geometry for generative blocks (no protocol schema field). */
+export declare const GenerativeBlockSkeleton: ConvuiComponent<GenerativeBlockSkeletonProps>
 
 export type MdInline =
   | { type: 'text'; value: string }

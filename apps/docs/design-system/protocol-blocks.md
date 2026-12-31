@@ -14,7 +14,8 @@ in this VitePress theme). `Message` / `BlockRenderer` then resolve types by
 until the maintainer reviews.
 
 **Related:** [Protocol guide](/guide/protocol) · [Custom blocks](/guide/custom-blocks) ·
-[Security](/guide/security) · [Message](/components/message)
+[Generative Blocks](/design-system/generative-blocks) · [Security](/guide/security) ·
+[Message](/components/message)
 
 ## Catalog
 

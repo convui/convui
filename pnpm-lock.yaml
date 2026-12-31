@@ -206,12 +206,18 @@ importers:
 
   packages/ui:
     dependencies:
+      '@convui/core':
+        specifier: workspace:*
+        version: link:../core
       '@convui/protocol':
         specifier: workspace:*
         version: link:../protocol
       '@convui/vue':
         specifier: workspace:*
         version: link:../vue
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: ^5.2.4

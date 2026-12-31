@@ -67,6 +67,28 @@ overview: [Protocol Blocks](../design-system/protocol-blocks). Maturity:
 | [FallbackBlock](./fallback-block) | `fallback` | Invalid / unknown stand-in |
 | [CustomBlock](./custom-block) | `custom` | Host extension (`name` + `payload`) |
 
+## Generative Blocks
+
+Opt-in generative UI registered with `registerGenerativeBlocks`. Every entry
+uses protocol `type: 'custom'` and a generative `data.name`. Catalog overview:
+[Generative Blocks](../design-system/generative-blocks). Maturity:
+**Implemented** (pending review and visual approval).
+
+| Component | `data.name` | Purpose |
+| --- | --- | --- |
+| [EntityCard](./entity-card) | `entity-card` | Project / service summary card |
+| [Chart](./chart) | `chart` | Simple bar chart + table |
+| [Form](./form-block) | `form` | Text / email form shell |
+| [Choice](./choice) | `choice` | Single / multiple selection |
+| [AttachmentBlock](./attachment-block) | `attachment` | Attachment list states |
+| [References](./references) | `references` | Citation / source list |
+| [Steps](./steps) | `steps` | Ordered progress steps |
+| [Approval](./approval) | `approval` | Approve / reject panel |
+| [Schedule](./schedule) | `schedule` | Calendar date/time picker (list fallback) |
+| [DataTable](./data-table) | `data-table` | Generative table |
+| [CustomRenderer](./custom-renderer) | `custom-renderer` | Extension shell |
+| [Skeleton · Generative](./skeleton#generative-blocks) | — | Host fetch-loading mapping |
+
 ## Design notes
 
 - Semantic tokens only — no hardcoded brand API on components

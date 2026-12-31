@@ -78,6 +78,22 @@ const protocolBlockItems = [
   { text: 'CustomBlock', link: '/components/custom-block' },
 ]
 
+const generativeBlockItems = [
+  { text: 'Overview', link: '/design-system/generative-blocks' },
+  { text: 'EntityCard', link: '/components/entity-card' },
+  { text: 'Chart', link: '/components/chart' },
+  { text: 'Form', link: '/components/form-block' },
+  { text: 'Choice', link: '/components/choice' },
+  { text: 'Attachment', link: '/components/attachment-block' },
+  { text: 'References', link: '/components/references' },
+  { text: 'Steps', link: '/components/steps' },
+  { text: 'Approval', link: '/components/approval' },
+  { text: 'Schedule', link: '/components/schedule' },
+  { text: 'DataTable', link: '/components/data-table' },
+  { text: 'CustomRenderer', link: '/components/custom-renderer' },
+  { text: 'Skeleton (generative)', link: '/components/skeleton#generative-blocks' },
+]
+
 const designSystemSidebar = [
   {
     text: 'Design System',
@@ -101,7 +117,12 @@ const designSystemSidebar = [
     collapsed: true,
     items: protocolBlockItems,
   },
-  // Add the Generative Blocks and Composition groups here as their pages ship.
+  {
+    text: 'Generative Blocks',
+    collapsed: true,
+    items: generativeBlockItems,
+  },
+  // Add the Composition group here as its pages ship.
 ]
 
 const playgroundUrl =
@@ -122,7 +143,11 @@ export default defineConfig({
       page.relativePath.startsWith('design-system/') ||
       primitiveItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath) ||
       conversationItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath) ||
-      protocolBlockItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath)
+      protocolBlockItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath) ||
+      generativeBlockItems.some((item) => {
+        const path = item.link.split('#')[0] ?? item.link
+        return `${path.slice(1)}.md` === page.relativePath
+      })
     if (catalog) page.frontmatter.pageClass = 'convui-catalog'
   },
   // Dead internal links fail the build (F02.1). External remotes may 404 offline.

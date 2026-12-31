@@ -37,8 +37,10 @@
     "typecheck": "vue-tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@convui/core": "workspace:*",
     "@convui/protocol": "workspace:*",
-    "@convui/vue": "workspace:*"
+    "@convui/vue": "workspace:*",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "vue": "^3.5.0"

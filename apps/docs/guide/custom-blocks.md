@@ -80,9 +80,20 @@ Prefer `createBlockComponentRegistry()` per app or SSR request instead of mutati
 }
 ```
 
+## Generative Blocks (F06)
+
+`@convui/ui` ships an opt-in set of generative custom names (`entity-card`,
+`chart`, `form`, …). Register them with `registerGenerativeBlocks({
+blockRegistry, blockComponents })` on host-provided registries — they are not
+installed by `installDefaultBlockComponents()`. Wire format remains
+`type: 'custom'` + `data.name` + `data.payload`.
+
+Catalog and security notes: [Generative Blocks](/design-system/generative-blocks).
+
 ## See also
 
 - [Public API](./public-api)
 - [TypeScript](./typescript)
 - [Vue integration](./vue-integration)
+- [Generative Blocks](/design-system/generative-blocks)
 - Example: `examples/custom-block.ts`

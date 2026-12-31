@@ -28,6 +28,17 @@ import type ProgressBlockSfc from '../src/blocks/ProgressBlock.vue'
 import type StatsBlockSfc from '../src/blocks/StatsBlock.vue'
 import type TableBlockSfc from '../src/blocks/TableBlock.vue'
 import type TextBlockSfc from '../src/blocks/TextBlock.vue'
+import type ApprovalSfc from '../src/generative/Approval.vue'
+import type AttachmentBlockSfc from '../src/generative/AttachmentBlock.vue'
+import type ChartSfc from '../src/generative/Chart.vue'
+import type ChoiceSfc from '../src/generative/Choice.vue'
+import type CustomRendererSfc from '../src/generative/CustomRenderer.vue'
+import type DataTableSfc from '../src/generative/DataTable.vue'
+import type EntityCardSfc from '../src/generative/EntityCard.vue'
+import type FormSfc from '../src/generative/Form.vue'
+import type ReferencesSfc from '../src/generative/References.vue'
+import type ScheduleSfc from '../src/generative/Schedule.vue'
+import type StepsSfc from '../src/generative/Steps.vue'
 import type AttachmentComposerSfc from '../src/components/AttachmentComposer.vue'
 import type ButtonSfc from '../src/components/Button.vue'
 import type ChatLauncherSfc from '../src/components/ChatLauncher.vue'
@@ -45,6 +56,7 @@ import type MessageActionsSfc from '../src/components/MessageActions.vue'
 import type MessageBubbleSfc from '../src/components/MessageBubble.vue'
 import type MessageListSfc from '../src/components/MessageList.vue'
 import type SelectionSfc from '../src/components/Selection.vue'
+import type GenerativeBlockSkeletonSfc from '../src/components/GenerativeBlockSkeleton.vue'
 import type ProtocolBlockSkeletonSfc from '../src/components/ProtocolBlockSkeleton.vue'
 import type SkeletonSfc from '../src/components/Skeleton.vue'
 import type StatusBadgeSfc from '../src/components/StatusBadge.vue'
@@ -102,6 +114,7 @@ type Components = {
   Menu: [typeof MenuSfc, typeof D.Menu]
   Skeleton: [typeof SkeletonSfc, typeof D.Skeleton]
   ProtocolBlockSkeleton: [typeof ProtocolBlockSkeletonSfc, typeof D.ProtocolBlockSkeleton]
+  GenerativeBlockSkeleton: [typeof GenerativeBlockSkeletonSfc, typeof D.GenerativeBlockSkeleton]
   Icon: [typeof IconSfc, typeof D.Icon]
   MessageBubble: [typeof MessageBubbleSfc, typeof D.MessageBubble]
   MessageActions: [typeof MessageActionsSfc, typeof D.MessageActions]
@@ -121,6 +134,17 @@ type Components = {
   ConfirmationBlock: [typeof ConfirmationBlockSfc, typeof D.ConfirmationBlock]
   FallbackBlock: [typeof FallbackBlockSfc, typeof D.FallbackBlock]
   CustomBlock: [typeof CustomBlockSfc, typeof D.CustomBlock]
+  EntityCard: [typeof EntityCardSfc, typeof D.EntityCard]
+  Chart: [typeof ChartSfc, typeof D.Chart]
+  Form: [typeof FormSfc, typeof D.Form]
+  Choice: [typeof ChoiceSfc, typeof D.Choice]
+  AttachmentBlock: [typeof AttachmentBlockSfc, typeof D.AttachmentBlock]
+  References: [typeof ReferencesSfc, typeof D.References]
+  Steps: [typeof StepsSfc, typeof D.Steps]
+  Approval: [typeof ApprovalSfc, typeof D.Approval]
+  Schedule: [typeof ScheduleSfc, typeof D.Schedule]
+  DataTable: [typeof DataTableSfc, typeof D.DataTable]
+  CustomRenderer: [typeof CustomRendererSfc, typeof D.CustomRenderer]
 }
 
 /** Every declared component has a matching props/emits contract. */
@@ -248,6 +272,7 @@ const declaredValueExports: Record<keyof typeof D, true> = {
   Menu: true,
   Skeleton: true,
   ProtocolBlockSkeleton: true,
+  GenerativeBlockSkeleton: true,
   IconButton: true,
   Tooltip: true,
   Icon: true,
@@ -269,6 +294,33 @@ const declaredValueExports: Record<keyof typeof D, true> = {
   ConfirmationBlock: true,
   FallbackBlock: true,
   CustomBlock: true,
+  GENERATIVE_BLOCK_NAMES: true,
+  isGenerativeBlockName: true,
+  generativeSchemas: true,
+  entityCardSchema: true,
+  chartSchema: true,
+  formSchema: true,
+  choiceSchema: true,
+  attachmentSchema: true,
+  referencesSchema: true,
+  stepsSchema: true,
+  approvalSchema: true,
+  scheduleSchema: true,
+  dataTableSchema: true,
+  customRendererSchema: true,
+  parseGenerativePayload: true,
+  registerGenerativeBlocks: true,
+  EntityCard: true,
+  Chart: true,
+  Form: true,
+  Choice: true,
+  AttachmentBlock: true,
+  References: true,
+  Steps: true,
+  Approval: true,
+  Schedule: true,
+  DataTable: true,
+  CustomRenderer: true,
   parseSafeMarkdown: true,
 }
 
@@ -328,6 +380,7 @@ describe('public declarations vs SFCs (F03.1 R4)', () => {
       'components/Menu.vue',
       'components/Skeleton.vue',
       'components/ProtocolBlockSkeleton.vue',
+      'components/GenerativeBlockSkeleton.vue',
       'components/Icon.vue',
       'blocks/TextBlock.vue',
       'blocks/MarkdownBlock.vue',
@@ -339,6 +392,17 @@ describe('public declarations vs SFCs (F03.1 R4)', () => {
       'blocks/ActionsBlock.vue',
       'blocks/ConfirmationBlock.vue',
       'blocks/FallbackBlock.vue',
+      'generative/EntityCard.vue',
+      'generative/Chart.vue',
+      'generative/Form.vue',
+      'generative/Choice.vue',
+      'generative/AttachmentBlock.vue',
+      'generative/References.vue',
+      'generative/Steps.vue',
+      'generative/Approval.vue',
+      'generative/Schedule.vue',
+      'generative/DataTable.vue',
+      'generative/CustomRenderer.vue',
     ]
     for (const file of withoutSlots) {
       expect(slotNamesInTemplate(file), file).toEqual([])

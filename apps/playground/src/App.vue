@@ -5,6 +5,8 @@ import { ConversationProvider } from '@convui/vue'
 import { type AttachmentItem, type SuggestionItem, type ThemeName } from '@convui/ui'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
+import { playgroundBlockComponents, playgroundBlockRegistry } from './playgroundRegistries'
+
 import EventsInspector from './components/inspector/EventsInspector.vue'
 import JsonInspectorPanel from './components/inspector/JsonInspectorPanel.vue'
 import PlaygroundInspector from './components/inspector/PlaygroundInspector.vue'
@@ -392,15 +394,28 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
     edge: 'Show fallback and custom block edges.',
     loading: 'Fetch structured blocks after a loading placeholder.',
     partial: 'Stream a partial markdown reply to completion.',
+    'gen-entity': 'Show project and service entity cards.',
+    'gen-chart': 'Show a weekly completed-work chart.',
+    'gen-form': 'Open a consultation form.',
+    'gen-choice': 'Ask me to choose a report format.',
+    'gen-attachment': 'Show a supporting file attachment block.',
+    'gen-references': 'Cite the sources used in this answer.',
+    'gen-steps': 'Show report preparation steps.',
+    'gen-approval': 'Ask me to approve publishing the report.',
+    'gen-schedule': 'Offer consultation time slots.',
+    'gen-table': 'List open tasks in a data table.',
+    'gen-custom': 'Show the custom renderer shell.',
+    'gen-composite': 'Compose a multi-block generative reply.',
+    'gen-loading': 'Fetch generative blocks after a loading placeholder.',
   }
 
-  if (next === 'loading') {
+  if (next === 'loading' || next === 'gen-loading') {
     pushEvent({ kind: 'session', label: 'loading.skeleton', detail: 'show' })
     const delayMs = 900 + Math.floor(Math.random() * 901)
     const completed = await runBlockFetchLoading(delayMs)
-    if (!completed || scenario.value !== 'loading') return
+    if (!completed || scenario.value !== next) return
     pushEvent({ kind: 'session', label: 'loading.skeleton', detail: 'clear' })
-    await conversation.send(prompts.loading)
+    await conversation.send(prompts[next])
     return
   }
 
@@ -641,6 +656,8 @@ applyResponseSpeed('normal')
     <ConversationProvider
       :transport="transport"
       :action-registry="actionRegistry"
+      :block-registry="playgroundBlockRegistry"
+      :block-components="playgroundBlockComponents"
       validation-mode="lenient"
     >
       <template #default="{ conversation }">

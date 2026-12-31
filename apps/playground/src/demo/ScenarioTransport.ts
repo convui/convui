@@ -11,6 +11,21 @@ import {
   structuredScenarioEvents,
 } from './blockScenarioEvents'
 import { fullDemoEvents } from './fullDemoEvents'
+import {
+  generativeApprovalScenarioEvents,
+  generativeAttachmentScenarioEvents,
+  generativeChartScenarioEvents,
+  generativeChoiceScenarioEvents,
+  generativeCompositeScenarioEvents,
+  generativeCustomRendererScenarioEvents,
+  generativeDataTableScenarioEvents,
+  generativeEntityScenarioEvents,
+  generativeFormScenarioEvents,
+  generativeLoadingScenarioEvents,
+  generativeReferencesScenarioEvents,
+  generativeScheduleScenarioEvents,
+  generativeStepsScenarioEvents,
+} from './generativeScenarioEvents'
 
 export type PlaygroundScenario =
   | 'overview'
@@ -30,6 +45,19 @@ export type PlaygroundScenario =
   | 'edge'
   | 'loading'
   | 'partial'
+  | 'gen-entity'
+  | 'gen-chart'
+  | 'gen-form'
+  | 'gen-choice'
+  | 'gen-attachment'
+  | 'gen-references'
+  | 'gen-steps'
+  | 'gen-approval'
+  | 'gen-schedule'
+  | 'gen-table'
+  | 'gen-custom'
+  | 'gen-composite'
+  | 'gen-loading'
 
 export type ScenarioOption = {
   id: PlaygroundScenario
@@ -122,6 +150,71 @@ export const SCENARIO_OPTIONS: ScenarioOption[] = [
     id: 'partial',
     label: 'Partial stream',
     description: 'Markdown streams via block.update, then completes for MessageActions.',
+  },
+  {
+    id: 'gen-entity',
+    label: 'Generative · Entity cards',
+    description: 'Project and Service EntityCard custom blocks.',
+  },
+  {
+    id: 'gen-chart',
+    label: 'Generative · Chart',
+    description: 'Accessible bar chart with typed series (no chart library).',
+  },
+  {
+    id: 'gen-form',
+    label: 'Generative · Form',
+    description: 'Host-controlled conversational form (Ready state).',
+  },
+  {
+    id: 'gen-choice',
+    label: 'Generative · Choice',
+    description: 'Single-select Choice with Continue intent.',
+  },
+  {
+    id: 'gen-attachment',
+    label: 'Generative · Attachment',
+    description: 'Message-embedded attachment block in Ready state.',
+  },
+  {
+    id: 'gen-references',
+    label: 'Generative · References',
+    description: 'Citation list with safe http(s) links.',
+  },
+  {
+    id: 'gen-steps',
+    label: 'Generative · Steps',
+    description: 'Host-owned workflow steps (complete / current / pending).',
+  },
+  {
+    id: 'gen-approval',
+    label: 'Generative · Approval',
+    description: 'Pending approval UI; consent still uses ActionRegistry.',
+  },
+  {
+    id: 'gen-schedule',
+    label: 'Generative · Schedule',
+    description: 'Agenda / slot presentation with host intents.',
+  },
+  {
+    id: 'gen-table',
+    label: 'Generative · Data table',
+    description: 'Structured table with filter/sort/pagination intents.',
+  },
+  {
+    id: 'gen-custom',
+    label: 'Generative · Custom renderer',
+    description: 'CustomRenderer shell for host-registered components.',
+  },
+  {
+    id: 'gen-composite',
+    label: 'Generative · Composite',
+    description: 'One reply composed of multiple generative blocks.',
+  },
+  {
+    id: 'gen-loading',
+    label: 'Generative · Fetch loading',
+    description: 'Host GenerativeBlockSkeleton, then entity stream.',
   },
 ]
 
@@ -419,6 +512,30 @@ export class ScenarioTransport implements Transport {
           events: partialScenarioEvents(),
           delayMs: Math.max(this.delayMs, 160),
         }),
+        input,
+      )
+      return
+    }
+
+    const generativeHandlers: Partial<Record<PlaygroundScenario, () => StreamEvent[]>> = {
+      'gen-entity': generativeEntityScenarioEvents,
+      'gen-chart': generativeChartScenarioEvents,
+      'gen-form': generativeFormScenarioEvents,
+      'gen-choice': generativeChoiceScenarioEvents,
+      'gen-attachment': generativeAttachmentScenarioEvents,
+      'gen-references': generativeReferencesScenarioEvents,
+      'gen-steps': generativeStepsScenarioEvents,
+      'gen-approval': generativeApprovalScenarioEvents,
+      'gen-schedule': generativeScheduleScenarioEvents,
+      'gen-table': generativeDataTableScenarioEvents,
+      'gen-custom': generativeCustomRendererScenarioEvents,
+      'gen-composite': generativeCompositeScenarioEvents,
+      'gen-loading': generativeLoadingScenarioEvents,
+    }
+    const generativeFactory = generativeHandlers[this.scenario]
+    if (generativeFactory) {
+      yield* this.forward(
+        new MockTransport({ events: generativeFactory(), delayMs: this.delayMs }),
         input,
       )
       return
