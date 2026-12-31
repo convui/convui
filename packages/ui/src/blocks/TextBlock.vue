@@ -7,7 +7,7 @@ defineProps<{
 </script>
 
 <template>
-  <div class="convui-block convui-block-text" :data-block-id="block.id" data-block-type="text">
+  <p class="convui-block convui-block-text" :data-block-id="block.id" data-block-type="text">
     {{ block.data.content }}
-  </div>
+  </p>
 </template>

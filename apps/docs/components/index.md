@@ -21,7 +21,7 @@ copyable examples and accessibility notes. The design tokens behind them are on
 | [StatusBadge](./status-badge) | Neutral / success / warning / danger / info status with optional icon |
 | [Menu](./menu) | ARIA menu with full keyboard support |
 | [Tooltip](./tooltip) | Hover and focus hint associated with its trigger |
-| [Skeleton](./skeleton) | Loading placeholder with the 1800ms opacity pulse |
+| [Skeleton](./skeleton) | Loading placeholder with the 1800ms opacity pulse; `ProtocolBlockSkeleton` for block-shaped fetch loading |
 
 ## Conversation
 
@@ -43,9 +43,29 @@ pending**. Historical Conversation masters remain linked from each page for refe
 | [Suggestions](./suggestions) | Follow-up chips / list / cards | Implemented (V2 pending) |
 | [ExecutionState](./execution-state) | Action / stream lifecycle presentation | Implemented (V2 pending) |
 | [ChatLauncher](./chat-launcher) | Controlled launcher with unread badge (not the panel) | Implemented (V2 pending) |
-| [FloatingConversation](./floating-conversation) | Floating panel composing Conversation + ChatLauncher | Implemented (V2 pending) |
-| MessageList | Scrollable message collection | Planned |
-| StreamingIndicator / EmptyState / ErrorState | Status surfaces | Partial / planned |
+| [FloatingConversation](./floating-conversation) | Floating panel composing Conversation + ChatLauncher | Implemented (pending visual approval) |
+| MessageList | Scrollable message collection | Implemented (pending visual approval) |
+| StreamingIndicator / EmptyState / ErrorState | Status surfaces | Implemented (pending visual approval) |
+
+## Protocol Blocks
+
+Styled `@convui/ui` renderers for every `@convui/protocol` block type. Catalog
+overview: [Protocol Blocks](../design-system/protocol-blocks). Maturity:
+**Implemented** (pending visual approval). Wire schemas remain **Stable**.
+
+| Component | Protocol `type` | Purpose |
+| --- | --- | --- |
+| [TextBlock](./text-block) | `text` | Plain text |
+| [MarkdownBlock](./markdown-block) | `markdown` | Safe markdown subset |
+| [StatsBlock](./stats-block) | `stats` | Metric tiles |
+| [ListBlock](./list-block) | `list` | Ordered / unordered list |
+| [TableBlock](./table-block) | `table` | Tabular data |
+| [ProgressBlock](./progress-block) | `progress` | Progress bar |
+| [ChecklistBlock](./checklist-block) | `checklist` | Read-only checklist |
+| [ActionsBlock](./actions-block) | `actions` | Suggested actions |
+| [ConfirmationBlock](./confirmation-block) | `confirmation` | Confirm / cancel UI |
+| [FallbackBlock](./fallback-block) | `fallback` | Invalid / unknown stand-in |
+| [CustomBlock](./custom-block) | `custom` | Host extension (`name` + `payload`) |
 
 ## Design notes
 

@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import type { ChecklistBlock } from '@convui/protocol'
 
+import Icon from '../components/Icon.vue'
+
 defineProps<{
   block: ChecklistBlock
 }>()
+
+/**
+ * Display-only: protocol checklist has no interaction contract.
+ * Selection is interactive/controlled, so markers stay non-input visuals.
+ */
 </script>
 
 <template>
@@ -18,8 +25,15 @@ defineProps<{
       class="convui-block-checklist__item"
       :data-checked="item.checked === true ? 'true' : 'false'"
     >
-      <span class="convui-block-checklist__marker" aria-hidden="true" />
-      <span>{{ item.label }}</span>
+      <span class="convui-block-checklist__marker" aria-hidden="true">
+        <Icon
+          v-if="item.checked === true"
+          class="convui-block-checklist__check"
+          name="check"
+          size="sm"
+        />
+      </span>
+      <span class="convui-block-checklist__label">{{ item.label }}</span>
       <span class="visually-hidden">
         {{ item.checked === true ? 'Completed' : 'Not completed' }}
       </span>

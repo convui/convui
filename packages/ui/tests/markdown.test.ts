@@ -15,6 +15,18 @@ describe('parseSafeMarkdown', () => {
     expect(ast.some((b) => b.type === 'ol')).toBe(true)
   })
 
+  test('parses ATX headings h1–h3 without leaving raw # syntax', () => {
+    const ast = parseSafeMarkdown('## Editorial demo\n\nBody paragraph.')
+    const heading = ast.find((b) => b.type === 'heading')
+    expect(heading).toMatchObject({ type: 'heading', level: 2 })
+    if (heading?.type === 'heading') {
+      const text = heading.children.map((c) => (c.type === 'text' ? c.value : '')).join('')
+      expect(text).toBe('Editorial demo')
+      expect(text.includes('##')).toBe(false)
+    }
+    expect(ast.some((b) => b.type === 'paragraph')).toBe(true)
+  })
+
   test('keeps raw HTML as text nodes', () => {
     const ast = parseSafeMarkdown('<script>alert(1)</script>')
     const para = ast.find((b) => b.type === 'paragraph')
@@ -37,6 +49,18 @@ describe('MarkdownBlock', () => {
     expect(wrapper.find('script').exists()).toBe(false)
     expect(wrapper.text()).toContain('<script>alert(1)</script>')
     expect(wrapper.find('strong').text()).toBe('safe')
+    wrapper.unmount()
+  })
+
+  test('renders headings as semantic elements', () => {
+    const block: Block = {
+      id: 'blk_md_h',
+      type: 'markdown',
+      data: { content: '## Editorial demo\n\nNext line.' },
+    }
+    const wrapper = mount(MarkdownBlock, { props: { block } })
+    expect(wrapper.find('h2').text()).toBe('Editorial demo')
+    expect(wrapper.text()).not.toContain('##')
     wrapper.unmount()
   })
 })

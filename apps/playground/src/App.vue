@@ -60,10 +60,48 @@ const simulateUploadProgress = ref(true)
 const responseSpeed = ref<ResponseSpeed>('normal')
 const sessionEvents = ref<SessionEvent[]>([])
 const eventFilter = ref<EventFilter>('all')
+/** Host-controlled fetch skeleton for the `loading` scenario (messages area only). */
+const blockFetchLoading = ref(false)
+/** Authoritative host tracking for MessageActions phase (A1). */
+const completedMessageIds = ref(new Set<string>())
+const cancelledMessageIds = ref(new Set<string>())
 const previewRef = ref<{
   conversationHost: HTMLElement | null
   openPicker: () => void
 } | null>(null)
+let blockFetchLoadingTimer: ReturnType<typeof setTimeout> | null = null
+let blockFetchLoadingResolve: (() => void) | null = null
+let blockFetchLoadingCancelled = false
+
+function clearBlockFetchLoadingTimer() {
+  if (blockFetchLoadingTimer) {
+    clearTimeout(blockFetchLoadingTimer)
+    blockFetchLoadingTimer = null
+  }
+  if (blockFetchLoadingResolve) {
+    const resolve = blockFetchLoadingResolve
+    blockFetchLoadingResolve = null
+    resolve()
+  }
+}
+
+function resetBlockFetchLoading() {
+  blockFetchLoadingCancelled = true
+  clearBlockFetchLoadingTimer()
+  blockFetchLoading.value = false
+}
+
+function waitBlockFetchLoading(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    clearBlockFetchLoadingTimer()
+    blockFetchLoadingResolve = resolve
+    blockFetchLoadingTimer = setTimeout(() => {
+      blockFetchLoadingTimer = null
+      blockFetchLoadingResolve = null
+      resolve()
+    }, ms)
+  })
+}
 
 const playgroundSuggestions: SuggestionItem[] = [
   { id: 's1', label: 'Review upcoming tasks' },
@@ -103,6 +141,31 @@ transport.onStreamEvent = (event: StreamEvent) => {
     detail: detail || undefined,
     streamType: event.type,
   })
+  if (event.type === 'message.complete' && 'messageId' in event && event.messageId) {
+    const next = new Set(completedMessageIds.value)
+    next.add(event.messageId)
+    completedMessageIds.value = next
+    if (cancelledMessageIds.value.has(event.messageId)) {
+      const cancelled = new Set(cancelledMessageIds.value)
+      cancelled.delete(event.messageId)
+      cancelledMessageIds.value = cancelled
+    }
+  }
+}
+
+function resetMessageActionTracking() {
+  completedMessageIds.value = new Set()
+  cancelledMessageIds.value = new Set()
+}
+
+function markIncompleteAssistantsCancelled(conversation: ConversationApi) {
+  const cancelled = new Set(cancelledMessageIds.value)
+  for (const message of conversation.messages.value) {
+    if (message.role !== 'assistant') continue
+    if (completedMessageIds.value.has(message.id)) continue
+    cancelled.add(message.id)
+  }
+  cancelledMessageIds.value = cancelled
 }
 
 function clearUploadTimer(id: string) {
@@ -179,6 +242,7 @@ function simulateHostUpload(items: AttachmentItem[]) {
 
 onBeforeUnmount(() => {
   stopUploadSimulation()
+  resetBlockFetchLoading()
   if (toastTimer) clearTimeout(toastTimer)
   transport.onStreamEvent = null
 })
@@ -316,9 +380,11 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
   scenario.value = next
   transport.scenario = next
   conversation.clear()
+  resetMessageActionTracking()
   selectedMessageId.value = null
   pendingDelete.value = null
   stopUploadSimulation()
+  resetBlockFetchLoading()
   attachments.value = []
   pushEvent({ kind: 'session', label: 'scenario.run', detail: next })
 
@@ -342,7 +408,28 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
     execution: 'Show execution state presentation.',
     long: 'Continue the project status thread.',
     suggestions: 'Give me a short reply with follow-ups.',
+    markdown: 'Show a markdown and plain-text sample.',
+    structured: 'Show structured stats, list, table, and checklist.',
+    progress: 'Show determinate and indeterminate progress.',
+    actions: 'Show actions with confirmation.',
+    edge: 'Show fallback and custom block edges.',
+    loading: 'Fetch structured blocks after a loading placeholder.',
+    partial: 'Stream a partial markdown reply to completion.',
   }
+
+  if (next === 'loading') {
+    blockFetchLoadingCancelled = false
+    blockFetchLoading.value = true
+    pushEvent({ kind: 'session', label: 'loading.skeleton', detail: 'show' })
+    const delayMs = 900 + Math.floor(Math.random() * 901)
+    await waitBlockFetchLoading(delayMs)
+    if (blockFetchLoadingCancelled || scenario.value !== 'loading') return
+    blockFetchLoading.value = false
+    pushEvent({ kind: 'session', label: 'loading.skeleton', detail: 'clear' })
+    await conversation.send(prompts.loading)
+    return
+  }
+
   await conversation.send(prompts[next])
 }
 
@@ -362,6 +449,7 @@ async function onComposerSubmit(value: string, conversation: ConversationApi) {
 
 function onComposerStop(conversation: ConversationApi) {
   conversation.stop()
+  markIncompleteAssistantsCancelled(conversation)
   pushEvent({ kind: 'session', label: 'stream.stop', detail: 'composer' })
 }
 
@@ -381,9 +469,11 @@ function onAttachmentsUpdate(items: AttachmentItem[]) {
 
 function clearConversationSession(conversation: ConversationApi) {
   conversation.clear()
+  resetMessageActionTracking()
   selectedMessageId.value = null
   pendingDelete.value = null
   stopUploadSimulation()
+  resetBlockFetchLoading()
   attachments.value = []
   floatingUnread.value = 0
   pushEvent({ kind: 'session', label: 'session.clear' })
@@ -601,6 +691,9 @@ applyResponseSpeed('normal')
                 :suggestions="playgroundSuggestions"
                 :selected-message-id="selectedMessageId"
                 :floating-unread="floatingUnread"
+                :block-fetch-loading="blockFetchLoading"
+                :completed-message-ids="completedMessageIds"
+                :cancelled-message-ids="cancelledMessageIds"
                 @select-message="selectMessage"
                 @submit="(value) => onComposerSubmit(value, conversation)"
                 @stop="onComposerStop(conversation)"
@@ -641,7 +734,7 @@ applyResponseSpeed('normal')
                 :status="conversation.status.value"
                 @update:response-speed="applyResponseSpeed"
                 @run="runScenario(scenario, conversation)"
-                @stop="conversation.stop()"
+                @stop="onComposerStop(conversation)"
                 @clear="clearConversationSession(conversation)"
               />
             </template>

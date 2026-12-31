@@ -2,7 +2,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { Skeleton } from '@convui/ui'
+import { ProtocolBlockSkeleton, Skeleton } from '@convui/ui'
 import { initialValues } from '../.vitepress/theme/playground'
 
 const controls = [
@@ -110,3 +110,34 @@ Component hooks (read with a fallback): `--convui-skeleton-line-height` (`0.75re
 - Mirror the shape of the content that will appear, roughly; avoid more lines than the
   real content.
 - Prefer a skeleton for layout-heavy content and a spinner (Button loading) for actions.
+
+## Protocol Blocks {#protocol-blocks}
+
+Fetch loading for protocol blocks is **host-controlled**. Do not add a `loading`
+field to wire schemas. Use `ProtocolBlockSkeleton` for recommended geometry per
+block kind, or compose `Skeleton` yourself.
+
+<ThemeCompare direction="column">
+  <ProtocolBlockSkeleton kind="markdown" label="Loading markdown" />
+  <ProtocolBlockSkeleton kind="stats" label="Loading stats" />
+  <ProtocolBlockSkeleton kind="table" label="Loading table" />
+  <ProtocolBlockSkeleton kind="actions" label="Loading actions" :animated="false" />
+</ThemeCompare>
+
+```vue
+<script setup lang="ts">
+import { ProtocolBlockSkeleton } from '@convui/ui'
+</script>
+
+<template>
+  <ProtocolBlockSkeleton kind="stats" label="Loading stats" />
+</template>
+```
+
+| Prop | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `kind` | Protocol block kind or `'mixed'` | `'mixed'` | Sets line/title geometry |
+| `animated` | `boolean` | `true` | Passed to Skeleton |
+| `label` | `string` | `'Loading blocks'` | Accessible name |
+
+Full taxonomy: [Protocol Blocks overview](/design-system/protocol-blocks#loading-placeholders).

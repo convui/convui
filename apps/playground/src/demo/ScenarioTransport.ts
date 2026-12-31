@@ -1,6 +1,15 @@
 import { MockTransport, createId, type Transport, type TransportSendInput } from '@convui/core'
 import { PROTOCOL_VERSION, type Message, type StreamEvent } from '@convui/protocol'
 
+import {
+  actionsScenarioEvents,
+  edgeScenarioEvents,
+  loadingScenarioEvents,
+  markdownScenarioEvents,
+  partialScenarioEvents,
+  progressScenarioEvents,
+  structuredScenarioEvents,
+} from './blockScenarioEvents'
 import { fullDemoEvents } from './fullDemoEvents'
 
 export type PlaygroundScenario =
@@ -14,6 +23,13 @@ export type PlaygroundScenario =
   | 'execution'
   | 'long'
   | 'suggestions'
+  | 'markdown'
+  | 'structured'
+  | 'progress'
+  | 'actions'
+  | 'edge'
+  | 'loading'
+  | 'partial'
 
 export type ScenarioOption = {
   id: PlaygroundScenario
@@ -71,6 +87,41 @@ export const SCENARIO_OPTIONS: ScenarioOption[] = [
     id: 'suggestions',
     label: 'Follow-up suggestions',
     description: 'Ends with a short reply suited for suggestion chips.',
+  },
+  {
+    id: 'markdown',
+    label: 'Markdown + text',
+    description: 'Plain text plus Markdown with headings, bold, lists, and fenced code.',
+  },
+  {
+    id: 'structured',
+    label: 'Structured blocks',
+    description: 'Stats, ordered list, table, and checklist in one reply.',
+  },
+  {
+    id: 'progress',
+    label: 'Progress blocks',
+    description: 'Determinate and indeterminate ProgressBlock together.',
+  },
+  {
+    id: 'actions',
+    label: 'Actions + confirm',
+    description: 'Primary/secondary/danger actions with a bound ConfirmationBlock.',
+  },
+  {
+    id: 'edge',
+    label: 'Edge / custom',
+    description: 'FallbackBlock, registered product-card, and unknown custom widget.',
+  },
+  {
+    id: 'loading',
+    label: 'Fetch loading',
+    description: 'Host skeleton placeholder, then a short structured stream.',
+  },
+  {
+    id: 'partial',
+    label: 'Partial stream',
+    description: 'Markdown streams via block.update, then completes for MessageActions.',
   },
 ]
 
@@ -308,6 +359,65 @@ export class ScenarioTransport implements Transport {
               : 'Here is a concise reply. Use the suggestion chips for a follow-up.',
           ),
           delayMs: this.delayMs,
+        }),
+        input,
+      )
+      return
+    }
+
+    if (this.scenario === 'markdown') {
+      yield* this.forward(
+        new MockTransport({ events: markdownScenarioEvents(), delayMs: this.delayMs }),
+        input,
+      )
+      return
+    }
+
+    if (this.scenario === 'structured') {
+      yield* this.forward(
+        new MockTransport({ events: structuredScenarioEvents(), delayMs: this.delayMs }),
+        input,
+      )
+      return
+    }
+
+    if (this.scenario === 'progress') {
+      yield* this.forward(
+        new MockTransport({ events: progressScenarioEvents(), delayMs: this.delayMs }),
+        input,
+      )
+      return
+    }
+
+    if (this.scenario === 'actions') {
+      yield* this.forward(
+        new MockTransport({ events: actionsScenarioEvents(), delayMs: this.delayMs }),
+        input,
+      )
+      return
+    }
+
+    if (this.scenario === 'edge') {
+      yield* this.forward(
+        new MockTransport({ events: edgeScenarioEvents(), delayMs: this.delayMs }),
+        input,
+      )
+      return
+    }
+
+    if (this.scenario === 'loading') {
+      yield* this.forward(
+        new MockTransport({ events: loadingScenarioEvents(), delayMs: this.delayMs }),
+        input,
+      )
+      return
+    }
+
+    if (this.scenario === 'partial') {
+      yield* this.forward(
+        new MockTransport({
+          events: partialScenarioEvents(),
+          delayMs: Math.max(this.delayMs, 160),
         }),
         input,
       )

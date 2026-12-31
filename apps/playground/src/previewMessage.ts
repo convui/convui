@@ -1,4 +1,5 @@
 import type { Block, Message } from '@convui/protocol'
+import type { MessageActionItem } from '@convui/ui'
 
 /** True when the message has user-visible block content (not an empty stream shell). */
 export function messageHasContent(message: Message): boolean {
@@ -36,7 +37,65 @@ export function failedAssistantMessageId(
   return null
 }
 
-/** Copy / feedback actions require a non-empty assistant response. */
+/** Runtime phase for host MessageActions selection (authoritative engine/host state). */
+export type AssistantResponsePhase = 'empty' | 'streaming' | 'completed' | 'failed' | 'cancelled'
+
+export function resolveAssistantResponsePhase(
+  message: Message,
+  options: {
+    isStreaming: boolean
+    error: Error | null | undefined
+    /** Message ids that received `message.complete` from the transport. */
+    completedMessageIds: ReadonlySet<string>
+    /** Message ids explicitly marked cancelled (host stop without complete). */
+    cancelledMessageIds?: ReadonlySet<string>
+    failedMessageId?: string | null
+  },
+): AssistantResponsePhase {
+  if (message.role !== 'assistant') return 'empty'
+  if (!messageHasContent(message)) return 'empty'
+
+  if (options.failedMessageId === message.id) return 'failed'
+  if (options.cancelledMessageIds?.has(message.id)) return 'cancelled'
+  if (options.completedMessageIds.has(message.id)) return 'completed'
+  if (options.isStreaming) return 'streaming'
+  // Stopped without complete and without error — treat as cancelled incomplete.
+  return 'cancelled'
+}
+
+const FEEDBACK_ACTION_IDS = new Set([
+  'feedback-positive',
+  'feedback-negative',
+  'helpful',
+  'not-helpful',
+])
+
+/**
+ * Host-selected MessageActions for an assistant turn.
+ * MessageActions stays presentational; the host filters the catalogue.
+ */
+export function resolveMessageActionsForPhase(
+  catalogue: readonly MessageActionItem[],
+  phase: AssistantResponsePhase,
+): MessageActionItem[] {
+  if (phase === 'empty') return []
+
+  const withoutFeedback = catalogue.filter((item) => !FEEDBACK_ACTION_IDS.has(item.id))
+
+  switch (phase) {
+    case 'streaming':
+    case 'failed':
+    case 'cancelled':
+      // Copy / inspect when content exists; suppress helpful / not helpful.
+      return withoutFeedback.filter((item) => item.id === 'copy' || item.id === 'inspect')
+    case 'completed':
+      return [...catalogue]
+    default:
+      return []
+  }
+}
+
+/** @deprecated Prefer resolveMessageActionsForPhase with authoritative phase. */
 export function shouldShowMessageActions(message: Message): boolean {
   if (message.role !== 'assistant') return false
   return messageHasContent(message)

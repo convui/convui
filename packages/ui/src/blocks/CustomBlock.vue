@@ -6,12 +6,18 @@ const props = defineProps<{
   block: CustomBlock
 }>()
 
+/** Default preview only; hosts should provide a named slot renderer. Cap length for rails. */
+const PREVIEW_MAX = 2048
+
 const preview = computed(() => {
+  let raw: string
   try {
-    return JSON.stringify(props.block.data.payload, null, 2)
+    raw = JSON.stringify(props.block.data.payload, null, 2)
   } catch {
-    return String(props.block.data.payload)
+    raw = String(props.block.data.payload)
   }
+  if (raw.length <= PREVIEW_MAX) return raw
+  return `${raw.slice(0, PREVIEW_MAX)}\n…`
 })
 </script>
 

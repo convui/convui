@@ -1,7 +1,8 @@
 /**
  * Minimal safe markdown → HTML-less structure for Vue render functions.
- * Supports paragraphs, **bold**, *italic*, `code`, fenced code, and lists.
- * Never interprets raw HTML — angle brackets stay as text.
+ * Supports paragraphs, ATX headings (h1–h3), **bold**, *italic*, `code`,
+ * fenced code, and lists. Never interprets raw HTML — angle brackets stay
+ * as text. Links and blockquotes are intentionally unsupported in F05.
  */
 
 export type MdInline =
@@ -10,8 +11,11 @@ export type MdInline =
   | { type: 'italic'; children: MdInline[] }
   | { type: 'code'; value: string }
 
+export type MdHeadingLevel = 1 | 2 | 3
+
 export type MdBlock =
   | { type: 'paragraph'; children: MdInline[] }
+  | { type: 'heading'; level: MdHeadingLevel; children: MdInline[] }
   | { type: 'code'; value: string }
   | { type: 'ul'; items: MdInline[][] }
   | { type: 'ol'; items: MdInline[][] }
@@ -96,6 +100,14 @@ export function parseSafeMarkdown(source: string): MdBlock[] {
       continue
     }
 
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line)
+    if (heading) {
+      const level = Math.min(3, heading[1]!.length) as MdHeadingLevel
+      blocks.push({ type: 'heading', level, children: parseInline(heading[2]!.trim()) })
+      i += 1
+      continue
+    }
+
     const ulText = isUnorderedItem(line)
     if (ulText !== null) {
       const items: MdInline[][] = [parseInline(ulText)]
@@ -136,6 +148,7 @@ export function parseSafeMarkdown(source: string): MdBlock[] {
       if (
         next.trim() === '' ||
         next.startsWith('```') ||
+        /^(#{1,3})\s+/.test(next) ||
         isUnorderedItem(next) !== null ||
         isOrderedItem(next) !== null
       ) {

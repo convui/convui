@@ -11,6 +11,7 @@ import {
   FloatingConversation,
   Icon,
   MessageList,
+  ProtocolBlockSkeleton,
   Suggestions,
   type AttachmentItem,
   type MessageActionItem,
@@ -22,8 +23,9 @@ import { computed, ref } from 'vue'
 import type { CompositionMode } from '../../playgroundTypes'
 import {
   failedAssistantMessageId,
+  resolveAssistantResponsePhase,
+  resolveMessageActionsForPhase,
   shouldShowFollowUpSuggestions,
-  shouldShowMessageActions,
 } from '../../previewMessage'
 import HostWorkspaceContext from './HostWorkspaceContext.vue'
 import PreviewTurn from './PreviewTurn.vue'
@@ -50,18 +52,29 @@ export type ConversationApi = {
   messages: { value: readonly Message[] }
 }
 
-const props = defineProps<{
-  theme: ThemeName
-  composition: CompositionMode
-  scenario: string
-  conversation: ConversationApi
-  draft: string
-  attachments: AttachmentItem[]
-  suggestions: SuggestionItem[]
-  selectedMessageId: string | null
-  floatingOpen: boolean
-  floatingUnread: number
-}>()
+const props = withDefaults(
+  defineProps<{
+    theme: ThemeName
+    composition: CompositionMode
+    scenario: string
+    conversation: ConversationApi
+    draft: string
+    attachments: AttachmentItem[]
+    suggestions: SuggestionItem[]
+    selectedMessageId: string | null
+    floatingOpen: boolean
+    floatingUnread: number
+    /** Host fetch-loading skeleton in the messages area (loading scenario). */
+    blockFetchLoading?: boolean
+    /** Assistant message ids that received `message.complete`. */
+    completedMessageIds: ReadonlySet<string>
+    /** Assistant message ids stopped without complete (host cancel). */
+    cancelledMessageIds: ReadonlySet<string>
+  }>(),
+  {
+    blockFetchLoading: false,
+  },
+)
 
 const emit = defineEmits<{
   'update:draft': [value: string]
@@ -171,8 +184,19 @@ const followUpSuggestions = computed(() => {
   ]
 })
 
+function actionsFor(message: Message): MessageActionItem[] {
+  const phase = resolveAssistantResponsePhase(message, {
+    isStreaming: props.conversation.isStreaming.value,
+    error: props.conversation.error.value,
+    completedMessageIds: props.completedMessageIds,
+    cancelledMessageIds: props.cancelledMessageIds,
+    failedMessageId: responseErrorMessageId.value,
+  })
+  return resolveMessageActionsForPhase(specimenMessageActions, phase)
+}
+
 function showActionsFor(message: Message): boolean {
-  return shouldShowMessageActions(message)
+  return actionsFor(message).length > 0
 }
 
 function showResponseErrorFor(message: Message): boolean {
@@ -217,7 +241,11 @@ defineExpose({
         <template #messages>
           <MessageList :messages="conversation.messages.value">
             <template #empty>
+              <div v-if="blockFetchLoading" class="pg-preview__block-loading">
+                <ProtocolBlockSkeleton kind="mixed" label="Loading blocks" />
+              </div>
               <EmptyState
+                v-else
                 title="Start a conversation"
                 description="Run a scenario from the Inspector or send a message."
               >
@@ -239,7 +267,7 @@ defineExpose({
                 :selected="selectedMessageId === message.id"
                 :meta="formatMessageMeta(message)"
                 :show-actions="showActionsFor(message)"
-                :actions="specimenMessageActions"
+                :actions="actionsFor(message)"
                 :actions-disabled="conversation.isStreaming.value"
                 :show-response-error="showResponseErrorFor(message)"
                 :response-error="conversation.error.value"
@@ -332,7 +360,11 @@ defineExpose({
         <template #messages>
           <MessageList :messages="conversation.messages.value">
             <template #empty>
+              <div v-if="blockFetchLoading" class="pg-preview__block-loading">
+                <ProtocolBlockSkeleton kind="mixed" label="Loading blocks" />
+              </div>
               <EmptyState
+                v-else
                 title="Start a conversation"
                 description="Run a scenario from the Inspector or type a message."
               >
@@ -354,7 +386,7 @@ defineExpose({
                 :selected="selectedMessageId === message.id"
                 :meta="formatMessageMeta(message)"
                 :show-actions="showActionsFor(message)"
-                :actions="specimenMessageActions"
+                :actions="actionsFor(message)"
                 :actions-disabled="conversation.isStreaming.value"
                 :show-response-error="showResponseErrorFor(message)"
                 :response-error="conversation.error.value"
@@ -435,7 +467,11 @@ defineExpose({
         <template #messages>
           <MessageList :messages="conversation.messages.value">
             <template #empty>
+              <div v-if="blockFetchLoading" class="pg-preview__block-loading">
+                <ProtocolBlockSkeleton kind="mixed" label="Loading blocks" />
+              </div>
               <EmptyState
+                v-else
                 title="Start a conversation"
                 description="Run a scenario from the Inspector or type a message to stream from MockTransport."
               >
@@ -457,7 +493,7 @@ defineExpose({
                 :selected="selectedMessageId === message.id"
                 :meta="formatMessageMeta(message)"
                 :show-actions="showActionsFor(message)"
-                :actions="specimenMessageActions"
+                :actions="actionsFor(message)"
                 :actions-disabled="conversation.isStreaming.value"
                 :show-response-error="showResponseErrorFor(message)"
                 :response-error="conversation.error.value"
@@ -754,9 +790,18 @@ defineExpose({
   justify-content: flex-start;
 }
 
-.pg-preview :deep(.convui-message-list:has(.convui-empty)) {
+.pg-preview :deep(.convui-message-list:has(.convui-empty)),
+.pg-preview :deep(.convui-message-list:has(.pg-preview__block-loading)) {
   flex: 1;
   justify-content: center;
+}
+
+.pg-preview__block-loading {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
+  padding: var(--convui-space-4, 1rem);
 }
 
 .pg-preview :deep(.convui-execution-state),

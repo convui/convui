@@ -74,9 +74,9 @@ Core does **not** depend on Vue, DOM, or any AI SDK.
 
 ## `@convui/ui`
 
-**Stable:** Conversation shell components, block SFCs, `installDefaultBlockComponents`, `themeClassNames`, `parseSafeMarkdown`.
+**Stable:** Conversation shell components, `installDefaultBlockComponents`, `themeClassNames`, `parseSafeMarkdown`, and protocol block SFC contracts: `TextBlock`, `MarkdownBlock`, `StatsBlock`, `ListBlock`, `TableBlock`, `ProgressBlock`, `ChecklistBlock`, `ActionsBlock`, `ConfirmationBlock`, `FallbackBlock`, `CustomBlock` (catalog: [Protocol Blocks](/design-system/protocol-blocks)).
 
-**Implemented (Conversation V2 alignment in progress — not Stable until maintainer approval):** F04 conversation presentation components plus Composer V2, Conversation shell compositions, MessageList auto-scroll, and AttachmentItem progress presentation. Public props/emits are typed and tested; do not claim unqualified Figma-aligned / Stable status before review.
+**Implemented (not Stable until maintainer visual approval):** F04 conversation presentation components, Composer V2, Conversation shell compositions, MessageList auto-scroll, AttachmentItem progress, **FloatingConversation** (Playground V2 floating composition — not Stable), Playground V2 host, and EmptyState / ErrorState / StreamingIndicator. Public props/emits are typed and tested; do not claim unqualified Figma-aligned / Stable status before review. Visual polish of protocol block SFCs remains pending maintainer approval (F05).
 
 **CSS entrypoints:**
 
@@ -87,7 +87,7 @@ import '@convui/ui/themes/default.css' // optional if already bundled via style.
 import '@convui/ui/themes/dark.css'
 ```
 
-Props, emits and slots for every component are declared in the package `dist/index.d.ts` (source: `packages/ui/src/public.d.ts`), for example `ConversationProps` / `ConversationSlots`, `ComposerEmits`, `MessageSlots`, `SelectionEmits`, `MenuEmits`, `SkeletonProps`, `TooltipProps`, `TooltipSlots`, `MenuItem`, `MenuExposed`, `IconName`, plus conversation types `MessageActionItem`, `AttachmentItem`, `SuggestionItem`, `ExecutionStateValue`, and the matching `*Props` / `*Emits` / `*Slots` for MessageBubble, MessageActions, AttachmentComposer, Suggestions, ExecutionState, ChatLauncher and FloatingConversation. A vue-tsc test keeps them in sync with the SFCs (props, emits, slots and exposed methods); generating them from the SFCs was evaluated in F04 Primitives and is proposed as a separate change (see [roadmap](./roadmap)). Each component's full API is on its [component page](../components/).
+Props, emits and slots for every component are declared in the package `dist/index.d.ts` (source: `packages/ui/src/public.d.ts`), for example `ConversationProps` / `ConversationSlots`, `ComposerEmits`, `MessageSlots`, `SelectionEmits`, `MenuEmits`, `SkeletonProps`, `ProtocolBlockSkeletonProps`, `TooltipProps`, `TooltipSlots`, `MenuItem`, `MenuExposed`, `IconName`, plus conversation types `MessageActionItem`, `AttachmentItem`, `SuggestionItem`, `ExecutionStateValue`, and the matching `*Props` / `*Emits` / `*Slots` for MessageBubble, MessageActions, AttachmentComposer, Suggestions, ExecutionState, ChatLauncher and FloatingConversation. A vue-tsc test keeps them in sync with the SFCs (props, emits, slots and exposed methods); generating them from the SFCs was evaluated in F04 Primitives and is proposed as a separate change (see [roadmap](./roadmap)). Each component's full API is on its [component page](../components/).
 
 ## Related guides
 

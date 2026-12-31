@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { h, nextTick, ref } from 'vue'
 
-import { IconButton, Menu, Skeleton, Tooltip } from '../src/index'
+import { IconButton, Menu, ProtocolBlockSkeleton, Skeleton, Tooltip } from '../src/index'
 import { parseCss, readUi } from './helpers/cssTokens'
 
 const base = readUi('src/styles/base.css')
@@ -350,6 +350,27 @@ describe('Tooltip', () => {
     expect(bubble.get('color')).toBe('var(--convui-background)')
     expect(bubble.get('padding')).toBe('var(--convui-space-3)')
     expect(bubble.get('border-radius')).toBe('var(--convui-radius-md)')
+  })
+})
+
+describe('ProtocolBlockSkeleton', () => {
+  test('composes Skeleton with kind geometry and accessible label', () => {
+    const wrapper = mount(ProtocolBlockSkeleton, {
+      props: { kind: 'table', label: 'Loading table' },
+    })
+    expect(wrapper.attributes('data-convui-protocol-block-skeleton')).toBeDefined()
+    expect(wrapper.attributes('data-kind')).toBe('table')
+    expect(wrapper.find('.convui-skeleton').attributes('aria-label')).toBe('Loading table')
+    expect(wrapper.find('.convui-skeleton__title').exists()).toBe(true)
+    expect(wrapper.findAll('.convui-skeleton__line').length).toBeGreaterThanOrEqual(3)
+    wrapper.unmount()
+  })
+
+  test('defaults to mixed geometry', () => {
+    const wrapper = mount(ProtocolBlockSkeleton)
+    expect(wrapper.attributes('data-kind')).toBe('mixed')
+    expect(wrapper.find('.convui-skeleton__title').exists()).toBe(true)
+    wrapper.unmount()
   })
 })
 

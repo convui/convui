@@ -6,11 +6,27 @@ const props = defineProps<{
   block: ProgressBlock
 }>()
 
-const indeterminate = computed(() => props.block.data.indeterminate === true)
-const value = computed(() => props.block.data.value)
-const label = computed(
-  () => props.block.data.label ?? (indeterminate.value ? 'In progress' : `${value.value}%`),
+/** Finite values clamped 0–100; non-finite treated as indeterminate (no NaN% widths). */
+function normalizeProgress(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  return Math.max(0, Math.min(100, value))
+}
+
+const clamped = computed(() => normalizeProgress(props.block.data.value))
+const indeterminate = computed(
+  () => props.block.data.indeterminate === true || clamped.value === null,
 )
+const ariaValue = computed(() =>
+  indeterminate.value || clamped.value === null ? undefined : Math.round(clamped.value),
+)
+const barStyle = computed(() =>
+  indeterminate.value || clamped.value === null ? undefined : { width: `${clamped.value}%` },
+)
+const label = computed(() => {
+  if (props.block.data.label) return props.block.data.label
+  if (indeterminate.value || clamped.value === null) return 'In progress'
+  return `${Math.round(clamped.value)}%`
+})
 </script>
 
 <template>
@@ -19,7 +35,7 @@ const label = computed(
     :data-block-id="block.id"
     data-block-type="progress"
     role="progressbar"
-    :aria-valuenow="indeterminate ? undefined : value"
+    :aria-valuenow="ariaValue"
     aria-valuemin="0"
     aria-valuemax="100"
     :aria-label="label"
@@ -29,7 +45,7 @@ const label = computed(
       <div
         class="convui-block-progress__bar"
         :class="{ 'convui-block-progress__bar--indeterminate': indeterminate }"
-        :style="indeterminate ? undefined : { width: `${value}%` }"
+        :style="barStyle"
       />
     </div>
   </div>

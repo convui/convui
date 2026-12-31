@@ -364,6 +364,32 @@ export type SkeletonProps = {
 }
 export declare const Skeleton: ConvuiComponent<SkeletonProps>
 
+/** Approximate geometry for host-controlled protocol block fetch loading. */
+export type ProtocolBlockSkeletonKind =
+  | 'text'
+  | 'markdown'
+  | 'stats'
+  | 'list'
+  | 'table'
+  | 'progress'
+  | 'checklist'
+  | 'actions'
+  | 'confirmation'
+  | 'fallback'
+  | 'custom'
+  | 'mixed'
+
+export type ProtocolBlockSkeletonProps = {
+  /** Approximate geometry for the block that will replace this placeholder. */
+  kind?: ProtocolBlockSkeletonKind
+  /** Opacity pulse (1800ms). Always off under `prefers-reduced-motion`. */
+  animated?: boolean
+  /** Accessible name of the loading region. */
+  label?: string
+}
+/** Host-controlled fetch-loading composition over Skeleton (no protocol schema field). */
+export declare const ProtocolBlockSkeleton: ConvuiComponent<ProtocolBlockSkeletonProps>
+
 export type IconButtonProps = {
   variant?: 'ghost' | 'outline' | 'solid'
   /** 32 px (dense desktop), 40 px (default) or 48 px (touch). */

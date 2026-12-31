@@ -12,6 +12,7 @@ import {
   Conversation,
   EmptyState,
   ErrorState,
+  FallbackBlock,
   IconButton,
   Icon,
   installDefaultBlockComponents,
@@ -518,6 +519,7 @@ describe('ActionsBlock', () => {
     }
     const wrapper = mount(ActionsBlock, { props: { block } })
     const button = wrapper.find(`[data-action-id="${item.id}"]`)
+    expect(button.classes()).toContain('convui-button')
     expect(button.attributes('aria-label')).toBe('Buy now')
     await button.trigger('click')
     expect(wrapper.emitted('action')?.[0]?.[0]).toEqual(item)
@@ -539,10 +541,14 @@ describe('ConfirmationBlock', () => {
       },
     }
     const wrapper = mount(ConfirmationBlock, { props: { block } })
-    expect(wrapper.find('[data-confirmation-confirm]').attributes('aria-label')).toBe('Delete')
-    expect(wrapper.find('[data-confirmation-cancel]').attributes('aria-label')).toBe('Keep')
-    await wrapper.find('[data-confirmation-confirm]').trigger('click')
-    await wrapper.find('[data-confirmation-cancel]').trigger('click')
+    const confirm = wrapper.find('[data-confirmation-confirm]')
+    const cancel = wrapper.find('[data-confirmation-cancel]')
+    expect(confirm.classes()).toContain('convui-button')
+    expect(cancel.classes()).toContain('convui-button')
+    expect(confirm.attributes('aria-label')).toBe('Delete')
+    expect(cancel.attributes('aria-label')).toBe('Keep')
+    await confirm.trigger('click')
+    await cancel.trigger('click')
     expect(wrapper.emitted('confirm')).toHaveLength(1)
     expect(wrapper.emitted('cancel')).toHaveLength(1)
     wrapper.unmount()
@@ -563,6 +569,45 @@ describe('ProgressBlock', () => {
     expect(el.attributes('aria-valuemin')).toBe('0')
     expect(el.attributes('aria-valuemax')).toBe('100')
     expect(el.attributes('aria-label')).toBe('Uploading')
+    wrapper.unmount()
+  })
+
+  test('non-finite value avoids NaN% width and omits aria-valuenow', () => {
+    const block = {
+      id: createId('blk'),
+      type: 'progress' as const,
+      data: { value: Number.NaN },
+    }
+    const wrapper = mount(ProgressBlock, { props: { block } })
+    const el = wrapper.find('[data-block-type="progress"]')
+    expect(el.attributes('aria-valuenow')).toBeUndefined()
+    const bar = wrapper.find('.convui-block-progress__bar')
+    expect(bar.classes()).toContain('convui-block-progress__bar--indeterminate')
+    expect(bar.attributes('style') ?? '').not.toMatch(/NaN|Infinity/i)
+    wrapper.unmount()
+  })
+})
+
+describe('FallbackBlock', () => {
+  test('shows safe user-facing copy instead of raw reason codes', () => {
+    const block: Block = {
+      id: createId('blk'),
+      type: 'fallback',
+      data: {
+        reason: 'invalid_or_unknown_block',
+        originalType: 'weird',
+        message: 'Host note',
+      },
+    }
+    const wrapper = mount(FallbackBlock, { props: { block } })
+    const text = wrapper.text()
+    expect(text).toContain('This content could not be displayed.')
+    expect(text).toContain('Host note')
+    expect(text).not.toContain('invalid_or_unknown_block')
+    expect(text).not.toContain('weird')
+    expect(wrapper.find('[data-fallback-reason]').attributes('data-reason-code')).toBe(
+      'invalid_or_unknown_block',
+    )
     wrapper.unmount()
   })
 })

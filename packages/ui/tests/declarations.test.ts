@@ -45,6 +45,7 @@ import type MessageActionsSfc from '../src/components/MessageActions.vue'
 import type MessageBubbleSfc from '../src/components/MessageBubble.vue'
 import type MessageListSfc from '../src/components/MessageList.vue'
 import type SelectionSfc from '../src/components/Selection.vue'
+import type ProtocolBlockSkeletonSfc from '../src/components/ProtocolBlockSkeleton.vue'
 import type SkeletonSfc from '../src/components/Skeleton.vue'
 import type StatusBadgeSfc from '../src/components/StatusBadge.vue'
 import type StreamingIndicatorSfc from '../src/components/StreamingIndicator.vue'
@@ -100,6 +101,7 @@ type Components = {
   Tooltip: [typeof TooltipSfc, typeof D.Tooltip]
   Menu: [typeof MenuSfc, typeof D.Menu]
   Skeleton: [typeof SkeletonSfc, typeof D.Skeleton]
+  ProtocolBlockSkeleton: [typeof ProtocolBlockSkeletonSfc, typeof D.ProtocolBlockSkeleton]
   Icon: [typeof IconSfc, typeof D.Icon]
   MessageBubble: [typeof MessageBubbleSfc, typeof D.MessageBubble]
   MessageActions: [typeof MessageActionsSfc, typeof D.MessageActions]
@@ -245,6 +247,7 @@ const declaredValueExports: Record<keyof typeof D, true> = {
   Selection: true,
   Menu: true,
   Skeleton: true,
+  ProtocolBlockSkeleton: true,
   IconButton: true,
   Tooltip: true,
   Icon: true,
@@ -324,6 +327,7 @@ describe('public declarations vs SFCs (F03.1 R4)', () => {
       'components/Selection.vue',
       'components/Menu.vue',
       'components/Skeleton.vue',
+      'components/ProtocolBlockSkeleton.vue',
       'components/Icon.vue',
       'blocks/TextBlock.vue',
       'blocks/MarkdownBlock.vue',

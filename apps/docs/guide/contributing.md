@@ -74,10 +74,10 @@ indicators at 3:1 where applicable.
 
 ## 6. Navigation and links
 
-Add the page to the correct Foundations, Primitives, Conversation or future
-Generative Blocks group in `apps/docs/.vitepress/config.ts`. Set `pageClass`
-catalog metadata through the existing `transformPageData` list. Preserve internal
-links and dead-link checks.
+Add the page to the correct Foundations, Primitives, Conversation, Protocol
+Blocks, or future Generative Blocks group in `apps/docs/.vitepress/config.ts`.
+Set `pageClass` catalog metadata through the existing `transformPageData` list.
+Preserve internal links and dead-link checks.
 
 ## 7. Validate
 

@@ -43,6 +43,8 @@ export { default as IconButton } from './components/IconButton.vue'
 export { default as Tooltip } from './components/Tooltip.vue'
 export { default as Menu } from './components/Menu.vue'
 export { default as Skeleton } from './components/Skeleton.vue'
+export { default as ProtocolBlockSkeleton } from './components/ProtocolBlockSkeleton.vue'
+export type { ProtocolBlockSkeletonKind } from './components/ProtocolBlockSkeleton.vue'
 export { default as Icon } from './components/Icon.vue'
 
 export { default as MessageBubble } from './components/MessageBubble.vue'

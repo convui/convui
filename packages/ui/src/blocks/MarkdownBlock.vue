@@ -39,6 +39,17 @@ const vnode = computed(() =>
       switch (block.type) {
         case 'paragraph':
           return h('p', { key: index }, renderInline(block.children))
+        case 'heading': {
+          const tag = `h${block.level}` as 'h1' | 'h2' | 'h3'
+          return h(
+            tag,
+            {
+              key: index,
+              class: `convui-block-markdown__heading convui-block-markdown__heading--h${block.level}`,
+            },
+            renderInline(block.children),
+          )
+        }
         case 'code':
           return h('pre', { key: index }, h('code', {}, block.value))
         case 'ul':

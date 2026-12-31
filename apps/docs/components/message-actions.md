@@ -24,12 +24,28 @@ function onAction(theme, item) {
 }
 </script>
 
-Toolbar of per-message actions (copy, retry, feedback, inspect). **Implemented**;
-**Conversation V2 alignment pending**. Historical master:
+Toolbar of per-message actions (copy, retry, feedback, inspect). **Implemented**
+(pending maintainer visual approval). Historical master:
 [Conversation / MessageActions](https://www.figma.com/design/MMYoDpiB66LrdHQQx928D4?node-id=28-184).
 Emits `action` only; the host decides what runs. Never auto-executes privileged operations.
 The overflow [Menu](./menu) closes on select, Escape, Tab leaving the menu, toggle of the
 trigger, outside pointer down (without stealing focus), and unmount.
+
+### Host responsibilities for incomplete responses
+
+`MessageActions` is presentational. The host (or message composition) must filter
+the action catalogue from **authoritative runtime state** (stream complete events,
+engine error/cancel, generation isolation) — never by guessing from visible text.
+
+| Response phase | Typical actions |
+| --- | --- |
+| Empty assistant shell | Render no actions |
+| Streaming (with content) | Copy, Inspect — hide Helpful / Not helpful |
+| Completed | Full catalogue as appropriate |
+| Failed or cancelled (with partial content) | Copy, Inspect — hide Helpful / Not helpful; Retry via [ErrorState](../guide/loading-feedback) / engine `retry` when permitted |
+
+Do not render meaningless Copy or feedback controls for an empty assistant response.
+Preserve generation isolation and existing retry semantics.
 
 ## Playground
 

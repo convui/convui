@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { ConfirmationBlock } from '@convui/protocol'
 
+import Button from '../components/Button.vue'
+
 defineProps<{
   block: ConfirmationBlock
 }>()
@@ -30,24 +32,24 @@ const emit = defineEmits<{
       {{ block.data.message }}
     </p>
     <div class="convui-block-confirmation__actions">
-      <button
-        type="button"
-        class="convui-btn convui-btn--primary"
+      <Button
+        variant="primary"
+        size="sm"
         data-confirmation-confirm
         :aria-label="block.data.confirmLabel ?? 'Confirm'"
         @click="emit('confirm')"
       >
         {{ block.data.confirmLabel ?? 'Confirm' }}
-      </button>
-      <button
-        type="button"
-        class="convui-btn convui-btn--secondary"
+      </Button>
+      <Button
+        variant="secondary"
+        size="sm"
         data-confirmation-cancel
         :aria-label="block.data.cancelLabel ?? 'Cancel'"
         @click="emit('cancel')"
       >
         {{ block.data.cancelLabel ?? 'Cancel' }}
-      </button>
+      </Button>
     </div>
   </div>
 </template>

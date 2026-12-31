@@ -63,6 +63,21 @@ const conversationItems = [
   { text: 'FloatingConversation', link: '/components/floating-conversation' },
 ]
 
+const protocolBlockItems = [
+  { text: 'Overview', link: '/design-system/protocol-blocks' },
+  { text: 'TextBlock', link: '/components/text-block' },
+  { text: 'MarkdownBlock', link: '/components/markdown-block' },
+  { text: 'StatsBlock', link: '/components/stats-block' },
+  { text: 'ListBlock', link: '/components/list-block' },
+  { text: 'TableBlock', link: '/components/table-block' },
+  { text: 'ProgressBlock', link: '/components/progress-block' },
+  { text: 'ChecklistBlock', link: '/components/checklist-block' },
+  { text: 'ActionsBlock', link: '/components/actions-block' },
+  { text: 'ConfirmationBlock', link: '/components/confirmation-block' },
+  { text: 'FallbackBlock', link: '/components/fallback-block' },
+  { text: 'CustomBlock', link: '/components/custom-block' },
+]
+
 const designSystemSidebar = [
   {
     text: 'Design System',
@@ -76,12 +91,17 @@ const designSystemSidebar = [
     collapsed: false,
     items: primitiveItems,
   },
-  // Add the Generative Blocks and Composition groups here as their pages ship.
   {
     text: 'Conversation',
     collapsed: false,
     items: conversationItems,
   },
+  {
+    text: 'Protocol Blocks',
+    collapsed: true,
+    items: protocolBlockItems,
+  },
+  // Add the Generative Blocks and Composition groups here as their pages ship.
 ]
 
 const playgroundUrl =
@@ -101,7 +121,8 @@ export default defineConfig({
     const catalog =
       page.relativePath.startsWith('design-system/') ||
       primitiveItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath) ||
-      conversationItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath)
+      conversationItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath) ||
+      protocolBlockItems.some((item) => `${item.link.slice(1)}.md` === page.relativePath)
     if (catalog) page.frontmatter.pageClass = 'convui-catalog'
   },
   // Dead internal links fail the build (F02.1). External remotes may 404 offline.

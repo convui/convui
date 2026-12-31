@@ -23,8 +23,11 @@
 | F04   | Foundations & design tokens; Primitives & design system docs  | Done (pending review and visual approval) |
 | F04 Conversation | Conversation presentation components (MessageBubble, MessageActions, AttachmentComposer, Suggestions, ExecutionState, ChatLauncher) & VitePress docs | Done (F04.1 on main) |
 | F04.1 | Stabilization: AttachmentComposer contracts/a11y, MessageActions menu, docs maturity, VitePress layout | Done |
-| F04.2 | Conversation V2 alignment: Composer V2, shell compositions, Message/MessageList, attachments, Playground, docs | Implemented (pending independent review) |
-| F04.2.1 | Targeted review fixes: MessageList scroll, attachment progress, Exposed APIs, Composer a11y, docs/playground | Implemented (pending independent review) |
+| F04.2 | Conversation V2 alignment: Composer V2, shell compositions, Message/MessageList, attachments, Playground, docs | Implemented (pending visual approval) |
+| F04.2.1 | Targeted review fixes: MessageList scroll, attachment progress, Exposed APIs, Composer a11y, docs/playground | Implemented (pending visual approval) |
+| F04.3 | Playground V2 shell, compositions, FloatingConversation public API, VitePress sync | Implemented (pending visual approval) |
+| F04.3.1 | Visual review fixes + FloatingConversation library component + ErrorState integration | Implemented (pending visual approval) |
+| F05 | Protocol Blocks visual/a11y/docs maturity (existing 11 renderers) | In progress |
 
 ### Generated UI declarations (evaluated in F04 Primitives)
 
