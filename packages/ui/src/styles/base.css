@@ -2634,6 +2634,8 @@
  * gap = --convui-space-3, host insets = --convui-space-5.
  * Contained: stretch within the relative host; panel shrinks so header + composer
  * stay visible and only .convui-conversation__messages scrolls.
+ * Pointer: the shell is layout only, so its transparent areas let the host receive
+ * events; only the visible Conversation surface and the launcher opt back in.
  */
 
 .convui-floating-conversation {
@@ -2646,6 +2648,12 @@
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
+  pointer-events: none;
+}
+
+.convui-floating-conversation__panel > .convui-conversation,
+.convui-floating-conversation__launcher > .convui-chat-launcher {
+  pointer-events: auto;
 }
 
 .convui-floating-conversation--fixed-end,

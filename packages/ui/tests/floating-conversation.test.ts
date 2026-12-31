@@ -383,6 +383,20 @@ describe('FloatingConversation', () => {
     )
   })
 
+  test('shell ignores pointer events; only the panel surface and launcher opt in', () => {
+    expect(declarations('.convui-floating-conversation').get('pointer-events')).toBe('none')
+    const panel = '.convui-floating-conversation__panel > .convui-conversation'
+    const launcher = '.convui-floating-conversation__launcher > .convui-chat-launcher'
+    expect(declarations(panel).get('pointer-events')).toBe('auto')
+    expect(declarations(launcher).get('pointer-events')).toBe('auto')
+
+    // The selectors must match the rendered structure, or the widget goes inert.
+    const wrapper = mount(FloatingConversation, { props: { defaultOpen: true } })
+    expect(wrapper.element.querySelector(panel)).not.toBeNull()
+    expect(wrapper.element.querySelector(launcher)).not.toBeNull()
+    wrapper.unmount()
+  })
+
   test('forwards Conversation slots and launcher icon slots', () => {
     const wrapper = mount(FloatingConversation, {
       props: { defaultOpen: true },

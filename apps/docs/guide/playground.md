@@ -115,6 +115,9 @@ Respect the Convui loading taxonomy in demos:
 | Streaming | ExecutionState / streaming indicator — do not replace received content with Skeleton |
 | Upload | AttachmentComposer status + progress; determinate only when the host supplies a valid value |
 
+Each fetch-loading run in the `loading` scenario owns its skeleton: a cancelled or superseded
+run never clears the timer or the loading state of a newer run.
+
 Playground upload progress is **host-demo simulation** with timers cleared on
 remove, clear, scenario reset, and unmount.
 

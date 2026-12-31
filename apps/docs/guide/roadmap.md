@@ -29,6 +29,7 @@
 | F04.3.1 | Visual review fixes + FloatingConversation library component + ErrorState integration | Implemented (pending visual approval) |
 | F05 | Protocol Blocks visual/a11y/docs maturity (existing 11 renderers) | Implemented (pending visual approval) |
 | F05.1 | Protocol Blocks stabilization: fetch-loading lifecycle, MessageActions/Suggestions phase, ProtocolBlockSkeleton geometry, docs | Implemented (pending visual approval) |
+| F05.1.1 | Targeted fixes: FloatingConversation pointer pass-through, fetch-loading generation ownership | Implemented (pending visual approval) |
 
 ### Generated UI declarations (evaluated in F04 Primitives)
 

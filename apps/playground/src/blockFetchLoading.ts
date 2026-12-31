@@ -1,3 +1,5 @@
+import { readonly, ref, type Ref } from 'vue'
+
 /**
  * Host-owned fetch-loading lifecycle for the Playground `loading` scenario.
  * Each run gets a generation id so timers from cancelled runs cannot start a send.
@@ -14,6 +16,7 @@ export type BlockFetchLoadingController = {
   /**
    * Wait `ms` for `generation`. Resolves `true` only if that generation is still
    * active when the timer fires. Resolves `false` when cancelled or superseded.
+   * A stale generation resolves `false` without touching the active timer.
    */
   delay: (ms: number, generation: number) => Promise<boolean>
   /** Active generation (0 before the first begin). */
@@ -51,10 +54,10 @@ export function createBlockFetchLoadingController(): BlockFetchLoadingController
   }
 
   function delay(ms: number, ownedGeneration: number): Promise<boolean> {
-    clearTimer(false)
     if (ownedGeneration !== generation) {
       return Promise.resolve(false)
     }
+    clearTimer(false)
     return new Promise<boolean>((resolve) => {
       pendingResolve = resolve
       timer = setTimeout(() => {
@@ -76,4 +79,41 @@ export function createBlockFetchLoadingController(): BlockFetchLoadingController
       return timer !== null
     },
   }
+}
+
+export type BlockFetchLoadingState = {
+  /** Skeleton visibility; written only by the owning run or an explicit `cancel`. */
+  readonly loading: Readonly<Ref<boolean>>
+  /**
+   * Show the skeleton for `ms`. Resolves `true` when this run completed and cleared
+   * its own loading state, `false` when it was cancelled or superseded; in that case
+   * the state already belongs to someone else and is left untouched.
+   */
+  run: (ms: number) => Promise<boolean>
+  /** Invalidate the active run and hide the skeleton. */
+  cancel: () => void
+}
+
+/** Playground loading state bound to generation ownership. */
+export function createBlockFetchLoadingState(
+  controller: BlockFetchLoadingController = createBlockFetchLoadingController(),
+): BlockFetchLoadingState {
+  const loading = ref(false)
+
+  async function run(ms: number): Promise<boolean> {
+    const owned = controller.begin()
+    loading.value = true
+    const completed = await controller.delay(ms, owned)
+    // Re-check: another run may start between the timer firing and this continuation.
+    if (!completed || owned !== controller.generation) return false
+    loading.value = false
+    return true
+  }
+
+  function cancel() {
+    controller.cancel()
+    loading.value = false
+  }
+
+  return { loading: readonly(loading), run, cancel }
 }

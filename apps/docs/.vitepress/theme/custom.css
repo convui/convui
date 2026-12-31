@@ -1097,19 +1097,17 @@
 
 /* Relative host for FloatingConversation placement="contained" demos.
  * Outer size is stable open/closed (Light and Dark share the same height).
- * Default stage fits Figma Open panel + launcher + gap + contained insets.
+ * Compact catalog size: the public component shrinks its panel to the host, so the
+ * approved 520x700 geometry stays in @convui/ui and is not overridden here.
  * Sizing is owned by the public component; the stage does not clip to mask overflow. */
 .convui-floating-stage {
-  --convui-floating-stage-height: calc(
-    var(--convui-floating-panel-max-height, 43.75rem) + var(--convui-chat-launcher-size, 3.5rem) +
-      var(--convui-space-3) + (var(--convui-space-5) * 2) + 2rem
-  );
+  --convui-floating-stage-height: 28rem;
   position: relative;
   z-index: 0;
   isolation: isolate;
   box-sizing: border-box;
   width: 100%;
-  max-width: 40rem;
+  max-width: 28rem;
   min-width: 0;
   height: var(--convui-floating-stage-height);
   margin: 0;
@@ -1131,16 +1129,6 @@
 }
 
 @media (max-width: 40rem) {
-  .convui-floating-stage {
-    --convui-floating-stage-height: min(
-      90dvh,
-      calc(
-        32rem + var(--convui-chat-launcher-size, 3.5rem) + var(--convui-space-3) +
-          (var(--convui-space-5) * 2) + 2rem
-      )
-    );
-  }
-
   .convui-floating-stage .convui-floating-conversation--contained {
     --convui-floating-panel-width: min(100%, 100%);
   }

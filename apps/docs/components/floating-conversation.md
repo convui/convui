@@ -100,8 +100,8 @@ specimen. Prefer `fixed-end` / `fixed-start` in product shells.
 Closed shows the launcher (and unread badge when `unreadCount > 0`). Open reveals the floating
 Conversation panel above the launcher. Counts above 99 render as `99+` on the launcher while closed.
 
-Each specimen keeps a stable outer height (Light and Dark match) that fits Figma Open geometry
-(520×700 panel + launcher + gap + host insets). The public shell sizes within that host —
+Each specimen keeps a compact, stable outer height (Light and Dark match), smaller than the
+default Open geometry (520×700 panel). The public shell shrinks to fit that host —
 header and Composer stay visible; only the messages region scrolls. Unread counts are
 independent per theme: they clear on open, stay at zero on close, and only increase when the
 host simulates new messages.
@@ -201,8 +201,8 @@ specimens and preview stages (Playground V2). Product shells typically use `fixe
 `fixed-start` with safe-area insets.
 
 <ThemeCompare direction="column" v-slot="{ theme }">
+  <p class="convui-conversation-thread__title">Relative host stage</p>
   <div class="convui-floating-stage" role="group" :aria-label="`Contained FloatingConversation (${theme})`">
-    <p class="convui-conversation-thread__title">Relative host stage</p>
     <FloatingConversation
       :model-value="openComposition[theme]"
       placement="contained"
@@ -244,6 +244,14 @@ specimens and preview stages (Playground V2). Product shells typically use `fixe
     </p>
   </div>
 </ThemeCompare>
+
+## Pointer interaction
+
+The shell is layout only: it sets `pointer-events: none`, so its transparent areas (around the
+launcher, the gap below the panel, and the whole stretched area of a closed `contained` shell)
+never block host controls. Only the Conversation surface and the launcher receive pointer
+events. With `closeOnOutside`, a press on those transparent areas reaches the host and counts as
+outside, so it also dismisses the panel.
 
 ## Limited vertical host
 

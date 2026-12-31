@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createBlockFetchLoadingController } from './blockFetchLoading'
+import {
+  createBlockFetchLoadingController,
+  createBlockFetchLoadingState,
+} from './blockFetchLoading'
 
 describe('createBlockFetchLoadingController', () => {
   beforeEach(() => {
@@ -53,6 +56,19 @@ describe('createBlockFetchLoadingController', () => {
     await vi.advanceTimersByTimeAsync(200)
   })
 
+  it('a stale delay call leaves the active timer running', async () => {
+    const controller = createBlockFetchLoadingController()
+    const stale = controller.begin()
+    const active = controller.begin()
+    const activeWait = controller.delay(500, active)
+
+    await expect(controller.delay(200, stale)).resolves.toBe(false)
+    expect(controller.pending).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(500)
+    await expect(activeWait).resolves.toBe(true)
+  })
+
   it('cancel during delay does not leave a pending timer', async () => {
     const controller = createBlockFetchLoadingController()
     const gen = controller.begin()
@@ -61,5 +77,82 @@ describe('createBlockFetchLoadingController', () => {
     controller.cancel()
     expect(controller.pending).toBe(false)
     await expect(wait).resolves.toBe(false)
+  })
+})
+
+describe('createBlockFetchLoadingState', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('shows loading for the run and clears it on completion', async () => {
+    const state = createBlockFetchLoadingState()
+    const run = state.run(500)
+    expect(state.loading.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(499)
+    expect(state.loading.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(run).resolves.toBe(true)
+    expect(state.loading.value).toBe(false)
+  })
+
+  it('cancel clears loading immediately and the run never completes', async () => {
+    const state = createBlockFetchLoadingState()
+    const run = state.run(500)
+    state.cancel()
+    expect(state.loading.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(500)
+    await expect(run).resolves.toBe(false)
+    expect(state.loading.value).toBe(false)
+  })
+
+  it('a superseded run does not clear the loading state of the next run', async () => {
+    const state = createBlockFetchLoadingState()
+    const first = state.run(900)
+    const second = state.run(500)
+    await expect(first).resolves.toBe(false)
+    expect(state.loading.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(500)
+    await expect(second).resolves.toBe(true)
+    expect(state.loading.value).toBe(false)
+  })
+
+  it('cancel followed by a new run in the same tick keeps the new run loading', async () => {
+    const state = createBlockFetchLoadingState()
+    const first = state.run(900)
+    state.cancel()
+    const second = state.run(500)
+    await expect(first).resolves.toBe(false)
+    expect(state.loading.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(500)
+    await expect(second).resolves.toBe(true)
+  })
+
+  it('a run started as the previous timer fires takes ownership', async () => {
+    const state = createBlockFetchLoadingState()
+    const first = state.run(500)
+    // Fires the timer synchronously; the first run's continuation is still queued.
+    vi.advanceTimersByTime(500)
+    const second = state.run(500)
+    await expect(first).resolves.toBe(false)
+    expect(state.loading.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(500)
+    await expect(second).resolves.toBe(true)
+    expect(state.loading.value).toBe(false)
+  })
+
+  it('a stale delay on the shared controller does not disturb the active run', async () => {
+    const controller = createBlockFetchLoadingController()
+    const state = createBlockFetchLoadingState(controller)
+    const stale = controller.begin()
+    const run = state.run(500)
+    await expect(controller.delay(100, stale)).resolves.toBe(false)
+    expect(state.loading.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(500)
+    await expect(run).resolves.toBe(true)
   })
 })

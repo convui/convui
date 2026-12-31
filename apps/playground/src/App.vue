@@ -25,7 +25,7 @@ import {
   resolveConfirmationBlockBinding,
   type PendingConfirmation,
 } from './pendingConfirmation'
-import { createBlockFetchLoadingController } from './blockFetchLoading'
+import { createBlockFetchLoadingState } from './blockFetchLoading'
 import {
   RESPONSE_SPEED_OPTIONS,
   type CompositionMode,
@@ -62,8 +62,11 @@ const responseSpeed = ref<ResponseSpeed>('normal')
 const sessionEvents = ref<SessionEvent[]>([])
 const eventFilter = ref<EventFilter>('all')
 /** Host-controlled fetch skeleton for the `loading` scenario (messages area only). */
-const blockFetchLoading = ref(false)
-const blockFetchController = createBlockFetchLoadingController()
+const {
+  loading: blockFetchLoading,
+  run: runBlockFetchLoading,
+  cancel: resetBlockFetchLoading,
+} = createBlockFetchLoadingState()
 /** Authoritative host tracking for MessageActions phase (A1). */
 const completedMessageIds = ref(new Set<string>())
 const cancelledMessageIds = ref(new Set<string>())
@@ -71,11 +74,6 @@ const previewRef = ref<{
   conversationHost: HTMLElement | null
   openPicker: () => void
 } | null>(null)
-
-function resetBlockFetchLoading() {
-  blockFetchController.cancel()
-  blockFetchLoading.value = false
-}
 
 /** Busy for Inspector / Composer: streaming and host fetch-loading stay distinct. */
 function isSessionBusy(conversation: ConversationApi): boolean {
@@ -397,20 +395,10 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
   }
 
   if (next === 'loading') {
-    const fetchId = blockFetchController.begin()
-    blockFetchLoading.value = true
     pushEvent({ kind: 'session', label: 'loading.skeleton', detail: 'show' })
     const delayMs = 900 + Math.floor(Math.random() * 901)
-    const stillOwned = await blockFetchController.delay(delayMs, fetchId)
-    if (
-      !stillOwned ||
-      scenario.value !== 'loading' ||
-      fetchId !== blockFetchController.generation
-    ) {
-      blockFetchLoading.value = false
-      return
-    }
-    blockFetchLoading.value = false
+    const completed = await runBlockFetchLoading(delayMs)
+    if (!completed || scenario.value !== 'loading') return
     pushEvent({ kind: 'session', label: 'loading.skeleton', detail: 'clear' })
     await conversation.send(prompts.loading)
     return
