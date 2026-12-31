@@ -17,7 +17,17 @@ import {
   Skeleton,
   Tooltip,
 } from '@convui/ui'
-import { ConversationProvider } from '@convui/vue'
+import { MockTransport } from '@convui/core'
+import { PROTOCOL_VERSION, type Message as MessageModel } from '@convui/protocol'
+import { BlockRenderer, ConversationProvider, MessageRenderer } from '@convui/vue'
+
+const transport = new MockTransport({ delayMs: 0 })
+const message: MessageModel = {
+  id: 'msg_1',
+  role: 'assistant',
+  protocolVersion: PROTOCOL_VERSION,
+  blocks: [],
+}
 
 function wantsNumber(value: number): void {
   void value
@@ -72,4 +82,20 @@ function wantsString(value: string): void {
   </MessageList>
   <!-- @vue-expect-error ConversationProvider transport must be a Transport -->
   <ConversationProvider :transport="42" />
+  <!-- @vue-expect-error validation-mode is strict | lenient -->
+  <ConversationProvider :transport="transport" validation-mode="Strict" />
+  <ConversationProvider :transport="transport">
+    <!-- @vue-expect-error the default slot exposes `conversation`, not `engine` -->
+    <template #default="{ engine }">{{ engine }}</template>
+  </ConversationProvider>
+  <!-- @vue-expect-error MessageRenderer interaction emits a MessageInteraction, not a string -->
+  <MessageRenderer :message="message" @interaction="wantsString" />
+  <MessageRenderer :message="message">
+    <!-- @vue-expect-error the header slot exposes message and role -->
+    <template #header="{ block }">{{ block }}</template>
+  </MessageRenderer>
+  <BlockRenderer :block="message.blocks[0]!">
+    <!-- @vue-expect-error the default slot exposes `block`, not `message` -->
+    <template #default="{ message: owner }">{{ owner }}</template>
+  </BlockRenderer>
 </template>
