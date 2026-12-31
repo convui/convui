@@ -138,6 +138,23 @@ describe('ConversationProvider validation (F03.1 R1)', () => {
     )
   })
 
+  test('invalid: a validation-mode typo is rejected, not downgraded to lenient (M1)', () => {
+    const err = mountError({
+      transport: new MockTransport({ delayMs: 0 }),
+      validationMode: 'Strict',
+    })
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).toMatch(/validationMode must be "strict" or "lenient"/)
+  })
+
+  test('the validation-mode prop has a runtime validator (M1)', () => {
+    const validator = (
+      ConversationProvider.props as { validationMode: { validator: (v: unknown) => boolean } }
+    ).validationMode.validator
+    expect(['strict', 'lenient', undefined].map(validator)).toEqual([true, true, true])
+    expect(['Strict', 'off', 1].map(validator)).toEqual([false, false, false])
+  })
+
   test('config changes after mount are reported, not silently ignored', async () => {
     const errors: unknown[] = []
     const transport = ref<Transport>(new MockTransport({ delayMs: 0 }))

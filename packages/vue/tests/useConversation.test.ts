@@ -5,12 +5,20 @@ import {
   MockTransport,
   createId,
 } from '@convui/core'
-import { PROTOCOL_VERSION, type StreamEvent } from '@convui/protocol'
-import { defineComponent, h, nextTick } from 'vue'
+import { PROTOCOL_VERSION, type Block, type StreamEvent } from '@convui/protocol'
+import { defineComponent, effectScope, h, isReactive, isReadonly, nextTick, reactive } from 'vue'
 import { mount } from '@vue/test-utils'
 import { describe, expect, test, vi } from 'vitest'
 
-import { ConversationProvider, useConversation, useConversationContext } from '../src/index'
+import {
+  BlockRenderer,
+  ConversationProvider,
+  createBlockComponentRegistry,
+  useConversation,
+  useConversationContext,
+  type UseConversationOptions,
+  type UseConversationReturn,
+} from '../src/index'
 
 describe('useConversation', () => {
   test('send updates messages and ends streaming', async () => {
@@ -126,8 +134,8 @@ describe('useConversation', () => {
     expect(unsubSpy).not.toHaveBeenCalled()
     wrapper.unmount()
     expect(unsubSpy).toHaveBeenCalledTimes(1)
-    // External engine is not stopped on unmount of a non-owning consumer.
-    expect(engine.getStatus()).toBe('idle')
+    // That an external engine keeps streaming is covered by
+    // "unmounting mid-stream leaves an external engine streaming".
   })
 
   test('rejects conflicting registries when engine is provided', () => {
@@ -232,6 +240,212 @@ describe('useConversation', () => {
     api!.clear()
     await nextTick()
     expect(api!.messages.value).toHaveLength(0)
+    wrapper.unmount()
+  })
+})
+
+describe('useConversation scope and ownership (M2, M3, M7)', () => {
+  test('outside setup or an effect scope it throws instead of leaking', () => {
+    const engine = new ConversationEngine({ transport: new MockTransport({ delayMs: 0 }) })
+    const subscribe = vi.spyOn(engine, 'subscribe')
+    expect(() => useConversation({ engine })).toThrow(/inside setup\(\) or an active effectScope/)
+    expect(subscribe).not.toHaveBeenCalled()
+  })
+
+  test('inside an effectScope, stopping the scope unsubscribes', async () => {
+    const engine = new ConversationEngine({ transport: new MockTransport({ delayMs: 0 }) })
+    const scope = effectScope()
+    const api = scope.run(() => useConversation({ engine }))!
+    await engine.send('hi')
+    expect(api.messages.value).toHaveLength(2)
+    scope.stop()
+    engine.clear()
+    expect(api.messages.value).toHaveLength(2)
+  })
+
+  test('unmounting mid-stream stops an owned engine', async () => {
+    let api: UseConversationReturn | undefined
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useConversation({ transport: new MockTransport({ delayMs: 30, scenario: 'slow' }) })
+          return () => h('div')
+        },
+      }),
+    )
+    const engine = api!.engine
+    const sending = engine.send('long')
+    await vi.waitFor(() => expect(engine.isStreaming()).toBe(true))
+    wrapper.unmount()
+    await sending
+    expect(engine.isStreaming()).toBe(false)
+  })
+
+  test('unmounting mid-stream leaves an external engine streaming', async () => {
+    const engine = new ConversationEngine({
+      transport: new MockTransport({ delayMs: 30, scenario: 'slow' }),
+    })
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          useConversation({ engine })
+          return () => h('div')
+        },
+      }),
+    )
+    const sending = engine.send('long')
+    await vi.waitFor(() => expect(engine.isStreaming()).toBe(true))
+    wrapper.unmount()
+    expect(engine.isStreaming()).toBe(true)
+    engine.stop()
+    await sending
+  })
+
+  async function pendingInvocation(conversation: UseConversationReturn): Promise<string> {
+    const result = await conversation.runAction({ actionId: 'refund', messageId: 'msg_1' })
+    expect(result.status).toBe('pending_confirmation')
+    return result.invocationId!
+  }
+
+  function registryWithConfirmedAction() {
+    const actionRegistry = new ActionRegistry()
+    const handler = vi.fn(() => ({ actionId: 'refund', status: 'ok' as const }))
+    actionRegistry.register('refund', { requiresConfirmation: true, handler })
+    return { actionRegistry, handler }
+  }
+
+  test('unmounting an owned engine invalidates its pending confirmations', async () => {
+    const { actionRegistry, handler } = registryWithConfirmedAction()
+    let first: UseConversationReturn | undefined
+    const Owner = defineComponent({
+      setup() {
+        first = useConversation({
+          transport: new MockTransport({ delayMs: 0 }),
+          actionRegistry,
+          conversationId: 'fixed',
+        })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(Owner)
+    const invocationId = await pendingInvocation(first!)
+    wrapper.unmount()
+
+    // Remount with the same conversation id: the stale invocation is gone.
+    let second: UseConversationReturn | undefined
+    const again = mount(
+      defineComponent({
+        setup() {
+          second = useConversation({
+            transport: new MockTransport({ delayMs: 0 }),
+            actionRegistry,
+            conversationId: 'fixed',
+          })
+          return () => h('div')
+        },
+      }),
+    )
+    const result = await second!.confirmAction(invocationId)
+    expect(result.status).toBe('error')
+    expect(handler).not.toHaveBeenCalled()
+    again.unmount()
+  })
+
+  test('unmounting a consumer of an external engine keeps its confirmations', async () => {
+    const { actionRegistry, handler } = registryWithConfirmedAction()
+    const engine = new ConversationEngine({
+      transport: new MockTransport({ delayMs: 0 }),
+      actionRegistry,
+    })
+    let api: UseConversationReturn | undefined
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useConversation({ engine })
+          return () => h('div')
+        },
+      }),
+    )
+    const invocationId = await pendingInvocation(api!)
+    wrapper.unmount()
+    expect((await engine.confirmAction(invocationId)).status).toBe('ok')
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useConversation state contract (M1, M4, M6)', () => {
+  function inSetup(options: Parameters<typeof useConversation>[0]) {
+    let api: UseConversationReturn | undefined
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useConversation(options)
+          return () => h('div')
+        },
+      }),
+    )
+    return { api: api!, wrapper }
+  }
+
+  test('state refs are read-only mirrors of the engine', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { api, wrapper } = inSetup({ transport: new MockTransport({ delayMs: 0 }) })
+    for (const key of ['messages', 'status', 'isStreaming', 'error', 'snapshot'] as const) {
+      expect(isReadonly(api[key])).toBe(true)
+    }
+    // Runtime JavaScript assignment is ignored (and reported in development).
+    ;(api.status as { value: unknown }).value = 'streaming'
+    expect(api.status.value).toBe('idle')
+    expect(warn).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  test('an invalid validationMode is rejected instead of downgrading to lenient', () => {
+    const transport = new MockTransport({ delayMs: 0 })
+    const bad = { transport, validationMode: 'Strict' } as unknown as UseConversationOptions
+    const Comp = defineComponent({
+      setup() {
+        expect(() => useConversation(bad)).toThrow(/validationMode must be "strict" or "lenient"/)
+        return () => h('div')
+      },
+    })
+    mount(Comp).unmount()
+  })
+
+  test('engine and registries are never proxied by reactive state', () => {
+    const { api, wrapper } = inSetup({ transport: new MockTransport({ delayMs: 0 }) })
+    const store = reactive({ conversation: api })
+    expect(isReactive(store.conversation.engine)).toBe(false)
+    expect(store.conversation.engine).toBe(api.engine)
+    expect(store.conversation.blockRegistry).toBe(api.blockRegistry)
+    expect(store.conversation.actionRegistry).toBe(api.actionRegistry)
+    expect(store.conversation.blockComponents).toBe(api.blockComponents)
+    wrapper.unmount()
+  })
+})
+
+describe('late component registration (M6)', () => {
+  test('a BlockRenderer re-renders when its component is registered after mount', async () => {
+    const components = createBlockComponentRegistry()
+    const block: Block = {
+      id: 'blk_late',
+      type: 'custom',
+      data: { name: 'late-card', payload: {} },
+    }
+    const wrapper = mount(ConversationProvider, {
+      props: { transport: new MockTransport({ delayMs: 0 }), blockComponents: components },
+      slots: { default: () => h(BlockRenderer, { block }) },
+    })
+    expect(wrapper.find('[data-custom-name="late-card"]').exists()).toBe(true)
+    components.register(
+      'late-card',
+      defineComponent({
+        props: { block: { type: Object, required: true } },
+        setup: () => () => h('div', { class: 'late' }),
+      }),
+    )
+    await nextTick()
+    expect(wrapper.find('.late').exists()).toBe(true)
     wrapper.unmount()
   })
 })
