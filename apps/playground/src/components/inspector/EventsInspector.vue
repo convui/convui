@@ -52,7 +52,8 @@ function formatTime(at: number): string {
       </button>
     </div>
 
-    <ul class="pg-events__list" aria-live="polite">
+    <!-- Not a live region: stream events arrive every few ms and would flood screen readers. -->
+    <ul class="pg-events__list" aria-label="Session events, newest first">
       <li v-if="!filtered.length" class="pg-events__empty">No events yet.</li>
       <li v-for="event in filtered" :key="event.id" class="pg-events__item">
         <span class="pg-events__time">{{ formatTime(event.at) }}</span>
@@ -90,7 +91,7 @@ function formatTime(at: number): string {
   width: 100%;
   height: 2.5rem;
   border: 1px solid var(--convui-border, #d9dee0);
-  border-radius: var(--convui-radius-8, 0.5rem);
+  border-radius: var(--convui-radius-md, 0.5rem);
   background: var(--convui-surface, #fff);
   color: var(--convui-foreground, #202a36);
   font: inherit;

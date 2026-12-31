@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ActionItem, ActionResult, Block, Message } from '@convui/protocol'
+import type { ActionItem, Block, Message } from '@convui/protocol'
 import {
   AttachmentComposer,
   Button,
@@ -17,8 +17,8 @@ import {
   type SuggestionItem,
   type ThemeName,
 } from '@convui/ui'
-import type { MessageInteraction } from '@convui/vue'
-import { computed, ref } from 'vue'
+import type { ConversationContext, MessageInteraction } from '@convui/vue'
+import { computed, ref, watch, type FunctionalComponent } from 'vue'
 
 import type { CompositionMode } from '../../playgroundTypes'
 import {
@@ -32,27 +32,11 @@ import BlockFetchLoading from './BlockFetchLoading.vue'
 import HostWorkspaceContext from './HostWorkspaceContext.vue'
 import PreviewTurn from './PreviewTurn.vue'
 
-export type ConversationApi = {
-  clear: () => void
-  reset: () => void
-  send: (input: string | Message) => Promise<void>
-  stop: () => void
-  retry: () => Promise<void>
-  runAction: (request: {
-    actionId: string
-    messageId: string
-    blockId?: string
-    payload?: unknown
-    confirmed?: boolean
-    invocationId?: string
-  }) => Promise<ActionResult>
-  confirmAction: (invocationId: string) => Promise<ActionResult>
-  cancelAction: (invocationId: string) => ActionResult | null
-  isStreaming: { value: boolean }
-  status: { value: string }
-  error: { value: Error | null }
-  messages: { value: readonly Message[] }
-}
+/** The conversation exposed by `ConversationProvider` (`useConversation` return). */
+export type ConversationApi = ConversationContext
+
+/** Renders the default slot only: the frame used when the conversation has no host page. */
+const Passthrough: FunctionalComponent = (_props, { slots }) => slots.default?.()
 
 const props = withDefaults(
   defineProps<{
@@ -102,7 +86,16 @@ const emit = defineEmits<{
   'suggestion-select': [item: SuggestionItem]
   'message-action': [item: MessageActionItem, message: Message]
   retry: []
+  /** New assistant messages arrived (for the Floating unread badge). */
+  'assistant-messages-added': [count: number]
 }>()
+
+const assistantCount = computed(
+  () => props.conversation.messages.value.filter((message) => message.role === 'assistant').length,
+)
+watch(assistantCount, (count, previous) => {
+  if (count > previous) emit('assistant-messages-added', count - previous)
+})
 
 const conversationHost = ref<HTMLElement | null>(null)
 const attachmentComposerRef = ref<{ openPicker: () => void } | null>(null)
@@ -139,9 +132,20 @@ function formatMessageMeta(message: Message): string {
         if (!Number.isNaN(date.getTime())) return `${role} · ${formatClock(date)}`
       }
     }
-    return `${role} · ${formatClock(new Date())}`
+    return `${role} · ${arrivalClock(message.id)}`
   }
   return role
+}
+
+/** Host clock when a message without `createdAt` first rendered (stable across re-renders). */
+const arrivalClocks = new Map<string, string>()
+function arrivalClock(messageId: string): string {
+  let clock = arrivalClocks.get(messageId)
+  if (!clock) {
+    clock = formatClock(new Date())
+    arrivalClocks.set(messageId, clock)
+  }
+  return clock
 }
 
 const statusLabel = computed(() => {
@@ -225,6 +229,41 @@ const conversationComposition = computed(() =>
   props.composition === 'fullscreen' ? 'embedded' : props.composition,
 )
 
+/**
+ * One conversation body for every composition: only the frame (host page around
+ * an inline conversation) and the shell (Conversation or FloatingConversation) change.
+ */
+const frame = computed(() =>
+  props.composition === 'inline'
+    ? { is: HostWorkspaceContext, attrs: { class: 'pg-preview__host', variant: 'inline' } }
+    : { is: Passthrough, attrs: {} },
+)
+
+const shell = computed(() =>
+  props.composition === 'floating'
+    ? {
+        is: FloatingConversation,
+        attrs: {
+          class: 'pg-preview__floating',
+          modelValue: props.floatingOpen,
+          placement: 'contained',
+          theme: props.theme,
+          unreadCount: props.floatingUnread,
+          launcherLabel: 'Open project assistant',
+          closeLabel: 'Close project assistant',
+          'onUpdate:modelValue': (value: boolean) => emit('update:floatingOpen', value),
+        },
+      }
+    : {
+        is: Conversation,
+        attrs: {
+          class: 'pg-preview__conversation',
+          theme: props.theme,
+          composition: conversationComposition.value,
+        },
+      },
+)
+
 function openPicker() {
   attachmentComposerRef.value?.openPicker()
 }
@@ -242,9 +281,16 @@ defineExpose({
     :data-composition="composition"
     :data-floating-open="floatingOpen ? 'true' : undefined"
   >
+    <!-- Floating and Split: the host page beside / behind the conversation. -->
+    <HostWorkspaceContext
+      v-if="showHost"
+      class="pg-preview__host"
+      :variant="composition === 'floating' ? 'page' : 'panel'"
+    />
+
     <!-- Inline: Conversation lives inside the contextual page (Figma 141:996). -->
-    <HostWorkspaceContext v-if="composition === 'inline'" class="pg-preview__host" variant="inline">
-      <Conversation :theme="theme" composition="inline" class="pg-preview__conversation">
+    <component :is="frame.is" v-bind="frame.attrs">
+      <component :is="shell.is" v-bind="shell.attrs">
         <template #header>
           <div class="pg-conv-header">
             <Icon name="conversation" size="md" />
@@ -255,6 +301,7 @@ defineExpose({
             <span class="pg-conv-header__status">{{ statusLabel }}</span>
           </div>
         </template>
+
         <template #messages>
           <MessageList :messages="conversation.messages.value">
             <template #empty>
@@ -298,234 +345,6 @@ defineExpose({
               />
             </template>
           </MessageList>
-          <ExecutionState
-            v-if="conversation.isStreaming.value"
-            state="streaming"
-            description="Tokens are still arriving."
-          />
-          <ErrorState
-            v-if="showConversationError"
-            class="pg-preview__conversation-error"
-            title="Connection error"
-            :error="conversation.error.value"
-          >
-            <template #retry>
-              <Button size="sm" variant="secondary" @click="emit('retry')">Retry</Button>
-            </template>
-          </ErrorState>
-        </template>
-        <template #composer>
-          <Suggestions
-            v-if="followUpSuggestions.length"
-            variant="chips"
-            :items="followUpSuggestions"
-            :disabled="composerBusy"
-            @select="(item) => emit('suggestion-select', item)"
-          />
-          <Composer
-            :model-value="draft"
-            :streaming="composerBusy"
-            placeholder="Ask anything…"
-            @update:model-value="(value) => emit('update:draft', value)"
-            @submit="(value) => emit('submit', value)"
-            @stop="emit('stop')"
-            @attach="emit('attach')"
-          >
-            <template #attachments>
-              <AttachmentComposer
-                ref="attachmentComposerRef"
-                :model-value="attachments"
-                embedded
-                hide-trigger
-                :disabled="composerBusy"
-                @update:model-value="(items) => emit('update:attachments', items)"
-                @reject="(payload) => emit('attachment-reject', payload)"
-              />
-            </template>
-          </Composer>
-        </template>
-      </Conversation>
-    </HostWorkspaceContext>
-
-    <template v-else>
-      <HostWorkspaceContext
-        v-if="showHost"
-        class="pg-preview__host"
-        :variant="composition === 'floating' ? 'page' : 'panel'"
-      />
-
-      <FloatingConversation
-        v-if="composition === 'floating'"
-        class="pg-preview__floating"
-        :model-value="floatingOpen"
-        placement="contained"
-        :theme="theme"
-        :unread-count="floatingUnread"
-        launcher-label="Open project assistant"
-        close-label="Close project assistant"
-        @update:model-value="(value) => emit('update:floatingOpen', value)"
-      >
-        <template #header>
-          <div class="pg-conv-header">
-            <Icon name="conversation" size="md" />
-            <div class="pg-conv-header__text">
-              <strong>Project assistant</strong>
-              <span>Mock transport</span>
-            </div>
-            <span class="pg-conv-header__status">{{ statusLabel }}</span>
-          </div>
-        </template>
-        <template #messages>
-          <MessageList :messages="conversation.messages.value">
-            <template #empty>
-              <BlockFetchLoading v-if="blockFetchLoading" :scenario="scenario" />
-              <EmptyState
-                v-else
-                title="Start a conversation"
-                description="Run a scenario from the Inspector or type a message."
-              >
-                <template #action>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    :disabled="composerBusy"
-                    @click="emit('run-demo')"
-                  >
-                    Run Project overview
-                  </Button>
-                </template>
-              </EmptyState>
-            </template>
-            <template #message="{ message }">
-              <PreviewTurn
-                :message="generativeHost.present(message)"
-                :block-states="generativeHost.blockStates(message.id)"
-                :host-note="generativeHost.note(message.id)"
-                :selected="selectedMessageId === message.id"
-                :meta="formatMessageMeta(message)"
-                :show-actions="showActionsFor(message)"
-                :actions="actionsFor(message)"
-                :actions-disabled="conversation.isStreaming.value"
-                :show-response-error="showResponseErrorFor(message)"
-                :response-error="conversation.error.value"
-                @select="emit('select-message', message)"
-                @action="(item, block) => emit('action', item, block, message)"
-                @interaction="(interaction) => emit('interaction', interaction, message)"
-                @confirm="(block) => emit('confirm', block, message)"
-                @cancel="(block) => emit('cancel', block, message)"
-                @message-action="(item) => emit('message-action', item, message)"
-                @retry="emit('retry')"
-              />
-            </template>
-          </MessageList>
-          <ExecutionState
-            v-if="conversation.isStreaming.value"
-            state="streaming"
-            description="Tokens are still arriving."
-          />
-          <ErrorState
-            v-if="showConversationError"
-            class="pg-preview__conversation-error"
-            title="Connection error"
-            :error="conversation.error.value"
-          >
-            <template #retry>
-              <Button size="sm" variant="secondary" @click="emit('retry')">Retry</Button>
-            </template>
-          </ErrorState>
-        </template>
-        <template #composer>
-          <Suggestions
-            v-if="followUpSuggestions.length"
-            variant="chips"
-            :items="followUpSuggestions"
-            :disabled="composerBusy"
-            @select="(item) => emit('suggestion-select', item)"
-          />
-          <Composer
-            :model-value="draft"
-            :streaming="composerBusy"
-            placeholder="Ask anything…"
-            @update:model-value="(value) => emit('update:draft', value)"
-            @submit="(value) => emit('submit', value)"
-            @stop="emit('stop')"
-            @attach="emit('attach')"
-          >
-            <template #attachments>
-              <AttachmentComposer
-                ref="attachmentComposerRef"
-                :model-value="attachments"
-                embedded
-                hide-trigger
-                :disabled="composerBusy"
-                @update:model-value="(items) => emit('update:attachments', items)"
-                @reject="(payload) => emit('attachment-reject', payload)"
-              />
-            </template>
-          </Composer>
-        </template>
-      </FloatingConversation>
-
-      <Conversation
-        v-else
-        :theme="theme"
-        :composition="conversationComposition"
-        class="pg-preview__conversation"
-      >
-        <template #header>
-          <div class="pg-conv-header">
-            <Icon name="conversation" size="md" />
-            <div class="pg-conv-header__text">
-              <strong>Project assistant</strong>
-              <span>Mock transport</span>
-            </div>
-            <span class="pg-conv-header__status">{{ statusLabel }}</span>
-          </div>
-        </template>
-
-        <template #messages>
-          <MessageList :messages="conversation.messages.value">
-            <template #empty>
-              <BlockFetchLoading v-if="blockFetchLoading" :scenario="scenario" />
-              <EmptyState
-                v-else
-                title="Start a conversation"
-                description="Run a scenario from the Inspector or type a message to stream from MockTransport."
-              >
-                <template #action>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    :disabled="composerBusy"
-                    @click="emit('run-demo')"
-                  >
-                    Run Project overview
-                  </Button>
-                </template>
-              </EmptyState>
-            </template>
-            <template #message="{ message }">
-              <PreviewTurn
-                :message="generativeHost.present(message)"
-                :block-states="generativeHost.blockStates(message.id)"
-                :host-note="generativeHost.note(message.id)"
-                :selected="selectedMessageId === message.id"
-                :meta="formatMessageMeta(message)"
-                :show-actions="showActionsFor(message)"
-                :actions="actionsFor(message)"
-                :actions-disabled="conversation.isStreaming.value"
-                :show-response-error="showResponseErrorFor(message)"
-                :response-error="conversation.error.value"
-                @select="emit('select-message', message)"
-                @action="(item, block) => emit('action', item, block, message)"
-                @interaction="(interaction) => emit('interaction', interaction, message)"
-                @confirm="(block) => emit('confirm', block, message)"
-                @cancel="(block) => emit('cancel', block, message)"
-                @message-action="(item) => emit('message-action', item, message)"
-                @retry="emit('retry')"
-              />
-            </template>
-          </MessageList>
 
           <ExecutionState
             v-if="conversation.isStreaming.value"
@@ -575,8 +394,8 @@ defineExpose({
             </template>
           </Composer>
         </template>
-      </Conversation>
-    </template>
+      </component>
+    </component>
   </div>
 </template>
 
@@ -642,7 +461,7 @@ defineExpose({
   height: auto;
   max-height: none;
   border: 1px solid var(--convui-border, #d9dee0);
-  border-radius: var(--convui-radius-12, 0.75rem);
+  border-radius: var(--convui-radius-lg, 0.75rem);
   background: var(--convui-surface, #fff);
   overflow: hidden;
 }
@@ -657,7 +476,7 @@ defineExpose({
 
 .pg-preview[data-composition='embedded'] > .pg-preview__conversation,
 .pg-preview[data-composition='fullscreen'] > .pg-preview__conversation {
-  border-radius: var(--convui-radius-12, 0.75rem);
+  border-radius: var(--convui-radius-lg, 0.75rem);
 }
 
 /* Fullscreen specimen: one coherent surface filling the stage (no footer band). */
@@ -742,8 +561,9 @@ defineExpose({
   max-width: min(100%, 22rem);
 }
 
+/* Focus color: >= 3:1 against the background in both themes (accent was 1.28:1). */
 .pg-preview__message-selected {
-  outline: 2px solid var(--convui-accent, #e6d699);
+  outline: 2px solid var(--convui-focus, #3c526d);
   outline-offset: 2px;
   border-radius: var(--convui-radius-md, 0.5rem);
 }
@@ -798,7 +618,7 @@ defineExpose({
 .pg-preview :deep(.convui-suggestions--chips .convui-suggestions__item) {
   min-height: 2.25rem;
   padding: var(--convui-space-2, 0.5rem);
-  border-radius: var(--convui-radius-8, 0.5rem);
+  border-radius: var(--convui-radius-md, 0.5rem);
 }
 
 .pg-preview :deep(.convui-suggestions--chips) {

@@ -2,24 +2,14 @@
 import type { CustomBlock } from '@convui/protocol'
 import { computed } from 'vue'
 
+import { parseProductPayload } from '../productPayload'
+
 const props = defineProps<{
   block: CustomBlock
 }>()
 
-type ProductPayload = {
-  title?: string
-  price?: string
-  description?: string
-  sku?: string
-}
-
-const payload = computed((): ProductPayload => {
-  const raw = props.block.data.payload
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-    return raw as ProductPayload
-  }
-  return {}
-})
+/** Validated payload; null renders the invalid state (e.g. a JSON-inspector edit). */
+const product = computed(() => parseProductPayload(props.block.data.payload))
 </script>
 
 <template>
@@ -28,15 +18,22 @@ const payload = computed((): ProductPayload => {
     :data-block-id="block.id"
     data-block-type="custom"
     data-custom-name="product-card"
+    :data-invalid="product ? undefined : 'true'"
   >
-    <header class="product-card__header">
-      <h3 class="product-card__title">{{ payload.title ?? 'Untitled product' }}</h3>
-      <p v-if="payload.price" class="product-card__price">{{ payload.price }}</p>
-    </header>
-    <p v-if="payload.description" class="product-card__description">
-      {{ payload.description }}
+    <template v-if="product">
+      <header class="product-card__header">
+        <h3 class="product-card__title">{{ product.title }}</h3>
+        <p v-if="product.price" class="product-card__price">{{ product.price }}</p>
+      </header>
+      <p v-if="product.description" class="product-card__description">
+        {{ product.description }}
+      </p>
+      <p v-if="product.sku" class="product-card__sku">sku {{ product.sku }}</p>
+    </template>
+    <p v-else class="product-card__description">
+      Invalid product: expected a string <code>title</code> and optional string <code>price</code>,
+      <code>description</code> and <code>sku</code>.
     </p>
-    <p v-if="payload.sku" class="product-card__sku">sku {{ payload.sku }}</p>
   </article>
 </template>
 

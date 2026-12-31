@@ -2,9 +2,14 @@
  * Host-side pending confirmation binding for the playground.
  *
  * Consent is never inferred from actionId alone. Second-click confirms require
- * exact message + origin block + actionId + payload (including absent payload).
+ * exact message + origin block + actionId + payload (including absent payload),
+ * are only offered when the message has no bound confirmation block, and only
+ * after a pause, so the second click of a double click is never consent.
  * Dedicated confirmation controls must be explicitly bound to one invocation.
  */
+
+/** Minimum pause between the first click and a confirming second click. */
+export const SECOND_CLICK_MIN_INTERVAL_MS = 600
 
 export type PendingConfirmation = {
   invocationId: string
@@ -23,6 +28,8 @@ export type PendingConfirmation = {
    * same actionId in the message (ambiguous — refuse UI confirm).
    */
   confirmationBlockId?: string
+  /** `Date.now()` when the invocation became pending; enables the second-click pause. */
+  createdAt?: number
 }
 
 export type OriginConfirmationTarget = {
@@ -55,9 +62,28 @@ export function payloadsEqualExact(a: unknown, b: unknown): boolean {
 
 /**
  * Second-click / origin actions-item confirmation.
- * Requires exact message, origin block, actionId, and payload (incl. absence).
+ * Requires exact message, origin block, actionId, and payload (incl. absence),
+ * no bound confirmation block, and (with `createdAt`) a pause since the first click.
  */
 export function matchesOriginConfirmation(
+  pending: PendingConfirmation | null | undefined,
+  target: OriginConfirmationTarget,
+  now: number = Date.now(),
+): boolean {
+  if (!pending || !matchesOriginIntent(pending, target)) return false
+  // A bound ConfirmationBlock is the only way to confirm: no second-click shortcut.
+  if (pending.confirmationBlockId !== undefined) return false
+  if (pending.createdAt !== undefined && now - pending.createdAt < SECOND_CLICK_MIN_INTERVAL_MS) {
+    return false
+  }
+  return true
+}
+
+/**
+ * Same action, message, origin block and payload as the pending invocation:
+ * the user pressed the button that started it again. Says nothing about consent.
+ */
+export function matchesOriginIntent(
   pending: PendingConfirmation | null | undefined,
   target: OriginConfirmationTarget,
 ): boolean {
@@ -120,8 +146,10 @@ export function createPendingConfirmation(input: {
   blockId: string
   payload?: unknown
   confirmationBlockId?: string
+  createdAt?: number
 }): PendingConfirmation {
   return {
+    ...(input.createdAt !== undefined ? { createdAt: input.createdAt } : {}),
     invocationId: input.invocationId,
     actionId: input.actionId,
     messageId: input.messageId,

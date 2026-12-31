@@ -41,10 +41,11 @@ const previewJson = computed(() => {
   }
 })
 
+/** Follow the inspected message, but never discard an edit in progress. */
 watch(
   () => props.message?.id,
   () => {
-    editing.value = false
+    if (editing.value) return
     status.value = 'idle'
     errors.value = []
     lastValid.value = null
@@ -54,6 +55,14 @@ watch(
   },
   { immediate: true },
 )
+
+function discardEdit() {
+  editing.value = false
+  status.value = 'idle'
+  errors.value = []
+  lastValid.value = null
+  draft.value = props.message ? JSON.stringify(props.message, null, 2) : ''
+}
 
 async function copyPayload() {
   const text = editing.value ? draft.value : previewJson.value
@@ -126,6 +135,8 @@ function inject() {
   }
   runValidate()
   if (status.value === 'valid' && lastValid.value) {
+    // The edit is done: follow the transcript again (the injected turn).
+    editing.value = false
     emit('inject', lastValid.value)
   }
 }
@@ -191,8 +202,13 @@ function loadSample() {
       <button type="button" class="pg-chip" @click="copyPayload">
         {{ copyState === 'copied' ? 'Copied' : copyState === 'failed' ? 'Copy failed' : 'Copy' }}
       </button>
-      <button type="button" class="pg-chip" :disabled="!message" @click="startEdit">Edit</button>
+      <button type="button" class="pg-chip" :disabled="!message || editing" @click="startEdit">
+        Edit
+      </button>
       <button type="button" class="pg-chip" @click="loadSample">Sample</button>
+      <button v-if="editing" type="button" class="pg-chip" @click="discardEdit">
+        Discard edit
+      </button>
     </div>
 
     <label class="pg-field">
@@ -208,15 +224,18 @@ function loadSample() {
     </button>
     <button type="button" class="pg-json__secondary" @click="inject">Inject message</button>
 
-    <p v-if="status !== 'idle'" class="pg-json__status" :data-status="status">
-      {{ status === 'valid' ? 'Payload valid' : 'Payload invalid' }}
-    </p>
-    <ul v-if="errors.length" class="pg-json__errors">
-      <li v-for="(error, index) in errors" :key="`${error.path}-${index}`">
-        <code>{{ error.path || '(root)' }}</code>
-        {{ error.message }}
-      </li>
-    </ul>
+    <!-- Always mounted, so the result of "Validate payload" is announced. -->
+    <div class="pg-json__result" role="status">
+      <p v-if="status !== 'idle'" class="pg-json__status" :data-status="status">
+        {{ status === 'valid' ? 'Payload valid' : 'Payload invalid' }}
+      </p>
+      <ul v-if="errors.length" class="pg-json__errors">
+        <li v-for="(error, index) in errors" :key="`${error.path}-${index}`">
+          <code>{{ error.path || '(root)' }}</code>
+          {{ error.message }}
+        </li>
+      </ul>
+    </div>
   </div>
 </template>
 
@@ -252,7 +271,7 @@ function loadSample() {
   height: 2.5rem;
   padding: 0 0.75rem;
   border: 1px solid var(--convui-border, #d9dee0);
-  border-radius: var(--convui-radius-8, 0.5rem);
+  border-radius: var(--convui-radius-md, 0.5rem);
   background: var(--convui-background, #f2f1eb);
   color: var(--convui-foreground, #202a36);
   font: inherit;
@@ -286,6 +305,10 @@ function loadSample() {
   resize: vertical;
 }
 
+.pg-json__result {
+  display: contents;
+}
+
 .pg-json__row {
   display: flex;
   flex-wrap: wrap;
@@ -297,7 +320,7 @@ function loadSample() {
   box-sizing: border-box;
   width: 100%;
   height: 2.5rem;
-  border-radius: var(--convui-radius-8, 0.5rem);
+  border-radius: var(--convui-radius-md, 0.5rem);
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 500;

@@ -20,7 +20,8 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="pg-toolbar" role="toolbar" aria-label="Preview controls">
+  <!-- A labelled region (landmark), not role="toolbar": the chips use plain Tab navigation. -->
+  <section class="pg-toolbar" aria-label="Preview controls">
     <span id="pg-composition-label" class="pg-toolbar__label">Composition</span>
     <div class="pg-toolbar__chips" role="group" aria-labelledby="pg-composition-label">
       <button
@@ -51,16 +52,18 @@ const emit = defineEmits<{
         {{ option.label }}
       </button>
     </div>
+    <!-- Toggle: fixed label, pressed state and active style both mean "shown". -->
     <button
       type="button"
       class="pg-chip"
-      :class="{ 'pg-chip--active': !inspectorOpen }"
+      :class="{ 'pg-chip--active': inspectorOpen }"
       :aria-pressed="inspectorOpen"
+      :aria-controls="inspectorOpen ? 'pg-inspector' : undefined"
       @click="emit('update:inspectorOpen', !inspectorOpen)"
     >
-      {{ inspectorOpen ? 'Inspector' : 'Show inspector' }}
+      Inspector
     </button>
-  </div>
+  </section>
 </template>
 
 <style scoped>

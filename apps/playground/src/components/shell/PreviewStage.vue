@@ -66,7 +66,7 @@ const stageStyle = computed(() => {
 .pg-stage[data-viewport='tablet'] .pg-stage__frame,
 .pg-stage[data-viewport='mobile'] .pg-stage__frame {
   border: 1px solid var(--convui-border, #d9dee0);
-  border-radius: var(--convui-radius-12, 0.75rem);
+  border-radius: var(--convui-radius-lg, 0.75rem);
   background: var(--convui-background, #f2f1eb);
   overflow: hidden;
 }

@@ -2,7 +2,12 @@
 import { ActionRegistry, createId } from '@convui/core'
 import type { ActionItem, Block, Message, StreamEvent } from '@convui/protocol'
 import { ConversationProvider } from '@convui/vue'
-import { type AttachmentItem, type SuggestionItem, type ThemeName } from '@convui/ui'
+import {
+  type AttachmentItem,
+  type MessageActionItem,
+  type SuggestionItem,
+  type ThemeName,
+} from '@convui/ui'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { playgroundBlockComponents, playgroundBlockRegistry } from './playgroundRegistries'
@@ -19,16 +24,27 @@ import PlaygroundNav from './components/shell/PlaygroundNav.vue'
 import PlaygroundToolbar from './components/shell/PlaygroundToolbar.vue'
 import PreviewStage from './components/shell/PreviewStage.vue'
 import { messageToStreamEvents } from './demo/fullDemoEvents'
-import { ScenarioTransport, type PlaygroundScenario } from './demo/ScenarioTransport'
+import {
+  LONG_CONVERSATION_TURNS,
+  ScenarioTransport,
+  type PlaygroundScenario,
+} from './demo/ScenarioTransport'
 import {
   createPendingConfirmation,
   matchesConfirmationControl,
   matchesOriginConfirmation,
+  matchesOriginIntent,
   resolveConfirmationBlockBinding,
   type PendingConfirmation,
 } from './pendingConfirmation'
 import { createBlockFetchLoadingState } from './blockFetchLoading'
 import { createGenerativeHost } from './generativeHost'
+import {
+  applyThemeOverrides,
+  clearThemeOverrides,
+  type ThemeOverrides,
+  type TokenKey,
+} from './themeOverrides'
 import {
   RESPONSE_SPEED_OPTIONS,
   type CompositionMode,
@@ -48,7 +64,8 @@ const githubUrl = 'https://github.com/convui/convui'
 const theme = ref<ThemeName>('default')
 const scenario = ref<PlaygroundScenario>('overview')
 const draft = ref('')
-const toast = ref<string | null>(null)
+/** Text of the always-mounted toast live region ('' when hidden). */
+const toast = ref('')
 const selectedMessageId = ref<string | null>(null)
 const themeTarget = ref<HTMLElement | null>(null)
 const pendingDelete = ref<PendingConfirmation | null>(null)
@@ -232,7 +249,7 @@ function showToast(message: string) {
   toast.value = message
   if (toastTimer) clearTimeout(toastTimer)
   toastTimer = setTimeout(() => {
-    toast.value = null
+    toast.value = ''
   }, 2800)
 }
 
@@ -319,24 +336,45 @@ function applyResponseSpeed(speed: ResponseSpeed) {
 }
 
 function toggleTheme() {
-  if (themeTarget.value) {
-    for (const prop of [
-      '--convui-primary',
-      '--convui-accent',
-      '--convui-background',
-      '--convui-foreground',
-      '--convui-surface',
-      '--convui-border',
-    ] as const) {
-      themeTarget.value.style.removeProperty(prop)
-    }
-  }
   theme.value = theme.value === 'dark' ? 'default' : 'dark'
 }
+
+/** Theme-inspector token edits, owned here so every path treats them alike. */
+const themeOverrides = ref<ThemeOverrides>({})
+
+function setThemeOverride(key: TokenKey, value: string) {
+  themeOverrides.value = { ...themeOverrides.value, [key]: value }
+  themeTarget.value?.style.setProperty(key, value)
+}
+
+function resetThemeOverrides() {
+  themeOverrides.value = {}
+  if (themeTarget.value) clearThemeOverrides(themeTarget.value)
+}
+
+// Switching Light/Dark (header or Inspector) starts from the theme's own values.
+watch(theme, resetThemeOverrides)
+
+// A new conversation element (composition change, Floating reopened) keeps the edits.
+watch(themeTarget, (target, previous) => {
+  if (previous && previous !== target) clearThemeOverrides(previous)
+  if (target) applyThemeOverrides(target, themeOverrides.value)
+})
 
 function selectMessage(message: Message) {
   selectedMessageId.value = message.id
   inspectorTab.value = 'json'
+}
+
+/** MessageActions: "Inspect" is the keyboard way to select a message for the Inspector. */
+function onMessageAction(item: MessageActionItem, message: Message) {
+  pushEvent({ kind: 'action', label: `message.${item.id}`, detail: message.id })
+  if (item.id === 'inspect') {
+    inspectorOpen.value = true
+    selectMessage(message)
+    return
+  }
+  showToast(item.label)
 }
 
 function inspectedMessage(messages: readonly Message[]): Message | null {
@@ -365,22 +403,11 @@ watch(floatingOpen, (open) => {
   if (open) floatingUnread.value = 0
 })
 
-const trackedMessageCount = ref(0)
-
-function syncTrackedMessageCount(length: number): string {
-  if (trackedMessageCount.value !== length) trackedMessageCount.value = length
-  return ''
-}
-
-watch(trackedMessageCount, (length, previous) => {
-  const prev = previous ?? 0
-  if (length === 0) {
-    floatingUnread.value = 0
-    return
-  }
+/** Unread badge: assistant replies that arrive while the Floating panel is closed. */
+function onAssistantMessagesAdded(count: number) {
   if (composition.value !== 'floating' || floatingOpen.value) return
-  if (length > prev) floatingUnread.value += length - prev
-})
+  floatingUnread.value += count
+}
 
 /** Send, then open the pending invocation of approvals in completed messages. */
 async function sendMessage(conversation: ConversationApi, send: () => Promise<void>) {
@@ -412,7 +439,12 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
   }
 
   if (next === 'long') {
-    // Seed via successive injects would re-stream; send a continuing prompt instead.
+    // Replay earlier turns first (each answered at once), then stream this turn.
+    for (const turn of LONG_CONVERSATION_TURNS) {
+      transport.queueReply(turn.reply)
+      await sendMessage(conversation, () => conversation.send(turn.prompt))
+      if (scenario.value !== next) return
+    }
   }
 
   const prompts: Record<PlaygroundScenario, string> = {
@@ -461,7 +493,7 @@ async function runScenario(next: PlaygroundScenario, conversation: ConversationA
   await sendMessage(conversation, () => conversation.send(prompts[next]))
 }
 
-function onScenarioSelect(next: PlaygroundScenario, conversation: ConversationApi) {
+function onScenarioSelect(next: PlaygroundScenario) {
   if (next === scenario.value) return
   if (blockFetchLoading.value) {
     resetBlockFetchLoading()
@@ -469,7 +501,6 @@ function onScenarioSelect(next: PlaygroundScenario, conversation: ConversationAp
   }
   scenario.value = next
   transport.scenario = next
-  if (conversation.isStreaming.value) return
 }
 
 async function onComposerSubmit(value: string, conversation: ConversationApi) {
@@ -548,16 +579,25 @@ async function handleAction(
   if (actionBusy.value) return
   actionBusy.value = true
   try {
-    if (
-      item.id === 'delete_demo' &&
-      matchesOriginConfirmation(pendingDelete.value, {
-        actionId: item.id,
-        messageId: message.id,
-        originBlockId: block.id,
-        payload: item.payload,
-      })
-    ) {
-      const result = await conversation.confirmAction(pendingDelete.value!.invocationId)
+    const pending = pendingDelete.value
+    const origin = {
+      actionId: item.id,
+      messageId: message.id,
+      originBlockId: block.id,
+      payload: item.payload,
+    }
+    if (pending && matchesOriginIntent(pending, origin)) {
+      // Same button again: confirm only when no ConfirmationBlock is bound and the
+      // click is not the second half of a double click.
+      if (!matchesOriginConfirmation(pending, origin)) {
+        showToast(
+          pending.confirmationBlockId
+            ? 'Use Confirm in the message to continue'
+            : 'Click again to confirm',
+        )
+        return
+      }
+      const result = await conversation.confirmAction(pending.invocationId)
       pendingDelete.value = null
       pushEvent({
         kind: 'action',
@@ -575,6 +615,12 @@ async function handleAction(
     })
 
     if (result.status === 'pending_confirmation' && result.invocationId) {
+      // One question at a time: a newer request cancels the unanswered one.
+      const previous = pendingDelete.value
+      if (previous) {
+        conversation.cancelAction(previous.invocationId)
+        pushEvent({ kind: 'action', label: previous.actionId, detail: 'cancelled (superseded)' })
+      }
       const binding = resolveConfirmationBlockBinding(message, item.id)
       pendingDelete.value = createPendingConfirmation({
         invocationId: result.invocationId,
@@ -582,17 +628,24 @@ async function handleAction(
         messageId: message.id,
         blockId: block.id,
         payload: item.payload,
+        createdAt: Date.now(),
         ...(binding.status === 'bound' ? { confirmationBlockId: binding.confirmationBlockId } : {}),
       })
       pushEvent({
         kind: 'action',
         label: item.id,
         detail:
-          binding.status === 'ambiguous'
-            ? `pending_confirmation (${result.invocationId}); confirmation UI ambiguous — use second click`
-            : `pending_confirmation (${result.invocationId})`,
+          binding.status === 'bound'
+            ? `pending_confirmation (${result.invocationId}); confirm in the message`
+            : binding.status === 'ambiguous'
+              ? `pending_confirmation (${result.invocationId}); confirmation UI ambiguous — use second click`
+              : `pending_confirmation (${result.invocationId}); click again to confirm`,
       })
-      showToast('confirmation required')
+      showToast(
+        binding.status === 'bound'
+          ? 'Confirmation required: use Confirm in the message'
+          : 'Confirmation required: click again to confirm',
+      )
       return
     }
 
@@ -699,10 +752,7 @@ applyResponseSpeed('normal')
       validation-mode="lenient"
     >
       <template #default="{ conversation }">
-        <span class="visually-hidden" aria-hidden="true">{{
-          syncTrackedMessageCount(conversation.messages.value.length)
-        }}</span>
-
+        <a class="playground__skip-link" href="#pg-preview">Skip to conversation preview</a>
         <PlaygroundNav
           :theme="theme"
           :docs-url="docsUrl"
@@ -719,7 +769,7 @@ applyResponseSpeed('normal')
         <div class="playground__divider" aria-hidden="true" />
 
         <div class="playground__workspace">
-          <main class="playground__preview-pane">
+          <main id="pg-preview" class="playground__preview-pane" tabindex="-1">
             <PreviewStage
               :composition="composition"
               :viewport="viewport"
@@ -756,17 +806,9 @@ applyResponseSpeed('normal')
                 @cancel="(block, message) => handleCancel(block, message, conversation)"
                 @run-demo="runScenario('overview', conversation)"
                 @suggestion-select="(item) => onSuggestionSelect(item, conversation)"
-                @message-action="
-                  (item, message) => {
-                    pushEvent({
-                      kind: 'action',
-                      label: `message.${item.id}`,
-                      detail: message.id,
-                    })
-                    showToast(item.label)
-                  }
-                "
+                @message-action="(item, message) => onMessageAction(item, message)"
                 @retry="sendMessage(conversation, () => conversation.retry())"
+                @assistant-messages-added="onAssistantMessagesAdded"
               />
             </PreviewStage>
           </main>
@@ -784,7 +826,7 @@ applyResponseSpeed('normal')
                 :is-streaming="conversation.isStreaming.value"
                 :is-fetch-loading="blockFetchLoading"
                 :status="conversation.status.value"
-                @update:scenario="(next) => onScenarioSelect(next, conversation)"
+                @update:scenario="onScenarioSelect"
                 @update:response-speed="applyResponseSpeed"
                 @run="runScenario(scenario, conversation)"
                 @stop="onComposerStop(conversation)"
@@ -792,7 +834,13 @@ applyResponseSpeed('normal')
               />
             </template>
             <template #theme>
-              <ThemeInspector v-model:theme="theme" :target="themeTarget" />
+              <ThemeInspector
+                v-model:theme="theme"
+                :target="themeTarget"
+                :overrides="themeOverrides"
+                @override="setThemeOverride"
+                @reset-overrides="resetThemeOverrides"
+              />
             </template>
             <template #json>
               <JsonInspectorPanel
@@ -814,20 +862,30 @@ applyResponseSpeed('normal')
       </template>
     </ConversationProvider>
 
-    <div v-if="toast" class="playground__toast" role="status">{{ toast }}</div>
+    <!-- The live region stays mounted; screen readers announce content added to it. -->
+    <div role="status">
+      <p v-if="toast" class="playground__toast">{{ toast }}</p>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.visually-hidden {
+/* Out of the grid flow; visible only while focused. */
+.playground__skip-link {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 50;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--convui-radius-md, 0.5rem);
+  background: var(--convui-surface, #fff);
+  color: var(--convui-foreground, #202a36);
+  transform: translateY(-200%);
+}
+
+.playground__skip-link:focus {
+  outline: 2px solid var(--convui-focus, #3c526d);
+  outline-offset: 2px;
+  transform: none;
 }
 </style>
