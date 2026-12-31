@@ -34,25 +34,33 @@ const emit = defineEmits<{
   retry: []
 }>()
 
-const CONTROLS = 'button, input, label, a, [role="option"]'
+const CONTROLS =
+  'button, input, select, textarea, label, a, summary, [role="option"], [role="button"], ' +
+  '[role="menuitem"], [role="checkbox"], [role="radio"], [contenteditable="true"]'
 
 /**
- * Using a control of a generative block is not a request to inspect the message.
+ * Clicking the turn selects it for the Inspector; using any control inside it
+ * (protocol and generative blocks, MessageActions, Retry) does not, so the
+ * Inspector stays on the tab where the user follows the result.
  * `composedPath` still works when the click already replaced the control.
  */
 function onTurnClick(event: MouseEvent) {
-  const path = event.composedPath().filter((node) => node instanceof Element)
-  const usedControl =
-    path.some((node) => node.matches(CONTROLS)) &&
-    path.some((node) => node.classList.contains('convui-gblock'))
+  const turn = event.currentTarget
+  const path = event.composedPath()
+  const end = turn instanceof Element ? path.indexOf(turn) : path.length
+  const usedControl = path
+    .slice(0, end === -1 ? path.length : end)
+    .some((node) => node instanceof Element && node.matches(CONTROLS))
   if (!usedControl) emit('select')
 }
 </script>
 
 <template>
+  <!-- Pointer shortcut; keyboard users inspect with the "Inspect" message action. -->
   <div
     class="pg-preview__turn"
     :class="{ 'pg-preview__message-selected': selected }"
+    :aria-current="selected ? 'true' : undefined"
     @click="onTurnClick"
   >
     <MessageView

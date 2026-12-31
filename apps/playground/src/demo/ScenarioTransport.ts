@@ -1,5 +1,5 @@
 import { MockTransport, createId, type Transport, type TransportSendInput } from '@convui/core'
-import { PROTOCOL_VERSION, type Message, type StreamEvent } from '@convui/protocol'
+import { PROTOCOL_VERSION, type StreamEvent } from '@convui/protocol'
 
 import {
   actionsScenarioEvents,
@@ -84,7 +84,7 @@ export const SCENARIO_OPTIONS: ScenarioOption[] = [
   {
     id: 'error',
     label: 'Error scenario',
-    description: 'Streams a partial reply, then fails so Retry attaches to that turn.',
+    description: 'Streams a partial reply, then fails; Retry on that turn recovers.',
   },
   {
     id: 'success',
@@ -109,7 +109,7 @@ export const SCENARIO_OPTIONS: ScenarioOption[] = [
   {
     id: 'long',
     label: 'Long conversation',
-    description: 'Several turns for scroll and grouping behavior.',
+    description: 'Replays three earlier turns, then streams a reply, for scroll and grouping.',
   },
   {
     id: 'suggestions',
@@ -321,57 +321,54 @@ function executionStateEvents(): StreamEvent[] {
   )
 }
 
-function longConversationSeed(): Message[] {
-  const turns: { role: 'user' | 'assistant'; text: string }[] = [
-    { role: 'user', text: 'Summarize the project status.' },
-    {
-      role: 'assistant',
-      text: 'Design system tokens are stable. Conversation V2 compositions are ready for visual review.',
-    },
-    { role: 'user', text: 'Any open risks?' },
-    {
-      role: 'assistant',
-      text: 'Maintainer visual approval is still pending for Playground V2 and a few Figma alignments.',
-    },
-    { role: 'user', text: 'What should we validate next?' },
-    {
-      role: 'assistant',
-      text: 'Scroll ownership, floating open/close, Inspector tabs, and attachment upload simulation.',
-    },
-  ]
-  return turns.map((turn) => ({
-    id: createId('msg'),
-    role: turn.role,
-    protocolVersion: PROTOCOL_VERSION,
-    createdAt: new Date().toISOString(),
-    blocks: [
-      {
-        id: createId('blk'),
-        type: 'markdown',
-        data: { content: turn.text },
-      },
-    ],
-  }))
-}
+/** Earlier turns replayed before the `long` scenario's own reply. */
+export const LONG_CONVERSATION_TURNS: readonly { prompt: string; reply: string }[] = [
+  {
+    prompt: 'Summarize the project status.',
+    reply:
+      'Design system tokens are stable. Conversation V2 compositions are ready for visual review.',
+  },
+  {
+    prompt: 'Any open risks?',
+    reply:
+      'Maintainer visual approval is still pending for Playground V2 and a few Figma alignments.',
+  },
+  {
+    prompt: 'What should we validate next?',
+    reply:
+      'Scroll ownership, floating open/close, Inspector tabs, and attachment upload simulation.',
+  },
+]
 
 /**
  * Transport that rebuilds a MockTransport per send so demo event ids stay unique.
  * Optional `onStreamEvent` surfaces real protocol events to the Playground Inspector.
  */
 export class ScenarioTransport implements Transport {
-  scenario: PlaygroundScenario = 'overview'
   delayMs = 80
   onStreamEvent: ((event: StreamEvent) => void) | null = null
   private queued: StreamEvent[] | null = null
+  private current: PlaygroundScenario = 'overview'
+  /** The `error` scenario fails once; the next attempt (Retry) recovers. */
+  private errorFailed = false
+
+  get scenario(): PlaygroundScenario {
+    return this.current
+  }
+
+  /** Selecting a scenario (again) restarts it, including the error → recovery cycle. */
+  set scenario(next: PlaygroundScenario) {
+    this.current = next
+    this.errorFailed = false
+  }
 
   queueEvents(events: StreamEvent[]): void {
     this.queued = events
   }
 
-  /** Seed messages for scenarios that need an existing conversation without streaming. */
-  seedMessages(): Message[] {
-    if (this.scenario === 'long') return longConversationSeed()
-    return []
+  /** Next send answers with this text immediately (used to replay earlier turns). */
+  queueReply(content: string): void {
+    this.queueEvents(textMessageEvents(content))
   }
 
   async *send(input: TransportSendInput): AsyncIterable<StreamEvent> {
@@ -410,10 +407,11 @@ export class ScenarioTransport implements Transport {
     }
 
     if (this.scenario === 'error') {
-      yield* this.forward(
-        new MockTransport({ events: partialThenErrorEvents(), delayMs: this.delayMs }),
-        input,
-      )
+      const events = this.errorFailed
+        ? textMessageEvents('Recovered: the retry reached the service and completed.')
+        : partialThenErrorEvents()
+      this.errorFailed = !this.errorFailed
+      yield* this.forward(new MockTransport({ events, delayMs: this.delayMs }), input)
       return
     }
 

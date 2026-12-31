@@ -8,6 +8,5 @@ import '@convui/ui/styles/base.css'
 import './styles/playground.css'
 
 import App from './App.vue'
-import './playgroundRegistries'
 
 createApp(App).mount('#app')

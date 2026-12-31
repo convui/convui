@@ -126,7 +126,7 @@ select {
   padding: 0.5rem;
   gap: 0.5rem;
   border: 1px solid var(--convui-border, #d9dee0);
-  border-radius: var(--convui-radius-8, 0.5rem);
+  border-radius: var(--convui-radius-md, 0.5rem);
   background: var(--convui-surface, #fff);
   color: var(--convui-foreground, #202a36);
   font-family: inherit;
@@ -143,7 +143,7 @@ select {
 }
 
 .playground .pg-chip:focus-visible {
-  outline: 2px solid var(--convui-focus-ring, var(--convui-primary, #3c526d));
+  outline: 2px solid var(--convui-focus, var(--convui-primary, #3c526d));
   outline-offset: 2px;
 }
 

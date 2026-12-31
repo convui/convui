@@ -35,7 +35,7 @@ installDefaultBlockComponents()
 
 ```vue
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { MockTransport } from '@convui/core'
 import type { ActionItem, Block } from '@convui/protocol'
 import { useConversation } from '@convui/vue'
@@ -57,17 +57,35 @@ const { messages, isStreaming, error, send, retry, runAction, confirmAction, can
     conversationId: 'demo',
   })
 
-/** Last assistant turn owns a response failure; otherwise treat as conversation-level. */
+/** Ids already in the transcript when the latest send / retry started. */
+const earlierIds = shallowRef(new Set<string>())
+
+async function onSend(text: string) {
+  earlierIds.value = new Set(messages.value.map((message) => message.id))
+  await send(text)
+}
+
+async function onRetry() {
+  earlierIds.value = new Set(messages.value.map((message) => message.id))
+  await retry()
+}
+
+/**
+ * A response failure belongs to the assistant reply of the failed turn: the last
+ * message, and one that did not exist before that turn started. Otherwise
+ * (failure before the reply started, input validation error) it is
+ * conversation-level, so an earlier successful reply is never marked as failed.
+ */
 const failedAssistantId = computed(() => {
   if (!error.value || isStreaming.value) return null
-  for (let i = messages.value.length - 1; i >= 0; i -= 1) {
-    if (messages.value[i]?.role === 'assistant') return messages.value[i]!.id
-  }
-  return null
+  const last = messages.value[messages.value.length - 1]
+  if (last?.role !== 'assistant' || earlierIds.value.has(last.id)) return null
+  return last.id
 })
 
 /** Confirmation the user still has to answer (never auto-confirmed). */
 const pending = ref<{ invocationId: string; label: string } | null>(null)
+const confirmDialog = ref<HTMLDialogElement | null>(null)
 
 async function onAction(messageId: string, item: ActionItem, block: Block) {
   const result = await runAction({
@@ -78,7 +96,11 @@ async function onAction(messageId: string, item: ActionItem, block: Block) {
   })
   if (result.status === 'pending_confirmation' && result.invocationId) {
     // Do not call confirmAction here: ask the user and wait for their answer.
+    // One question at a time: a newer request cancels the unanswered one.
+    if (pending.value) cancelAction(pending.value.invocationId)
     pending.value = { invocationId: result.invocationId, label: item.label }
+    // showModal() moves focus into the dialog, makes the page inert and closes on Escape.
+    if (!confirmDialog.value?.open) confirmDialog.value?.showModal()
   }
 }
 
@@ -87,12 +109,14 @@ async function onUserConfirm() {
   const current = pending.value
   if (!current) return
   pending.value = null
+  confirmDialog.value?.close()
   await confirmAction(current.invocationId)
 }
 
-/** Called from the user's click on "Cancel" (or closing the dialog). */
+/** Called from the user's click on "Cancel" or Escape (the dialog's `cancel` event). */
 function onUserCancel() {
   const current = pending.value
+  confirmDialog.value?.close()
   if (!current) return
   pending.value = null
   cancelAction(current.invocationId)
@@ -118,7 +142,7 @@ function onUserCancel() {
             :error="error"
           >
             <template #retry>
-              <Button variant="secondary" size="sm" @click="retry">Retry</Button>
+              <Button variant="secondary" size="sm" @click="onRetry">Retry</Button>
             </template>
           </ErrorState>
         </template>
@@ -127,17 +151,18 @@ function onUserCancel() {
       <!-- Conversation-level failure when no assistant turn owns the error. -->
       <ErrorState v-if="error && !failedAssistantId" title="Connection error" :error="error">
         <template #retry>
-          <Button variant="secondary" size="sm" @click="retry">Retry</Button>
+          <Button variant="secondary" size="sm" @click="onRetry">Retry</Button>
         </template>
       </ErrorState>
-      <div v-if="pending" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
-        <p id="confirm-title">Run “{{ pending.label }}”?</p>
-        <Button variant="danger" @click="onUserConfirm">Confirm</Button>
+      <!-- Native modal dialog: Cancel comes first so it receives the initial focus. -->
+      <dialog ref="confirmDialog" aria-labelledby="confirm-title" @cancel.prevent="onUserCancel">
+        <p id="confirm-title">Run “{{ pending?.label }}”?</p>
         <Button variant="secondary" @click="onUserCancel">Cancel</Button>
-      </div>
+        <Button variant="danger" @click="onUserConfirm">Confirm</Button>
+      </dialog>
     </template>
     <template #composer>
-      <Composer :disabled="isStreaming" @submit="send" />
+      <Composer :disabled="isStreaming" @submit="onSend" />
     </template>
   </Conversation>
 </template>
@@ -152,4 +177,4 @@ Sensitive actions must use the bound `invocationId` from `pending_confirmation` 
 - [Protocol](./protocol) — blocks and events
 - [Components](/components/) — visual primitives and conversation UI
 - [Theming](./theming) — semantic tokens and light/dark
-- [Playground](http://localhost:5173/) — interactive demo (via `pnpm dev`)
+- [Playground](./playground) — interactive demo: run `pnpm dev`, then use **Playground** in the top navigation

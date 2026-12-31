@@ -10,6 +10,7 @@ import { onMounted, ref } from 'vue'
 import { themeClassNames } from '@convui/ui'
 
 import CopyValue from './CopyValue.vue'
+import { provideCopyAnnouncer } from './copyAnnouncer'
 
 const props = defineProps<{
   /** Token names without the `--convui-` prefix, e.g. `primary`. */
@@ -21,6 +22,7 @@ const props = defineProps<{
 const lightRoot = ref<HTMLElement | null>(null)
 const darkRoot = ref<HTMLElement | null>(null)
 const values = ref<Record<string, { light: string; dark: string }>>({})
+const copyMessage = provideCopyAnnouncer()
 
 function read(root: HTMLElement | null, name: string): string {
   if (!root) return ''
@@ -46,6 +48,7 @@ function swatchStyle(name: string) {
 
 <template>
   <div class="convui-tokens vp-raw">
+    <p class="convui-sr-only" role="status">{{ copyMessage }}</p>
     <section
       ref="lightRoot"
       class="convui-tokens__theme"

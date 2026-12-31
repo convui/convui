@@ -20,7 +20,7 @@ for approved-but-not-yet-implemented components.
 
 ## 2. Configure a playground
 
-Reuse `ThemeCompare`, `PropsPlayground`, `DemoFrame`, `TokenSwatches` and
+Reuse `ThemeCompare`, `PropsPlayground`, `TokenSwatches` and
 `CopyValue` from `apps/docs/.vitepress/theme/`.
 
 - Render the real component from `@convui/ui`.
@@ -94,6 +94,13 @@ pnpm docs:build
 pnpm --filter @convui/docs typecheck
 pnpm dev:smoke
 ```
+
+`pnpm dev:smoke` starts the unified dev stack (`pnpm dev`), checks the playground
+and compiled docs pages through the `:5173` proxy, then stops the stack and waits
+for it to exit. It needs ports 5173 and 5174 free: stop any running `pnpm dev`
+first, otherwise the smoke test fails instead of testing the old servers. It exits
+non-zero on any failed check, when a dev server exits early, or when a server is
+still listening after shutdown.
 
 When browser tooling is available, validate at 320, 768, 1280 and 1600 px in
 Light and Dark. Check navigation, playground controls, snippets, copy buttons,

@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import type { ThemeName } from '@convui/ui'
 
+import type { ThemeOverrides, TokenKey } from '../../themeOverrides'
 import ThemeTokenEditor from '../ThemeTokenEditor.vue'
 
 defineProps<{
   theme: ThemeName
   target: HTMLElement | null
+  overrides: ThemeOverrides
 }>()
 
 const emit = defineEmits<{
   'update:theme': [value: ThemeName]
+  override: [key: TokenKey, value: string]
+  'reset-overrides': []
 }>()
 </script>
 
@@ -40,7 +44,13 @@ const emit = defineEmits<{
     <div class="pg-inspector-divider" aria-hidden="true" />
 
     <h3 class="pg-section-title">Semantic tokens</h3>
-    <ThemeTokenEditor :key="theme" :target="target" />
+    <ThemeTokenEditor
+      :key="theme"
+      :target="target"
+      :overrides="overrides"
+      @override="(key, value) => emit('override', key, value)"
+      @reset="emit('reset-overrides')"
+    />
   </div>
 </template>
 

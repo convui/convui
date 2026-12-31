@@ -22,17 +22,35 @@ function blockHasContent(block: Block): boolean {
 
 /**
  * Assistant turn that owns the current conversation error (response failure).
- * Returns null when the error is conversation-level (no assistant shell to attach).
+ *
+ * Only an assistant message of the failed turn can own the error: it must come
+ * after the last user message and must not have finished (`message.complete`)
+ * or been stopped by the host. Otherwise the error is conversation-level and
+ * this returns null, e.g. when a second turn fails before `message.start`
+ * (`[user, assistant(completed), user]`) or when input validation fails
+ * without a new turn. Attributing it to the earlier, successful reply would show
+ * "Response failed" under the wrong message.
  */
 export function failedAssistantMessageId(
   messages: readonly Message[],
   error: Error | null | undefined,
   isStreaming: boolean,
+  settled: {
+    /** Message ids that received `message.complete` from the transport. */
+    completedMessageIds?: ReadonlySet<string>
+    /** Message ids stopped by the host without complete. */
+    cancelledMessageIds?: ReadonlySet<string>
+  } = {},
 ): string | null {
   if (!error || isStreaming) return null
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i]
-    if (message?.role === 'assistant') return message.id
+    if (!message) continue
+    if (message.role === 'user') return null
+    if (message.role !== 'assistant') continue
+    if (settled.completedMessageIds?.has(message.id)) return null
+    if (settled.cancelledMessageIds?.has(message.id)) return null
+    return message.id
   }
   return null
 }
@@ -130,7 +148,10 @@ export function shouldShowFollowUpSuggestions(options: {
       error: options.error,
       completedMessageIds: completed ?? new Set(),
       cancelledMessageIds: cancelled,
-      failedMessageId: failedAssistantMessageId(options.messages, options.error, false),
+      failedMessageId: failedAssistantMessageId(options.messages, options.error, false, {
+        completedMessageIds: completed,
+        cancelledMessageIds: cancelled,
+      }),
     })
     return phase === 'completed'
   }

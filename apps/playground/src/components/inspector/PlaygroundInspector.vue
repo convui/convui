@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { nextTick, ref } from 'vue'
+
 import { INSPECTOR_TABS, type InspectorTab } from '../../playgroundTypes'
 
-defineProps<{
+const props = defineProps<{
   activeTab: InspectorTab
 }>()
 
@@ -9,24 +11,63 @@ const emit = defineEmits<{
   'update:activeTab': [value: InspectorTab]
   hide: []
 }>()
+
+const PANEL_ID = 'pg-inspector-panel'
+const tabId = (id: InspectorTab) => `pg-inspector-tab-${id}`
+const tablist = ref<HTMLElement | null>(null)
+
+/** APG tabs with automatic activation: arrows, Home and End move and select. */
+async function onTabKeydown(event: KeyboardEvent) {
+  const index = INSPECTOR_TABS.findIndex((tab) => tab.id === props.activeTab)
+  const last = INSPECTOR_TABS.length - 1
+  const next =
+    event.key === 'ArrowRight'
+      ? index === last
+        ? 0
+        : index + 1
+      : event.key === 'ArrowLeft'
+        ? index === 0
+          ? last
+          : index - 1
+        : event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? last
+            : null
+  if (next === null) return
+  event.preventDefault()
+  const tab = INSPECTOR_TABS[next]!
+  emit('update:activeTab', tab.id)
+  await nextTick()
+  tablist.value?.querySelector<HTMLElement>(`#${tabId(tab.id)}`)?.focus()
+}
 </script>
 
 <template>
-  <aside class="pg-inspector" aria-label="Playground inspector">
+  <aside id="pg-inspector" class="pg-inspector" aria-label="Playground inspector">
     <div class="pg-inspector__heading">
       <h2 class="pg-inspector__title">Inspector</h2>
       <button type="button" class="pg-inspector__hide" @click="emit('hide')">Hide</button>
     </div>
 
-    <div class="pg-inspector__tabs" role="tablist" aria-label="Inspector sections">
+    <div
+      ref="tablist"
+      class="pg-inspector__tabs"
+      role="tablist"
+      aria-label="Inspector sections"
+      @keydown="onTabKeydown"
+    >
       <button
         v-for="tab in INSPECTOR_TABS"
+        :id="tabId(tab.id)"
         :key="tab.id"
         type="button"
         role="tab"
         class="pg-inspector__tab"
         :class="{ 'pg-inspector__tab--active': activeTab === tab.id }"
         :aria-selected="activeTab === tab.id"
+        :aria-controls="PANEL_ID"
+        :tabindex="activeTab === tab.id ? 0 : -1"
         @click="emit('update:activeTab', tab.id)"
       >
         {{ tab.label }}
@@ -35,7 +76,13 @@ const emit = defineEmits<{
 
     <div class="pg-inspector__divider" aria-hidden="true" />
 
-    <div class="pg-inspector__body" role="tabpanel">
+    <div
+      :id="PANEL_ID"
+      class="pg-inspector__body"
+      role="tabpanel"
+      :aria-labelledby="tabId(activeTab)"
+      tabindex="0"
+    >
       <slot :name="activeTab" />
     </div>
   </aside>
@@ -56,7 +103,7 @@ const emit = defineEmits<{
   padding: 1rem;
   background: var(--convui-surface, #fff);
   border: 1px solid var(--convui-border, #d9dee0);
-  border-radius: var(--convui-radius-12, 0.75rem);
+  border-radius: var(--convui-radius-lg, 0.75rem);
   overflow: hidden;
 }
 
@@ -93,7 +140,7 @@ const emit = defineEmits<{
 }
 
 .pg-inspector__hide:focus-visible {
-  outline: 2px solid var(--convui-focus-ring, var(--convui-primary, #3c526d));
+  outline: 2px solid var(--convui-focus, var(--convui-primary, #3c526d));
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -110,7 +157,7 @@ const emit = defineEmits<{
   box-sizing: border-box;
   height: 2.125rem;
   border: none;
-  border-radius: var(--convui-radius-8, 0.5rem);
+  border-radius: var(--convui-radius-md, 0.5rem);
   background: transparent;
   color: var(--convui-muted, #52606d);
   font: inherit;
@@ -128,7 +175,7 @@ const emit = defineEmits<{
 }
 
 .pg-inspector__tab:focus-visible {
-  outline: 2px solid var(--convui-focus-ring, var(--convui-primary, #3c526d));
+  outline: 2px solid var(--convui-focus, var(--convui-primary, #3c526d));
   outline-offset: 2px;
 }
 

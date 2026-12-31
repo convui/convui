@@ -8,6 +8,8 @@ import { useData } from 'vitepress'
 import { computed, onMounted, ref } from 'vue'
 
 import CopyValue from './CopyValue.vue'
+import { provideCopyAnnouncer } from './copyAnnouncer'
+import { themeDeclarations } from './themeDeclarations'
 
 const props = defineProps<{ paletteOnly?: boolean }>()
 const themes = [
@@ -15,23 +17,13 @@ const themes = [
   { name: 'dark', label: 'Dark' },
 ] as const
 
-function declarations(css: string) {
-  return new Map(
-    [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--convui-[\w-]+)\s*:\s*([^;]+);/g)].map(
-      ([, name, value]) => [name!, value!.trim()],
-    ),
-  )
-}
-
-const primitives = declarations(primitivesCss)
+const primitives = themeDeclarations(primitivesCss)
+const light = themeDeclarations(lightCss)
 const definitions = {
-  default: new Map([...primitives, ...declarations(lightCss.replace(/@media[\s\S]*$/, ''))]),
-  dark: new Map([
-    ...primitives,
-    ...declarations(lightCss.replace(/@media[\s\S]*$/, '')),
-    ...declarations(darkCss),
-  ]),
+  default: new Map([...primitives, ...light]),
+  dark: new Map([...primitives, ...light, ...themeDeclarations(darkCss)]),
 }
+const copyMessage = provideCopyAnnouncer()
 
 const fallbacks = new Map<string, Set<string>>()
 for (const match of componentCss.matchAll(/var\((--convui-[\w-]+),\s*/g)) {
@@ -54,10 +46,11 @@ const groups = [
   { label: 'Typography', match: /^--convui-(font|line-height)-/ },
   {
     label: 'Spacing & sizing',
-    match: /^--convui-(space|control-height|composer-min-height|message-max-width)/,
+    match:
+      /^--convui-(space|control-height|composer-min-height|message-max-width|message-bubble-padding|chat-launcher-size)/,
   },
   { label: 'Borders & radius', match: /^--convui-(radius|border-width|focus-ring)/ },
-  { label: 'Elevation', match: /^--convui-shadow-/ },
+  { label: 'Elevation', match: /^--convui-(shadow-|chat-launcher-z-index)/ },
   { label: 'Motion', match: /^--convui-(duration|easing)/ },
 ]
 const all = [
@@ -133,6 +126,7 @@ onMounted(readValues)
     class="convui-token-reference vp-raw"
     :class="themeClassNames(isDark ? 'dark' : 'default')"
   >
+    <p class="convui-sr-only" role="status">{{ copyMessage }}</p>
     <div class="convui-token-reference__toolbar">
       <div class="convui-token-reference__tools">
         <TextField

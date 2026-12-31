@@ -19,10 +19,11 @@ const themeLabel = computed(() => (isDark.value ? 'Dark' : 'Light'))
 
 <template>
   <header class="pg-nav">
-    <div class="pg-nav__brand">
+    <!-- Page heading: "Convui Playground" (logo alt + identity). -->
+    <h1 class="pg-nav__brand">
       <img class="pg-nav__logo" :src="logoSrc" alt="Convui" height="25" width="143" />
-      <span class="pg-nav__identity">/&nbsp;&nbsp;Playground</span>
-    </div>
+      <span class="pg-nav__identity"><span aria-hidden="true">/&nbsp;&nbsp;</span>Playground</span>
+    </h1>
     <div class="pg-nav__spacer" aria-hidden="true" />
     <nav class="pg-nav__actions" aria-label="Playground links">
       <a class="pg-nav__link" :href="docsUrl" rel="noopener">Documentation</a>
@@ -32,8 +33,7 @@ const themeLabel = computed(() => (isDark.value ? 'Dark' : 'Light'))
       <button
         type="button"
         class="pg-chip"
-        :aria-pressed="isDark"
-        :aria-label="`Theme: ${themeLabel}. Activate to switch.`"
+        :aria-label="`Theme: ${themeLabel} (switch to ${isDark ? 'Light' : 'Dark'})`"
         @click="emit('toggle-theme')"
       >
         {{ themeLabel }}
@@ -56,6 +56,8 @@ const themeLabel = computed(() => (isDark.value ? 'Dark' : 'Light'))
 }
 
 .pg-nav__brand {
+  margin: 0;
+  font: inherit;
   display: flex;
   align-items: center;
   gap: var(--convui-space-4, 1rem);
@@ -104,7 +106,7 @@ const themeLabel = computed(() => (isDark.value ? 'Dark' : 'Light'))
 }
 
 .pg-nav__link:focus-visible {
-  outline: 2px solid var(--convui-focus-ring, var(--convui-primary, #3c526d));
+  outline: 2px solid var(--convui-focus, var(--convui-primary, #3c526d));
   outline-offset: 2px;
   border-radius: 2px;
 }

@@ -1,7 +1,9 @@
 # Convui examples (F03)
 
-Runnable TypeScript fixtures that demonstrate public-package consumption.
+TypeScript fixtures that demonstrate public-package consumption.
 They typecheck against compiled package entrypoints (`dist`) — not source aliases.
+`custom-transport.ts`, `core-only.ts` and `typed-action.ts` are also executed by a
+test (`apps/playground/src/examples.test.ts`, against the package sources).
 
 | Example               | Shows                                                           |
 | --------------------- | --------------------------------------------------------------- |

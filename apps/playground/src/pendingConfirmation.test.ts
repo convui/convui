@@ -4,6 +4,7 @@ import {
   createPendingConfirmation,
   matchesConfirmationControl,
   matchesOriginConfirmation,
+  SECOND_CLICK_MIN_INTERVAL_MS,
   payloadsEqualExact,
   resolveConfirmationBlockBinding,
 } from './pendingConfirmation'
@@ -18,6 +19,46 @@ describe('payloadsEqualExact', () => {
   test('compares JSON-compatible payloads', () => {
     expect(payloadsEqualExact({ id: '1' }, { id: '1' })).toBe(true)
     expect(payloadsEqualExact({ id: '1' }, { id: '2' })).toBe(false)
+  })
+})
+
+describe('matchesOriginConfirmation: double click and bound confirmation UI', () => {
+  test('never confirms by second click when a ConfirmationBlock is bound', () => {
+    const bound = createPendingConfirmation({
+      invocationId: 'inv-b',
+      actionId: 'delete_demo',
+      messageId: 'msg-a',
+      blockId: 'blk-a',
+      confirmationBlockId: 'blk-confirm',
+      createdAt: 0,
+    })
+    expect(
+      matchesOriginConfirmation(
+        bound,
+        { actionId: 'delete_demo', messageId: 'msg-a', originBlockId: 'blk-a', payload: undefined },
+        60_000,
+      ),
+    ).toBe(false)
+  })
+
+  test('ignores the second click of a double click', () => {
+    const unbound = createPendingConfirmation({
+      invocationId: 'inv-u',
+      actionId: 'delete_demo',
+      messageId: 'msg-a',
+      blockId: 'blk-a',
+      createdAt: 1_000,
+    })
+    const target = {
+      actionId: 'delete_demo',
+      messageId: 'msg-a',
+      originBlockId: 'blk-a',
+      payload: undefined,
+    }
+    expect(matchesOriginConfirmation(unbound, target, 1_150)).toBe(false)
+    expect(matchesOriginConfirmation(unbound, target, 1_000 + SECOND_CLICK_MIN_INTERVAL_MS)).toBe(
+      true,
+    )
   })
 })
 

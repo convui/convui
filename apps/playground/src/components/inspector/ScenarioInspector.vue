@@ -157,7 +157,7 @@ const statusLabel = computed(() => {
   height: 2.5rem;
   padding: 0 0.75rem;
   border: 1px solid var(--convui-border, #d9dee0);
-  border-radius: var(--convui-radius-8, 0.5rem);
+  border-radius: var(--convui-radius-md, 0.5rem);
   background: var(--convui-background, #f2f1eb);
   color: var(--convui-foreground, #202a36);
   font: inherit;
@@ -180,7 +180,7 @@ const statusLabel = computed(() => {
   width: 100%;
   height: 2.5rem;
   border: none;
-  border-radius: var(--convui-radius-8, 0.5rem);
+  border-radius: var(--convui-radius-md, 0.5rem);
   background: var(--convui-primary, #3c526d);
   color: var(--convui-primary-foreground, #fff);
   font: inherit;

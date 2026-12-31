@@ -4,7 +4,11 @@ import { installDefaultBlockComponents, registerGenerativeBlocks } from '@convui
 
 import ProductCard from './components/ProductCard.vue'
 
-/** Instance-isolated registries for the playground (SSR-safe pattern). */
+/**
+ * Registries owned by the playground app (passed to ConversationProvider), so the
+ * global default registry of `@convui/vue` stays untouched. They are module
+ * singletons: one playground app per page.
+ */
 export const playgroundBlockRegistry = new BlockRegistry()
 export const playgroundBlockComponents = createBlockComponentRegistry()
 
