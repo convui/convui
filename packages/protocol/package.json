@@ -4,11 +4,24 @@
   "description": "Versioned conversational UI protocol schemas and validation for convui",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/convui/convui.git",
+    "directory": "packages/protocol"
+  },
+  "homepage": "https://github.com/convui/convui/tree/main/packages/protocol#readme",
+  "bugs": {
+    "url": "https://github.com/convui/convui/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -16,7 +29,9 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "tsup src/index.ts --format esm --dts --clean --sourcemap",
@@ -25,13 +40,14 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
-  "dependencies": {
+  "peerDependencies": {
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "tsup": "^8.5.0",
     "typescript": "^5.8.3",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "zod": "^4.6.7"
   },
   "publishConfig": {
     "access": "public"

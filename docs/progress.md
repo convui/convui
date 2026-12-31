@@ -69,7 +69,7 @@ Last updated: 2026-12-31
   - `defineBlock` keeps the concrete schema (`InferBlockPayload`)
   - Complete `@convui/ui` props / emits / slots declarations, SFC consistency test, Vue consumer fixtures
   - Confirmation examples collect explicit user consent
-- [x] F04 — Foundations & design tokens (pending maintainer approval; components not started)
+- [x] F04 — Foundations & design tokens (pending review and visual approval)
   - Primitive → semantic → component token layers (`themes/primitives.css` entrypoint)
   - Approved Ardósia semantic values, feedback surfaces, `danger-foreground`, state aliases, conversation tokens
   - Typography scale in rem, radius 24, motion tokens (spinner / skeleton / streaming) and reduced motion
@@ -81,4 +81,18 @@ Last updated: 2026-12-31
   - `--convui-control-border` proposal applied for evaluation (Light `#7a8794`, Dark `#7d8e9f`)
   - One VitePress page per primitive: props playground, Light/Dark side by side, API, tokens, a11y
   - Unit, SSR/hydration and consumer contract tests; docs examples compiled as fixtures
-- [ ] Conversation components, Generative Blocks, F05 — not started
+- [x] F04 Conversation — conversation presentation components (done, F04.1 on main)
+  - MessageBubble, MessageActions, AttachmentComposer, Suggestions, ExecutionState, ChatLauncher, with VitePress docs
+- [x] F04.1 — Stabilization: AttachmentComposer contracts / a11y, MessageActions menu, docs maturity, VitePress layout
+- [x] F04.2 — Conversation V2 alignment: Composer V2, shell compositions, Message / MessageList, attachments, Playground, docs (implemented, pending visual approval)
+- [x] F04.2.1 — Targeted review fixes: MessageList scroll, attachment progress, exposed APIs, Composer a11y, docs / playground (implemented, pending visual approval)
+- [x] F04.3 — Playground V2 shell, compositions, FloatingConversation public API, VitePress sync (implemented, pending visual approval)
+- [x] F04.3.1 — Visual review fixes, FloatingConversation library component, ErrorState integration (implemented, pending visual approval)
+- [x] F05 — Protocol Blocks visual / a11y / docs maturity for the 11 existing renderers (approved)
+- [x] F05.1 — Protocol Blocks stabilization: fetch-loading lifecycle, MessageActions / Suggestions phase, ProtocolBlockSkeleton geometry, docs (approved)
+- [x] F05.1.1 — Targeted fixes: FloatingConversation pointer pass-through, fetch-loading generation ownership (approved)
+- [x] F06 — Generative Blocks (`type: 'custom'` + `registerGenerativeBlocks`): UI, schemas, VitePress catalog (implemented, pending review and visual approval)
+- [x] F06.1 — Generative Blocks stabilization: interaction contract, approval trust model, form / choice / schedule / table / chart fixes, registry collision policy, interactive Playground (implemented, pending review and visual approval)
+- [x] F06.1.1 — Targeted fixes: payload normalization, Approval bound to a pending invocation, Form host `ready` precedence (implemented, pending review)
+
+Phase status and approvals are tracked in the [roadmap](./roadmap.md), which is the source of truth when the two differ.

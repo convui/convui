@@ -3,14 +3,27 @@
   "version": "0.0.1",
   "description": "Optional styled Vue components and theme tokens for convui",
   "type": "module",
-  "license": "MIT",
+  "license": "MIT AND OFL-1.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/convui/convui.git",
+    "directory": "packages/ui"
+  },
+  "homepage": "https://github.com/convui/convui/tree/main/packages/ui#readme",
+  "bugs": {
+    "url": "https://github.com/convui/convui/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "sideEffects": [
     "**/*.css"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./style.css": "./dist/style.css",
     "./fonts.css": "./dist/fonts/fonts.css",
@@ -26,26 +39,28 @@
   "files": [
     "dist",
     "src/themes",
-    "src/assets/fonts",
-    "src/assets/brand"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
-    "build": "vite build && cp src/public.d.ts dist/index.d.ts && mkdir -p dist/fonts && cp src/assets/fonts/*.woff2 src/assets/fonts/OFL.txt src/assets/fonts/fonts.css src/assets/fonts/fonts-static.css dist/fonts/",
+    "build": "vite build",
     "dev": "vite build --watch",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
-  },
-  "dependencies": {
-    "@convui/core": "workspace:*",
-    "@convui/protocol": "workspace:*",
-    "@convui/vue": "workspace:*",
-    "zod": "^4.6.7"
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "typecheck:dist": "tsc --noEmit -p tsconfig.dist.json"
   },
   "peerDependencies": {
-    "vue": "^3.5.0"
+    "@convui/core": "workspace:^",
+    "@convui/protocol": "workspace:^",
+    "@convui/vue": "workspace:^",
+    "vue": "^3.5.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@convui/core": "workspace:^",
+    "@convui/protocol": "workspace:^",
+    "@convui/vue": "workspace:^",
     "@vitejs/plugin-vue": "^5.2.4",
     "@vue/test-utils": "^2.4.6",
     "jsdom": "^26.1.0",
@@ -53,7 +68,8 @@
     "vite": "^6.3.5",
     "vitest": "^3.2.4",
     "vue": "^3.5.17",
-    "vue-tsc": "^2.2.10"
+    "vue-tsc": "^2.2.10",
+    "zod": "^4.6.7"
   },
   "publishConfig": {
     "access": "public"
