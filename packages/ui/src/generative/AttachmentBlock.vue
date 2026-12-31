@@ -36,6 +36,8 @@ const payload = computed((): AttachmentPayload | null => {
 
 const items = computed(() => payload.value?.items ?? [])
 const primaryItem = computed(() => items.value[0])
+/** The panel details the first file; the others are listed by name, never dropped. */
+const otherItems = computed(() => items.value.slice(1))
 
 const panelIcon = computed(() => {
   switch (payload.value?.state) {
@@ -61,7 +63,7 @@ const panelHint = computed(() => {
   const data = payload.value
   if (!data) return null
   if (data.state === 'empty' || !primaryItem.value) {
-    return 'Drag and drop or browse.'
+    return 'Browse to choose a file.'
   }
   if (data.state === 'uploading') {
     const progress = primaryItem.value.progress
@@ -145,6 +147,15 @@ function onRetry() {
           />
         </div>
 
+        <ul
+          v-if="otherItems.length"
+          class="convui-gblock-attachment__more"
+          :aria-label="`${otherItems.length} more file${otherItems.length === 1 ? '' : 's'}`"
+          data-attachment-more
+        >
+          <li v-for="item in otherItems" :key="item.id">{{ item.name }}</li>
+        </ul>
+
         <p
           v-if="panelHint"
           class="convui-gblock-attachment__hint"
@@ -189,6 +200,6 @@ function onRetry() {
         </Button>
       </div>
     </template>
-    <p v-else class="convui-gblock__fallback" role="status">Unable to display attachments.</p>
+    <p v-else class="convui-gblock__fallback">Unable to display attachments.</p>
   </div>
 </template>

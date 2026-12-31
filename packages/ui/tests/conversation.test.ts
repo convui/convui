@@ -402,7 +402,7 @@ describe('AttachmentComposer', () => {
     await input.trigger('change')
     expect(wrapper.findAll('.convui-attachment-composer__chip')).toHaveLength(1)
     expect(wrapper.find('.convui-attachment-composer__name').text()).toBe('solo.txt')
-    await wrapper.find('button[aria-label="Remove attachment"]').trigger('click')
+    await wrapper.find('button[aria-label^="Remove "]').trigger('click')
     expect(wrapper.findAll('.convui-attachment-composer__chip')).toHaveLength(0)
     expect(wrapper.emitted('remove')?.[0]).toEqual([expect.any(String)])
     wrapper.unmount()
@@ -597,7 +597,7 @@ describe('AttachmentComposer', () => {
       }),
     )
     const composer = wrapper.findComponent(AttachmentComposer)
-    await composer.find('button[aria-label="Remove attachment"]').trigger('click')
+    await composer.find('button[aria-label^="Remove "]').trigger('click')
     expect(composer.emitted('remove')?.[0]).toEqual(['a1'])
     expect(model.value).toEqual([])
     wrapper.unmount()
@@ -740,7 +740,7 @@ describe('AttachmentComposer', () => {
       ])
       expect(composer.findAll('img.convui-attachment-composer__thumb')).toHaveLength(2)
 
-      await composer.find('button[aria-label="Remove attachment"]').trigger('click')
+      await composer.find('button[aria-label^="Remove "]').trigger('click')
       await nextTick()
       expect(model.value).toHaveLength(1)
       expect(model.value[0]!.previewUrl).toBe('blob:img-accepted-b')
@@ -778,7 +778,7 @@ describe('AttachmentComposer', () => {
         'blob:img-keep',
       )
 
-      await composer.find('button[aria-label="Remove attachment"]').trigger('click')
+      await composer.find('button[aria-label^="Remove "]').trigger('click')
       await nextTick()
       expect(composer.emitted('remove')?.[0]).toEqual([model.value[0]!.id])
       expect(model.value).toHaveLength(1)
@@ -845,7 +845,7 @@ describe('AttachmentComposer', () => {
       expect(composer.find('img.convui-attachment-composer__thumb').attributes('src')).toBe(
         'https://cdn.example/remote.png',
       )
-      await composer.find('button[aria-label="Remove attachment"]').trigger('click')
+      await composer.find('button[aria-label^="Remove "]').trigger('click')
       await nextTick()
       expect(model.value).toEqual([])
       expect(revoke).not.toHaveBeenCalled()
@@ -880,7 +880,7 @@ describe('AttachmentComposer', () => {
 
       disabled.value = true
       await nextTick()
-      const removeBtn = composer.find('button[aria-label="Remove attachment"]')
+      const removeBtn = composer.find('button[aria-label^="Remove "]')
       expect((removeBtn.element as HTMLButtonElement).disabled).toBe(true)
       await removeBtn.trigger('click')
       await nextTick()
@@ -1238,7 +1238,12 @@ describe('Suggestions', () => {
 
   test('disabled blocks select', async () => {
     const wrapper = mount(Suggestions, { props: { items, disabled: true } })
-    expect(wrapper.attributes('aria-disabled')).toBe('true')
+    // aria-disabled is not valid on a generic div (review U-B3): the buttons carry it.
+    expect(wrapper.attributes('aria-disabled')).toBeUndefined()
+    expect(wrapper.attributes('data-disabled')).toBe('true')
+    expect(wrapper.findAll('button').every((b) => b.attributes('disabled') !== undefined)).toBe(
+      true,
+    )
     await wrapper.findAll('button')[0]!.trigger('click')
     expect(wrapper.emitted('select')).toBeUndefined()
     wrapper.unmount()
@@ -1341,7 +1346,8 @@ describe('ExecutionState', () => {
   test('streaming uses aria-live=off; other states use polite', () => {
     const streaming = mount(ExecutionState, { props: { state: 'streaming' } })
     expect(streaming.attributes('aria-live')).toBe('off')
-    expect(streaming.attributes('aria-busy')).toBe('true')
+    // No aria-busy: it would also silence the processing label (review U-M1).
+    expect(streaming.attributes('aria-busy')).toBeUndefined()
     streaming.unmount()
 
     const success = mount(ExecutionState, { props: { state: 'success' } })

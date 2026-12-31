@@ -48,6 +48,14 @@ const props = withDefaults(
      * After the limit, the textarea scrolls internally. Values below 1 clamp to 1.
      */
     maxRows?: number
+    /** Accessible name of the message field (visually hidden label). */
+    inputLabel?: string
+    /**
+     * Clear the draft after `submit` (default true). Set false to keep the text until
+     * the host confirms the send, then clear it through `v-model`; on failure the draft
+     * is still there and the host only sets `error`.
+     */
+    clearOnSubmit?: boolean
   }>(),
   {
     modelValue: '',
@@ -61,6 +69,8 @@ const props = withDefaults(
     error: false,
     showAttach: true,
     maxRows: 8,
+    inputLabel: 'Message',
+    clearOnSubmit: true,
   },
 )
 
@@ -88,6 +98,7 @@ const slots = useSlots()
 const draft = ref(props.modelValue)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 const formRef = ref<HTMLElement | null>(null)
+const primaryRef = ref<HTMLElement | null>(null)
 const composing = ref(false)
 const focused = ref(false)
 let formResizeObserver: ResizeObserver | null = null
@@ -98,16 +109,26 @@ const safeMaxRows = computed(() => {
   return Math.floor(raw)
 })
 
-/** Host wired `@attach` or provided an `#attach` slot. */
-const hasAttachIntegration = computed(() => {
-  if (slots.attach) return true
-  const raw = getCurrentInstance()?.vnode.props
-  return Boolean(raw && Object.prototype.hasOwnProperty.call(raw, 'onAttach'))
-})
+const instance = getCurrentInstance()
 
-const showDefaultAttach = computed(
-  () => props.showAttach && hasAttachIntegration.value && !slots.attach,
-)
+/**
+ * Host wired `@attach` (also `@attach.once`) or provided an `#attach` slot. Read on
+ * every render: vnode props and slots are not reactive, so a `computed` would cache
+ * the first answer forever.
+ */
+function hasAttachIntegration(): boolean {
+  if (slots.attach) return true
+  const raw = instance?.vnode.props
+  return Boolean(
+    raw &&
+    (Object.prototype.hasOwnProperty.call(raw, 'onAttach') ||
+      Object.prototype.hasOwnProperty.call(raw, 'onAttachOnce')),
+  )
+}
+
+function showDefaultAttach(): boolean {
+  return props.showAttach && !slots.attach && hasAttachIntegration()
+}
 
 watch(
   () => props.modelValue,
@@ -159,19 +180,48 @@ function onInput(event: Event) {
   resize()
 }
 
+/**
+ * The primary control turns disabled when the draft empties or streaming ends. If it
+ * had keyboard focus, focus would fall to the document body; move it to the field.
+ */
+function keepFocusInComposer() {
+  if (typeof document === 'undefined') return
+  const button = primaryRef.value?.querySelector('button') ?? null
+  if (button && document.activeElement === button && button.disabled) textareaRef.value?.focus()
+}
+
 function submit() {
   if (!canSend.value) return
   const value = draft.value.trim()
   emit('submit', value)
-  draft.value = ''
-  emit('update:modelValue', '')
-  void nextTick(resize)
+  if (props.clearOnSubmit) {
+    draft.value = ''
+    emit('update:modelValue', '')
+  }
+  void nextTick(() => {
+    resize()
+    keepFocusInComposer()
+  })
+}
+
+function onPrimaryClick(event: MouseEvent) {
+  if (!props.streaming) return
+  // Stop is a plain button: never submit the form.
+  event.preventDefault()
+  onStop()
 }
 
 function onStop() {
   if (props.disabled || !props.streaming) return
   emit('stop')
 }
+
+watch(
+  () => [props.streaming, props.disabled, canSend.value],
+  () => {
+    void nextTick(keepFocusInComposer)
+  },
+)
 
 function onAttach() {
   if (props.disabled || props.streaming) return
@@ -232,14 +282,13 @@ watch(safeMaxRows, () => {
     data-convui-composer
     :data-streaming="streaming ? 'true' : undefined"
     :data-compact="compact ? 'true' : undefined"
-    :aria-invalid="hasError ? 'true' : undefined"
     @submit.prevent="submit"
   >
     <div v-if="$slots.attachments" class="convui-composer__attachments">
       <slot name="attachments" />
     </div>
 
-    <label class="convui-sr-only" :for="inputId">Message</label>
+    <label class="convui-sr-only" :for="inputId">{{ inputLabel }}</label>
     <textarea
       :id="inputId"
       ref="textareaRef"
@@ -248,7 +297,6 @@ watch(safeMaxRows, () => {
       :disabled="disabled"
       :placeholder="placeholder"
       rows="1"
-      aria-label="Message input"
       :aria-invalid="hasError ? 'true' : undefined"
       :aria-describedby="errorText ? errorId : undefined"
       @input="onInput"
@@ -267,7 +315,7 @@ watch(safeMaxRows, () => {
       <div class="convui-composer__toolbar-start">
         <slot name="attach">
           <button
-            v-if="showDefaultAttach"
+            v-if="showDefaultAttach()"
             type="button"
             class="convui-composer__attach"
             :disabled="disabled || streaming"
@@ -282,31 +330,25 @@ watch(safeMaxRows, () => {
         <slot name="toolbar-extra" />
       </div>
 
-      <div class="convui-composer__toolbar-end">
+      <!--
+        One primary control that switches between Send and Stop, so a focused button is
+        never unmounted when streaming starts or ends.
+      -->
+      <div ref="primaryRef" class="convui-composer__toolbar-end">
         <IconButton
-          v-if="streaming"
-          type="button"
+          :type="streaming ? 'button' : 'submit'"
           variant="solid"
           size="md"
-          icon="stop"
-          :label="stopLabel"
-          :disabled="disabled"
-          @click="onStop"
+          :icon="streaming ? 'stop' : 'send'"
+          :label="streaming ? stopLabel : sendLabel"
+          :disabled="streaming ? disabled : !canSend"
+          :data-composer-action="streaming ? 'stop' : 'send'"
+          @click="onPrimaryClick"
         >
-          <slot name="stop-label">
+          <slot v-if="streaming" name="stop-label">
             <Icon name="stop" size="sm" />
           </slot>
-        </IconButton>
-        <IconButton
-          v-else
-          type="submit"
-          variant="solid"
-          size="md"
-          icon="send"
-          :label="sendLabel"
-          :disabled="!canSend"
-        >
-          <slot name="send-label">
+          <slot v-else name="send-label">
             <Icon name="send" size="sm" />
           </slot>
         </IconButton>

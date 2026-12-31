@@ -45,7 +45,9 @@ describe('Button loading layout', () => {
       'Saving your changes, please wait',
     )
     expect(wrapper.find('button').attributes('aria-busy')).toBe('true')
-    expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+    // aria-disabled instead of native disabled: a focused button keeps focus (U-M2).
+    expect(wrapper.find('button').attributes('aria-disabled')).toBe('true')
+    expect(wrapper.find('button').attributes('disabled')).toBeUndefined()
     wrapper.unmount()
   })
 
@@ -104,11 +106,11 @@ describe('Button loading layout', () => {
 
   test('loading keeps the variant colors (Figma) instead of the disabled look', () => {
     for (const variant of ['primary', 'secondary', 'ghost', 'danger']) {
-      const selector = `.convui-button--loading.convui-button--${variant}:disabled`
+      const selector = `.convui-button--loading.convui-button--${variant}`
       expect(declarations(selector).size, selector).toBeGreaterThan(0)
     }
-    expect(
-      declarations('.convui-button--loading.convui-button--primary:disabled').get('background'),
-    ).toBe('var(--convui-primary)')
+    expect(declarations('.convui-button--loading.convui-button--primary').get('background')).toBe(
+      'var(--convui-primary)',
+    )
   })
 })

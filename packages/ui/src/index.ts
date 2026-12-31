@@ -125,7 +125,16 @@ export type {
   InteractiveGenerativeBlockName,
   ParseGenerativeInteractionResult,
 } from './generative/interactions'
-export type { ApprovalHostState, FormHostState, GenerativeHostState } from './generative/hostState'
+export type {
+  ActionsHostState,
+  ApprovalHostState,
+  ChoiceHostState,
+  ConfirmationHostState,
+  ConsentHostText,
+  FormHostState,
+  GenerativeHostState,
+  ScheduleHostState,
+} from './generative/hostState'
 
 export { default as EntityCard } from './generative/EntityCard.vue'
 export { default as Chart } from './generative/Chart.vue'

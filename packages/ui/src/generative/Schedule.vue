@@ -4,6 +4,7 @@ import { computed, nextTick, ref } from 'vue'
 
 import Button from '../components/Button.vue'
 import Icon from '../components/Icon.vue'
+import type { ScheduleHostState } from './hostState'
 import type { GenerativeIntent } from './interactions'
 import { parseGenerativePayload } from './parse'
 import type { SchedulePayload } from './schemas'
@@ -13,6 +14,11 @@ const DEFAULT_WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as const
 const props = defineProps<{
   block?: CustomBlock
   data?: SchedulePayload
+  /**
+   * The user's date and time as recorded by the host. When present it wins over the
+   * payload `selected` flags, which are then only the model's suggestion.
+   */
+  hostState?: ScheduleHostState
 }>()
 
 /** Host-driven calendar intents — no real calendar integrations. */
@@ -66,8 +72,26 @@ function isSelectable(day: ScheduleDay): boolean {
   return day.available !== false && day.label !== ''
 }
 
-const selectedDate = computed(() => days.value.find((day) => day.selected)?.date)
-const selectedTime = computed(() => times.value.find((slot) => slot.selected)?.id)
+const selectedDate = computed((): string | undefined => {
+  if (props.hostState) {
+    const date = props.hostState.date
+    return days.value.some((day) => day.date === date && isSelectable(day)) ? date : undefined
+  }
+  return days.value.find((day) => day.selected)?.date
+})
+const selectedTime = computed((): string | undefined => {
+  if (props.hostState) {
+    const id = props.hostState.timeId
+    return times.value.some((slot) => slot.id === id && !slot.disabled) ? id : undefined
+  }
+  return times.value.find((slot) => slot.selected)?.id
+})
+
+/** Readable name of a day: its label and the month label ("14 May 2026"), else the date. */
+function dayName(day: ScheduleDay): string {
+  const month = payload.value?.monthLabel
+  return month ? `${day.label} ${month}` : day.date
+}
 
 /** A day is required, and a time too when times are offered. */
 const canConfirm = computed(
@@ -258,12 +282,12 @@ function onConfirm() {
                 class="convui-gblock-schedule__day"
                 role="gridcell"
                 :tabindex="day.date === dateTabStop ? 0 : -1"
-                :aria-selected="day.selected === true"
-                :aria-label="day.label ? day.date : undefined"
+                :aria-selected="day.date === selectedDate"
+                :aria-label="day.label ? dayName(day) : undefined"
                 :disabled="!isSelectable(day)"
                 :data-schedule-id="day.date"
                 :data-available="day.available === false ? 'false' : 'true'"
-                :data-selected="day.selected ? 'true' : undefined"
+                :data-selected="day.date === selectedDate ? 'true' : undefined"
                 :data-empty="!day.label ? 'true' : undefined"
                 @click="onSelectDate(day)"
               >
@@ -291,10 +315,10 @@ function onConfirm() {
               class="convui-gblock-schedule__time"
               role="option"
               :tabindex="slot.id === timeTabStop ? 0 : -1"
-              :aria-selected="slot.selected === true"
+              :aria-selected="slot.id === selectedTime"
               :disabled="slot.disabled"
               :data-schedule-id="slot.id"
-              :data-selected="slot.selected ? 'true' : undefined"
+              :data-selected="slot.id === selectedTime ? 'true' : undefined"
               @click="onSelectTime(slot.id)"
             >
               {{ slot.label }}
@@ -333,11 +357,11 @@ function onConfirm() {
             </div>
           </li>
         </ul>
-        <p v-else class="convui-gblock__fallback" role="status">
+        <p v-else class="convui-gblock__fallback">
           {{ payload.emptyMessage ?? 'No appointments scheduled.' }}
         </p>
       </template>
     </template>
-    <p v-else class="convui-gblock__fallback" role="status">Unable to display schedule.</p>
+    <p v-else class="convui-gblock__fallback">Unable to display schedule.</p>
   </div>
 </template>

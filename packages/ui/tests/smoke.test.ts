@@ -64,7 +64,8 @@ describe('Conversation + EmptyState', () => {
     expect(shell.find('[data-convui-conversation]').exists()).toBe(true)
     expect(shell.find(`.${THEME_CLASS}`).exists()).toBe(true)
     expect(shell.find('[data-convui-empty]').exists()).toBe(true)
-    expect(shell.find('[data-convui-empty]').attributes('role')).toBe('status')
+    // Static content, not a live region inside the log (review U-B4).
+    expect(shell.find('[data-convui-empty]').attributes('role')).toBeUndefined()
     expect(shell.text()).toContain('Start here')
     shell.unmount()
   })
@@ -87,7 +88,9 @@ describe('Primitives', () => {
       props: { state: 'loading', loadingLabel: 'Saving' },
     })
     expect(wrapper.find('button').attributes('aria-busy')).toBe('true')
-    expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+    // Loading blocks activation with aria-disabled, so focus is kept (review U-M2).
+    expect(wrapper.find('button').attributes('aria-disabled')).toBe('true')
+    expect(wrapper.find('button').attributes('disabled')).toBeUndefined()
     expect(wrapper.text()).toContain('Saving')
     wrapper.unmount()
   })
@@ -157,7 +160,7 @@ describe('Primitives', () => {
 
   test('Skeleton exposes loading status', () => {
     const wrapper = mount(Skeleton, { props: { lines: 3 } })
-    expect(wrapper.find('[role="status"]').attributes('aria-label')).toBe('Loading content')
+    expect(wrapper.find('[role="status"] .convui-sr-only').text()).toBe('Loading content')
     expect(wrapper.findAll('.convui-skeleton__line')).toHaveLength(3)
     wrapper.unmount()
   })
@@ -170,7 +173,9 @@ describe('Composer', () => {
     })
 
     const input = wrapper.find('textarea')
-    expect(input.attributes('aria-label')).toBeTruthy()
+    // Named by its (visually hidden) label only: no conflicting fixed aria-label (U-M11).
+    expect(input.attributes('aria-label')).toBeUndefined()
+    expect(wrapper.find(`label[for="${input.attributes('id')}"]`).text()).toBe('Message')
 
     await wrapper.find('form').trigger('submit')
     expect(wrapper.emitted('submit')?.[0]).toEqual(['hello'])
@@ -613,12 +618,14 @@ describe('FallbackBlock', () => {
 })
 
 describe('StreamingIndicator + ErrorState a11y', () => {
-  test('streaming indicator is busy status', () => {
+  test('streaming indicator is a polite status with a readable label', () => {
     const wrapper = mount(StreamingIndicator)
     const el = wrapper.find('[data-convui-streaming]')
     expect(el.attributes('role')).toBe('status')
-    expect(el.attributes('aria-busy')).toBe('true')
+    // No permanent aria-busy: it would keep the label from being announced (U-M1).
+    expect(el.attributes('aria-busy')).toBeUndefined()
     expect(el.attributes('aria-live')).toBe('polite')
+    expect(el.text()).toContain('Assistant is responding')
     wrapper.unmount()
   })
 
@@ -626,7 +633,9 @@ describe('StreamingIndicator + ErrorState a11y', () => {
     const wrapper = mount(ErrorState, {
       props: { message: 'Network failed' },
     })
-    expect(wrapper.find('[data-convui-error]').attributes('role')).toBe('alert')
+    // Only the message is the alert; retry / action buttons stay outside it (U-B4).
+    expect(wrapper.find('[data-convui-error]').attributes('role')).toBeUndefined()
+    expect(wrapper.find('[role="alert"]').text()).toContain('Network failed')
     expect(wrapper.text()).toContain('Network failed')
     wrapper.unmount()
   })

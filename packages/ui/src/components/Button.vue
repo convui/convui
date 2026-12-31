@@ -56,13 +56,25 @@ defineSlots<{
 
 const loading = computed(() => props.state === 'loading')
 const iconSize = computed(() => (props.size === 'sm' ? 'sm' : 'md'))
+
+/**
+ * Loading blocks activation without the native `disabled` attribute: a focused
+ * button that turned disabled would drop keyboard focus to the document body.
+ * `aria-disabled` keeps it focusable and announced as unavailable.
+ */
+function blockWhileLoading(event: MouseEvent) {
+  if (!loading.value) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
 </script>
 
 <template>
   <button
     class="convui-button"
     :class="[`convui-button--${variant}`, `convui-button--${size}`, `convui-button--${state}`]"
-    :disabled="disabled || state === 'disabled' || loading"
+    :disabled="disabled || state === 'disabled'"
+    :aria-disabled="loading ? 'true' : undefined"
     :aria-busy="loading ? 'true' : undefined"
     :type="type"
     :name="name"
@@ -72,6 +84,7 @@ const iconSize = computed(() => (props.size === 'sm' ? 'sm' : 'md'))
     :aria-haspopup="hasPopup"
     :aria-controls="controls"
     :aria-pressed="pressed"
+    @click="blockWhileLoading"
   >
     <!--
       Width contract: the content row is always laid out and alone decides the

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CustomBlock } from '@convui/protocol'
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 import { parseGenerativePayload } from './parse'
 import type { ChartPayload } from './schemas'
@@ -9,6 +9,17 @@ const props = defineProps<{
   block?: CustomBlock
   data?: ChartPayload
 }>()
+
+const titleId = useId()
+const summaryId = useId()
+
+/**
+ * Display value without floating-point noise (0.1 + 0.2 shows as 0.3). Locale-neutral,
+ * so server and client render the same text.
+ */
+function formatValue(value: number): string {
+  return String(Number(value.toPrecision(12)))
+}
 
 const payload = computed((): ChartPayload | null => {
   if (props.block) {
@@ -64,7 +75,7 @@ const scale = computed(() => {
   >
     <template v-if="payload">
       <header class="convui-gblock-chart__header">
-        <h3 class="convui-gblock-chart__title">{{ payload.title }}</h3>
+        <h3 :id="titleId" class="convui-gblock-chart__title">{{ payload.title }}</h3>
         <p v-if="payload.subtitle" class="convui-gblock-chart__subtitle">{{ payload.subtitle }}</p>
       </header>
 
@@ -72,10 +83,11 @@ const scale = computed(() => {
         v-if="bars.length"
         class="convui-gblock-chart__visual"
         role="img"
-        :aria-label="payload.summary ? `${payload.title}. ${payload.summary}` : payload.title"
+        :aria-labelledby="titleId"
+        :aria-describedby="payload.summary ? summaryId : undefined"
       >
         <div v-for="(point, index) in bars" :key="index" class="convui-gblock-chart__col">
-          <span class="convui-gblock-chart__value">{{ point.value }}</span>
+          <span class="convui-gblock-chart__value">{{ formatValue(point.value) }}</span>
           <div class="convui-gblock-chart__track" aria-hidden="true">
             <div
               class="convui-gblock-chart__bar"
@@ -91,9 +103,11 @@ const scale = computed(() => {
           <span class="convui-gblock-chart__day">{{ point.label }}</span>
         </div>
       </div>
-      <p v-else class="convui-gblock__fallback" role="status">No chart data.</p>
+      <p v-else class="convui-gblock__fallback">No chart data.</p>
 
-      <p v-if="payload.summary" class="convui-gblock-chart__summary">{{ payload.summary }}</p>
+      <p v-if="payload.summary" :id="summaryId" class="convui-gblock-chart__summary">
+        {{ payload.summary }}
+      </p>
 
       <!-- Accessible alternative (Figma: values available independently of chart rendering) -->
       <!-- A table ignores `width: 1px`, so the wrapper is what hides it. -->
@@ -113,12 +127,12 @@ const scale = computed(() => {
           <tbody>
             <tr v-for="(point, index) in bars" :key="index">
               <td>{{ point.label }}</td>
-              <td>{{ point.value }}</td>
+              <td>{{ formatValue(point.value) }}</td>
             </tr>
           </tbody>
         </table>
       </div>
     </template>
-    <p v-else class="convui-gblock__fallback" role="status">Unable to display chart.</p>
+    <p v-else class="convui-gblock__fallback">Unable to display chart.</p>
   </article>
 </template>

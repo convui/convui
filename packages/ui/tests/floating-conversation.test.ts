@@ -123,7 +123,10 @@ describe('FloatingConversation', () => {
       attachTo: document.body,
     })
     expect(wrapper.attributes('data-open')).toBe('true')
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    // Only an Escape pressed inside the widget closes it (review U-A3).
+    const panel = wrapper.find('.convui-floating-conversation__panel').element as HTMLElement
+    panel.focus()
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await nextTick()
     expect(wrapper.emitted('close')).toEqual([[]])
     expect(wrapper.attributes('data-open')).toBe('false')
@@ -136,7 +139,9 @@ describe('FloatingConversation', () => {
       attachTo: document.body,
     })
     const launcher = wrapper.find('.convui-chat-launcher').element as HTMLElement
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    const panel = wrapper.find('.convui-floating-conversation__panel').element as HTMLElement
+    panel.focus()
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await nextTick()
     await nextTick()
     expect(wrapper.attributes('data-open')).toBe('false')

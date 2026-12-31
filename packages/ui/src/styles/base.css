@@ -253,34 +253,51 @@
   animation: convui-spin var(--convui-duration-spinner) var(--convui-easing-linear) infinite;
 }
 
+/*
+ * `aria-disabled` keeps a temporarily unavailable button focusable (no focus loss while a
+ * host operation runs); it looks disabled and its click handler is ignored.
+ */
 .convui-button:disabled,
-.convui-button--disabled {
+.convui-button--disabled,
+.convui-button[aria-disabled='true']:not(.convui-button--loading) {
   background: var(--convui-disabled-surface);
   border-color: var(--convui-disabled-border);
   color: var(--convui-disabled-foreground);
   cursor: not-allowed;
 }
 
-/* Loading keeps the variant colors (Figma): only the interaction is blocked. */
-.convui-button--loading.convui-button--primary:disabled {
+/*
+ * Loading keeps the variant colors (Figma): only the interaction is blocked. The button
+ * is `aria-disabled`, not natively disabled, so it keeps focus; hover and pressed do not
+ * change it.
+ */
+.convui-button--loading.convui-button--primary,
+.convui-button--loading.convui-button--primary:hover,
+.convui-button--loading.convui-button--primary:active {
   border-color: transparent;
   background: var(--convui-primary);
   color: var(--convui-primary-foreground);
 }
 
-.convui-button--loading.convui-button--secondary:disabled {
+.convui-button--loading.convui-button--secondary,
+.convui-button--loading.convui-button--secondary:hover,
+.convui-button--loading.convui-button--secondary:active {
   border-color: var(--convui-control-border);
   background: var(--convui-surface);
   color: var(--convui-foreground);
 }
 
-.convui-button--loading.convui-button--ghost:disabled {
+.convui-button--loading.convui-button--ghost,
+.convui-button--loading.convui-button--ghost:hover,
+.convui-button--loading.convui-button--ghost:active {
   border-color: transparent;
   background: transparent;
   color: var(--convui-primary);
 }
 
-.convui-button--loading.convui-button--danger:disabled {
+.convui-button--loading.convui-button--danger,
+.convui-button--loading.convui-button--danger:hover,
+.convui-button--loading.convui-button--danger:active {
   border-color: transparent;
   background: var(--convui-button-danger-background, var(--convui-danger));
   color: var(--convui-button-danger-foreground, var(--convui-danger-foreground));
@@ -1462,6 +1479,12 @@
   color: var(--convui-foreground);
 }
 
+.convui-error__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--convui-space-3);
+}
+
 .convui-error__title {
   margin: 0;
   font-size: var(--convui-font-size-md);
@@ -1667,6 +1690,16 @@
   margin-top: var(--convui-space-1);
 }
 
+/* Scrollable regions (wide tables) are focusable so keyboard users can scroll them. */
+.convui-scroll-region:focus {
+  outline: none;
+}
+
+.convui-scroll-region:focus-visible {
+  outline: var(--convui-focus-ring-width) solid var(--convui-focus);
+  outline-offset: 2px;
+}
+
 .convui-block-table-wrap {
   max-width: 100%;
   min-width: 0;
@@ -1836,6 +1869,24 @@
   gap: var(--convui-space-2);
 }
 
+.convui-block-actions__status,
+.convui-block-actions__error,
+.convui-block-confirmation__error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--convui-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.convui-block-actions__status {
+  color: var(--convui-muted);
+}
+
+.convui-block-actions__error,
+.convui-block-confirmation__error {
+  color: var(--convui-invalid-foreground);
+}
+
 .convui-block-fallback {
   max-width: 100%;
   min-width: 0;
@@ -1859,6 +1910,13 @@
   border: var(--convui-border-width) solid var(--convui-border);
   border-radius: var(--convui-radius-md);
   background: var(--convui-surface);
+}
+
+.convui-block-custom__fallback {
+  margin: 0;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-sm);
+  overflow-wrap: anywhere;
 }
 
 .convui-block-custom__name {
@@ -2795,6 +2853,17 @@
 }
 
 /* Approval body copy is Convui/body (17/26), not muted small. */
+/* Host-written description of the bound action (authoritative, unlike the payload). */
+.convui-gblock-approval__summary,
+.convui-block-confirmation__summary {
+  margin: 0;
+  color: var(--convui-foreground);
+  font-size: var(--convui-font-size-body);
+  font-weight: var(--convui-font-weight-semibold);
+  line-height: var(--convui-line-height-body);
+  overflow-wrap: anywhere;
+}
+
 .convui-gblock-approval__message {
   margin: 0;
   color: var(--convui-foreground);
@@ -3214,6 +3283,15 @@
   background: var(--convui-primary);
 }
 
+.convui-gblock-attachment__more {
+  margin: 0;
+  padding-inline-start: var(--convui-space-5);
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  line-height: var(--convui-line-height-small);
+  overflow-wrap: anywhere;
+}
+
 .convui-gblock-attachment__hint--danger {
   color: var(--convui-danger);
 }
@@ -3334,6 +3412,19 @@
   font-size: var(--convui-font-size-body);
   font-weight: var(--convui-font-weight-regular, 400);
   line-height: var(--convui-line-height-body);
+}
+
+.convui-gblock-form__unverified {
+  margin: 0;
+  color: var(--convui-muted);
+  font-size: var(--convui-font-size-small);
+  font-weight: var(--convui-font-weight-medium);
+  line-height: var(--convui-line-height-small);
+}
+
+.convui-gblock-form__success:focus,
+.convui-gblock-form__unverified:focus {
+  outline: none;
 }
 
 .convui-gblock-form__success .convui-icon {

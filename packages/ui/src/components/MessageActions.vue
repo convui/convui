@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch, type VNodeChild } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  onUpdated,
+  ref,
+  useId,
+  watch,
+  type VNodeChild,
+} from 'vue'
 
 import type { MessageActionItem } from '../conversationTypes'
 import Button from './Button.vue'
@@ -23,12 +33,15 @@ const props = withDefaults(
     density?: 'icon' | 'labeled'
     disabled?: boolean
     moreLabel?: string
+    /** Accessible name of the toolbar. */
+    label?: string
   }>(),
   {
     actions: undefined,
     density: 'icon',
     disabled: false,
     moreLabel: 'More actions',
+    label: 'Message actions',
   },
 )
 
@@ -96,6 +109,69 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onPointerDownOutside, true)
 })
 
+/*
+ * Toolbar pattern (APG): one Tab stop for the whole toolbar, arrow keys / Home / End
+ * move between its buttons. The overflow menu keeps its own keyboard handling.
+ */
+const rootRef = ref<HTMLElement | null>(null)
+
+function toolbarButtons(): HTMLButtonElement[] {
+  const root = rootRef.value
+  if (!root) return []
+  return [...root.querySelectorAll('button')].filter(
+    (button) => !button.disabled && !button.closest('.convui-menu'),
+  )
+}
+
+function syncTabStops(active?: HTMLElement | null) {
+  const buttons = toolbarButtons()
+  if (!buttons.length) return
+  const current =
+    (active && buttons.includes(active as HTMLButtonElement) ? active : null) ??
+    buttons.find((button) => button.tabIndex === 0 && button.getAttribute('tabindex') === '0') ??
+    buttons[0]!
+  for (const button of buttons) button.setAttribute('tabindex', button === current ? '0' : '-1')
+}
+
+function onToolbarKeydown(event: KeyboardEvent) {
+  const target = event.target
+  if (!(target instanceof HTMLElement) || target.closest('.convui-menu')) return
+  const buttons = toolbarButtons()
+  const index = buttons.indexOf(target as HTMLButtonElement)
+  if (index === -1) return
+  let next = index
+  switch (event.key) {
+    case 'ArrowRight':
+    case 'ArrowDown':
+      next = (index + 1) % buttons.length
+      break
+    case 'ArrowLeft':
+    case 'ArrowUp':
+      next = (index - 1 + buttons.length) % buttons.length
+      break
+    case 'Home':
+      next = 0
+      break
+    case 'End':
+      next = buttons.length - 1
+      break
+    default:
+      return
+  }
+  event.preventDefault()
+  const button = buttons[next]!
+  syncTabStops(button)
+  button.focus()
+}
+
+function onToolbarFocusin(event: FocusEvent) {
+  const target = event.target
+  if (target instanceof HTMLElement && !target.closest('.convui-menu')) syncTabStops(target)
+}
+
+onMounted(() => syncTabStops())
+onUpdated(() => syncTabStops())
+
 function onPrimary(item: MessageActionItem) {
   if (props.disabled || item.disabled) return
   emit('action', item)
@@ -110,10 +186,14 @@ function onMenuSelect(value: string) {
 
 <template>
   <div
+    ref="rootRef"
     class="convui-message-actions"
     :class="`convui-message-actions--${density}`"
     role="toolbar"
+    :aria-label="label"
     :aria-disabled="disabled ? 'true' : undefined"
+    @keydown="onToolbarKeydown"
+    @focusin="onToolbarFocusin"
   >
     <template v-if="density === 'icon'">
       <Tooltip

@@ -14,6 +14,8 @@ const props = withDefaults(
     placement?: 'inline' | 'fixed-end' | 'fixed-start'
     /** Id of the controlled chat surface (`aria-controls`). */
     controls?: string
+    /** Accessible name with unread messages; `{count}` is replaced by the badge text. */
+    unreadLabel?: string
   }>(),
   {
     open: false,
@@ -24,6 +26,7 @@ const props = withDefaults(
     unreadCount: 0,
     placement: 'inline',
     controls: undefined,
+    unreadLabel: '{count} unread',
   },
 )
 
@@ -48,7 +51,7 @@ const showBadge = computed(() => !props.open && badgeText.value !== null)
 const accessibleName = computed(() => {
   if (props.open) return props.closeLabel
   if (showBadge.value && badgeText.value) {
-    return `${props.label}, ${badgeText.value} unread`
+    return `${props.label}, ${props.unreadLabel.replace('{count}', badgeText.value)}`
   }
   return props.label
 })

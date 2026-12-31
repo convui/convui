@@ -32,9 +32,8 @@ withDefaults(
     :data-kind="kind"
     data-convui-generative-block-skeleton
     role="status"
-    aria-busy="true"
-    :aria-label="label"
   >
+    <span class="convui-sr-only">{{ label }}</span>
     <!-- Entity card: icon+title, subtitle, divider, label/value rows, button -->
     <template v-if="kind === 'entity-card'">
       <div class="convui-gbs__row" aria-hidden="true">

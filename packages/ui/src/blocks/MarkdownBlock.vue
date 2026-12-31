@@ -40,7 +40,10 @@ const vnode = computed(() =>
         case 'paragraph':
           return h('p', { key: index }, renderInline(block.children))
         case 'heading': {
-          const tag = `h${block.level}` as 'h1' | 'h2' | 'h3'
+          // Demoted by two levels: a message sits below the page title (h1) and the
+          // conversation heading (h2), so `#` renders as h3. The class keeps the source
+          // level for styling.
+          const tag = `h${block.level + 2}` as 'h3' | 'h4' | 'h5'
           return h(
             tag,
             {

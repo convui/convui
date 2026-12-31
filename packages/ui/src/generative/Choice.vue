@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useId } from 'vue'
 
 import Button from '../components/Button.vue'
 import Selection from '../components/Selection.vue'
+import type { ChoiceHostState } from './hostState'
 import type { GenerativeIntent } from './interactions'
 import { parseGenerativePayload } from './parse'
 import type { ChoicePayload } from './schemas'
@@ -11,6 +12,11 @@ import type { ChoicePayload } from './schemas'
 const props = defineProps<{
   block?: CustomBlock
   data?: ChoicePayload
+  /**
+   * The user's selection as recorded by the host. When present it wins over the
+   * payload `selected`, which is then only the model's suggested starting value.
+   */
+  hostState?: ChoiceHostState
 }>()
 
 const emit = defineEmits<{
@@ -21,6 +27,7 @@ const emit = defineEmits<{
 
 /** Per instance: two renders of the same block must not share a native radio group. */
 const groupName = useId()
+const invalidId = useId()
 const optionsRef = ref<HTMLElement | null>(null)
 
 const payload = computed((): ChoicePayload | null => {
@@ -35,9 +42,19 @@ const payload = computed((): ChoicePayload | null => {
   return null
 })
 
-const selectedSet = computed(() => new Set(payload.value?.selected ?? []))
+/** Host selection, restricted to known options; else the payload suggestion. */
+const selectedIds = computed((): string[] => {
+  const data = payload.value
+  if (!data) return []
+  if (props.hostState) {
+    const known = new Set(data.options.map((option) => option.id))
+    const ids = props.hostState.selected.filter((id) => known.has(id))
+    return data.mode === 'single' ? ids.slice(0, 1) : ids
+  }
+  return data.selected ?? []
+})
 
-const selectedIds = computed(() => payload.value?.selected ?? [])
+const selectedSet = computed(() => new Set(selectedIds.value))
 
 function isSelected(id: string): boolean {
   return selectedSet.value.has(id)
@@ -74,7 +91,7 @@ function toggle(id: string, checked: boolean) {
     select(checked ? [id] : [])
     return
   }
-  const next = new Set(data.selected ?? [])
+  const next = new Set(selectedIds.value)
   if (checked) next.add(id)
   else next.delete(id)
   select([...next])
@@ -95,7 +112,7 @@ function onContinue() {
     data-block-type="custom"
     data-custom-name="choice"
     :data-choice-mode="payload?.mode"
-    :aria-invalid="payload?.invalid ? 'true' : undefined"
+    :data-invalid="payload?.invalid ? 'true' : undefined"
   >
     <template v-if="payload">
       <h3 class="convui-gblock-choice__title">{{ payload.title }}</h3>
@@ -105,6 +122,8 @@ function onContinue() {
         class="convui-gblock-choice__options"
         :role="payload.mode === 'single' ? 'radiogroup' : 'group'"
         :aria-label="payload.title"
+        :aria-invalid="payload.invalid && payload.mode === 'single' ? 'true' : undefined"
+        :aria-describedby="payload.invalid && payload.invalidMessage ? invalidId : undefined"
       >
         <div
           v-for="option in payload.options"
@@ -128,6 +147,7 @@ function onContinue() {
       </div>
       <p
         v-if="payload.invalid && payload.invalidMessage"
+        :id="invalidId"
         class="convui-gblock-choice__invalid"
         role="alert"
       >
@@ -146,6 +166,6 @@ function onContinue() {
         </Button>
       </div>
     </template>
-    <p v-else class="convui-gblock__fallback" role="status">Unable to display choices.</p>
+    <p v-else class="convui-gblock__fallback">Unable to display choices.</p>
   </div>
 </template>

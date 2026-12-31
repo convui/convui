@@ -42,9 +42,8 @@ withDefaults(
     :data-kind="kind"
     data-convui-protocol-block-skeleton
     role="status"
-    aria-busy="true"
-    :aria-label="label"
   >
+    <span class="convui-sr-only">{{ label }}</span>
     <!-- Text: single content line -->
     <template v-if="kind === 'text'">
       <span class="convui-pbs__bone convui-pbs__bone--line" aria-hidden="true" />

@@ -23,6 +23,12 @@ export type MdBlock =
 function parseInline(input: string): MdInline[] {
   const nodes: MdInline[] = []
   let i = 0
+  // Once a closing delimiter is missing from some position on, it is missing from every
+  // later position too: remember it so unmatched openers cost O(1) instead of a rescan
+  // of the rest of the line each (which made pathological input quadratic).
+  let noBacktick = false
+  let noBold = false
+  let noItalic = false
 
   const pushText = (value: string) => {
     if (!value) return
@@ -34,32 +40,49 @@ function parseInline(input: string): MdInline[] {
     }
   }
 
+  /** Closing `*` of an italic run, skipping `**` pairs so `*a **b** c*` works. */
+  const italicEnd = (from: number): number => {
+    let j = from
+    while (j < input.length) {
+      const k = input.indexOf('*', j)
+      if (k === -1) return -1
+      if (input[k + 1] !== '*') return k
+      const close = input.indexOf('**', k + 2)
+      if (close === -1) return -1
+      j = close + 2
+    }
+    return -1
+  }
+
   while (i < input.length) {
-    if (input[i] === '`') {
+    if (input[i] === '`' && !noBacktick) {
       const end = input.indexOf('`', i + 1)
       if (end !== -1) {
         nodes.push({ type: 'code', value: input.slice(i + 1, end) })
         i = end + 1
         continue
       }
+      noBacktick = true
     }
 
-    if (input.startsWith('**', i)) {
+    if (input.startsWith('**', i) && !noBold) {
       const end = input.indexOf('**', i + 2)
       if (end !== -1) {
         nodes.push({ type: 'bold', children: parseInline(input.slice(i + 2, end)) })
         i = end + 2
         continue
       }
+      noBold = true
     }
 
-    if (input[i] === '*' && input[i + 1] !== '*') {
-      const end = input.indexOf('*', i + 1)
-      if (end !== -1 && input[end + 1] !== '*') {
+    if (input[i] === '*' && input[i + 1] !== '*' && !noItalic) {
+      const end = italicEnd(i + 1)
+      if (end !== -1) {
         nodes.push({ type: 'italic', children: parseInline(input.slice(i + 1, end)) })
         i = end + 1
         continue
       }
+      noItalic = true
     }
 
     pushText(input[i] ?? '')

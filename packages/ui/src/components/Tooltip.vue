@@ -143,7 +143,10 @@ watch(
 )
 
 function onDocumentKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') hide()
+  if (event.key !== 'Escape' || !open.value) return
+  // This Escape only dismisses the tooltip: a surrounding panel or dialog stays open.
+  event.preventDefault()
+  hide()
 }
 
 function onViewportChange() {
@@ -195,12 +198,34 @@ function linkTrigger() {
   else el.removeAttribute('aria-describedby')
 }
 
+let listening = false
+
+/**
+ * Global listeners only while the bubble is open: a closed tooltip (most of them,
+ * e.g. one per message action) costs nothing.
+ */
+function setGlobalListeners(on: boolean) {
+  if (typeof document === 'undefined' || on === listening) return
+  listening = on
+  // Capture phase: dismiss the tooltip before bubbling handlers (a floating panel's
+  // Escape) see the key, and mark the event as handled.
+  if (on) {
+    document.addEventListener('keydown', onDocumentKeydown, true)
+    window.addEventListener('scroll', onViewportChange, true)
+    window.addEventListener('resize', onViewportChange)
+  } else {
+    document.removeEventListener('keydown', onDocumentKeydown, true)
+    window.removeEventListener('scroll', onViewportChange, true)
+    window.removeEventListener('resize', onViewportChange)
+  }
+}
+
+watch(open, (isOpen) => setGlobalListeners(isOpen))
+
 onMounted(() => {
   if (!hasTrigger.value) return
   linkTrigger()
-  document.addEventListener('keydown', onDocumentKeydown)
-  window.addEventListener('scroll', onViewportChange, true)
-  window.addEventListener('resize', onViewportChange)
+  if (open.value) setGlobalListeners(true)
 })
 
 onUpdated(() => {
@@ -210,9 +235,7 @@ onUpdated(() => {
 
 onBeforeUnmount(() => {
   clearTimers()
-  document.removeEventListener('keydown', onDocumentKeydown)
-  window.removeEventListener('scroll', onViewportChange, true)
-  window.removeEventListener('resize', onViewportChange)
+  setGlobalListeners(false)
 })
 
 defineExpose({ show, hide })

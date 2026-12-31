@@ -296,7 +296,7 @@ describe('IconButton', () => {
     toggle.unmount()
   })
 
-  test('keyboard: it is a native button, so Enter/Space activate it and it is focusable', async () => {
+  test('native button semantics: focusable, activation reaches the click handler (jsdom cannot press keys)', async () => {
     const onClick = vi.fn()
     const wrapper = mount(IconButton, {
       props: { label: 'Retry', icon: 'retry', onClick },

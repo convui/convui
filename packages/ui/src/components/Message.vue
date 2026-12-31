@@ -6,8 +6,9 @@ import {
   type BlockInteraction,
   type MessageInteraction,
 } from '@convui/vue'
-import { computed } from 'vue'
+import { computed, provide } from 'vue'
 
+import { blockStatesKey } from '../blockStates'
 import type { GenerativeHostState } from '../generative/hostState'
 import Icon, { type IconName } from './Icon.vue'
 
@@ -17,12 +18,18 @@ const props = withDefaults(
     showRole?: boolean
     /** Host-owned state by block id, for generative blocks that accept `hostState`. */
     blockStates?: Readonly<Record<string, GenerativeHostState>>
+    /** Visible role labels in the header, for localization. */
+    roleLabels?: Readonly<Partial<Record<Message['role'], string>>>
   }>(),
   {
     showRole: true,
     blockStates: undefined,
+    roleLabels: undefined,
   },
 )
+
+// Protocol blocks (ConfirmationBlock, ActionsBlock) read their host state from here.
+provide(blockStatesKey, () => props.blockStates)
 
 const emit = defineEmits<{
   action: [item: ActionItem, block: Block]
@@ -52,6 +59,8 @@ const roleIcon = computed<IconName>(() => {
 })
 
 const roleLabel = computed(() => {
+  const custom = props.roleLabels?.[props.message.role]
+  if (custom) return custom
   switch (props.message.role) {
     case 'user':
       return 'You'

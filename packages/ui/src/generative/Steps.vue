@@ -76,8 +76,8 @@ function statusText(step: {
           </div>
         </li>
       </ol>
-      <p v-else class="convui-gblock__fallback" role="status">No steps.</p>
+      <p v-else class="convui-gblock__fallback">No steps.</p>
     </template>
-    <p v-else class="convui-gblock__fallback" role="status">Unable to display steps.</p>
+    <p v-else class="convui-gblock__fallback">Unable to display steps.</p>
   </div>
 </template>

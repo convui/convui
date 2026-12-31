@@ -59,8 +59,6 @@ const previewText = computed((): string | null => {
         {{ payload.note ?? 'Render the registered component or a safe fallback when unsupported.' }}
       </p>
     </template>
-    <p v-else class="convui-gblock__fallback" role="status">
-      Unable to display custom renderer shell.
-    </p>
+    <p v-else class="convui-gblock__fallback">Unable to display custom renderer shell.</p>
   </div>
 </template>

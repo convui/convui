@@ -28,13 +28,8 @@ const count = computed(() => {
 </script>
 
 <template>
-  <div
-    class="convui-skeleton"
-    :class="{ 'convui-skeleton--static': !animated }"
-    role="status"
-    aria-busy="true"
-    :aria-label="label"
-  >
+  <div class="convui-skeleton" :class="{ 'convui-skeleton--static': !animated }" role="status">
+    <span class="convui-sr-only">{{ label }}</span>
     <span v-if="title" class="convui-skeleton__title" aria-hidden="true" />
     <span
       v-for="line in count"
