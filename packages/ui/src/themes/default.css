@@ -22,8 +22,12 @@
   --convui-muted: var(--convui-color-graphite-600);
   /* Decorative separators and card outlines. */
   --convui-border: var(--convui-color-graphite-100);
-  /* Outline of interactive controls (inputs, outline buttons). See theming guide: contrast. */
-  --convui-control-border: var(--convui-border);
+  /*
+   * Outline of interactive controls (inputs, checkboxes, radios, outline and secondary
+   * buttons). Proposed value under maintainer review (F04 Primitives): ≥ 3:1 on
+   * background and surface. Reverting is one line: `var(--convui-border)`.
+   */
+  --convui-control-border: var(--convui-color-graphite-400);
   --convui-primary: var(--convui-color-ardosia-600);
   --convui-primary-foreground: var(--convui-color-white);
   --convui-accent: var(--convui-color-sand-300);

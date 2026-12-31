@@ -6,6 +6,8 @@
 import {
   Button,
   Composer,
+  IconButton,
+  StatusBadge,
   Menu,
   Message,
   MessageList,
@@ -42,6 +44,18 @@ function wantsString(value: string): void {
   <Skeleton lines="three" />
   <!-- @vue-expect-error Tooltip requires text -->
   <Tooltip />
+  <!-- @vue-expect-error IconButton requires a label -->
+  <IconButton icon="copy" />
+  <!-- @vue-expect-error unknown icon name -->
+  <Button icon-start="rocket" />
+  <!-- @vue-expect-error StatusBadge icon must be an IconName or boolean -->
+  <StatusBadge :icon="3" />
+  <!-- @vue-expect-error Menu close emits no payload -->
+  <Menu :items="[]" @close="wantsString" />
+  <Tooltip text="x">
+    <!-- @vue-expect-error Tooltip slot exposes describedBy, not role -->
+    <template #default="{ role }">{{ role }}</template>
+  </Tooltip>
   <!-- @vue-expect-error Message requires a message -->
   <Message />
   <MessageList :messages="[]">

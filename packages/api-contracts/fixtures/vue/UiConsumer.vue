@@ -14,6 +14,7 @@ import {
   CustomBlock,
   EmptyState,
   ErrorState,
+  Icon,
   IconButton,
   Menu,
   Message,
@@ -50,6 +51,10 @@ function onSelect(value: string): void {
 }
 function onChecked(value: boolean): void {
   checked.value = value
+}
+const menuRef = ref<InstanceType<typeof Menu> | null>(null)
+function openMenu(): void {
+  void menuRef.value?.focus('first')
 }
 </script>
 
@@ -104,6 +109,50 @@ function onChecked(value: boolean): void {
           <Menu :items="items" @select="onSelect" />
           <IconButton label="Close" variant="outline">x</IconButton>
           <Tooltip text="Help" />
+          <!-- F04 Primitives -->
+          <Button
+            icon-start="send"
+            icon-end="chevron-right"
+            type="submit"
+            name="intent"
+            value="send"
+          >
+            Send
+            <template #icon-end><Icon name="chevron-right" size="sm" /></template>
+          </Button>
+          <Tooltip text="Copy message" placement="bottom">
+            <IconButton label="Copy" icon="copy" size="lg" @click="openMenu" />
+          </Tooltip>
+          <Tooltip text="More actions">
+            <template #default="{ describedBy }">
+              <button type="button" aria-label="More" :aria-describedby="describedBy">…</button>
+            </template>
+          </Tooltip>
+          <TextField
+            v-model="name"
+            label="Email"
+            icon-start="user"
+            type="email"
+            name="email"
+            autocomplete="email"
+            required
+          >
+            <template #icon-end><Icon name="check" size="sm" /></template>
+          </TextField>
+          <StatusBadge status="warning" :icon="true">Needs review</StatusBadge>
+          <StatusBadge status="info" icon="info">
+            Info
+            <template #icon><Icon name="info" size="sm" /></template>
+          </StatusBadge>
+          <Menu
+            ref="menuRef"
+            :items="[{ label: 'Copy', value: 'copy', icon: 'copy' }]"
+            label="Actions"
+            @select="onSelect"
+            @close="() => undefined"
+          />
+          <Skeleton :lines="3" title label="Loading messages" :animated="false" />
+          <Selection v-model="checked" label="News" name="news" value="weekly" required />
         </template>
         <template #footer>
           <ConfirmationBlock

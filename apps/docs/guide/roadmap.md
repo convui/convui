@@ -20,11 +20,13 @@
 | F02   | Core streaming/actions lifecycle, confirmation binding, isolation | Done                  |
 | F03   | Public API surface, TypeScript DX, consumer contracts, API docs   | Fixes in F03.1        |
 | F03.1 | Public API contract fixes (provider, actions, blocks, UI types)   | Done (pending review) |
-| F04   | Foundations & design tokens (components next, after approval) | Foundations done (pending review) |
+| F04   | Foundations & design tokens; Primitives & design system docs  | Done (pending review and visual approval) |
 
-### Proposed for F04: generated UI declarations
+### Generated UI declarations (evaluated in F04 Primitives)
 
-`@convui/ui` still ships hand-written declarations (`src/public.d.ts` → `dist/index.d.ts`), kept in sync with the SFCs by a vue-tsc consistency test. `vue-tsc --declaration` already emits correct per-SFC declarations (props, emits, slots), but adopting it changes the published layout (`dist/components/*.vue.d.ts`), requires moving the named prop/emit/slot types into shared `.ts` modules imported by the SFCs, and adds vue-tsc to the build. That pipeline migration is deferred to the F04 components stage.
+`@convui/ui` still ships hand-written declarations (`src/public.d.ts` → `dist/index.d.ts`). A vue-tsc test checks that props, emits, slots and exposed methods of every SFC are mutually assignable with them, and `@convui/api-contracts` compiles positive and negative consumer fixtures (including every component page's usage example) against the built entrypoint.
+
+`vue-tsc --declaration` was run on the package during F04 Primitives: it emits correct per-SFC declarations, but with anonymous prop/slot types (`__VLS_Props`), so the named public types (`ButtonProps`, `MenuItem`, `TooltipSlots`, …) would disappear unless every SFC imports its types from shared `.ts` modules; it also changes the published layout (`dist/components/*.vue.d.ts`) and adds vue-tsc to the build. Adopting it is proposed as a separate, dedicated change, so the published entrypoints are not put at risk inside a component phase.
 
 ## Planned after MVP (not started)
 

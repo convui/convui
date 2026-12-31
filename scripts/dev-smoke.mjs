@@ -49,11 +49,19 @@ try {
   const playground = await waitFor('http://127.0.0.1:5173/', deadline)
   const docs = await waitFor('http://127.0.0.1:5173/docs/', deadline)
   const docsGuide = await waitFor('http://127.0.0.1:5173/docs/guide/getting-started', deadline)
+  // F04 Primitives: the design-system catalog lives in VitePress.
+  const docsFoundations = await waitFor(
+    'http://127.0.0.1:5173/docs/design-system/foundations',
+    deadline,
+  )
+  const docsButton = await waitFor('http://127.0.0.1:5173/docs/components/button', deadline)
 
   const checks = [
     ['playground html', playground.sample.toLowerCase().includes('html')],
     ['docs html', docs.sample.toLowerCase().includes('html') || docs.bytes > 0],
     ['docs guide', docsGuide.bytes > 0],
+    ['docs foundations', docsFoundations.bytes > 0],
+    ['docs button', docsButton.bytes > 0],
   ]
   for (const [name, ok] of checks) {
     if (!ok) throw new Error(`Smoke check failed: ${name}`)
@@ -63,6 +71,8 @@ try {
   console.log(`  playground  → ${playground.status} (${playground.bytes} bytes)`)
   console.log(`  docs        → ${docs.status} (${docs.bytes} bytes)`)
   console.log(`  docs guide  → ${docsGuide.status} (${docsGuide.bytes} bytes)`)
+  console.log(`  foundations → ${docsFoundations.status} (${docsFoundations.bytes} bytes)`)
+  console.log(`  button page → ${docsButton.status} (${docsButton.bytes} bytes)`)
   child.kill('SIGTERM')
   setTimeout(() => {
     if (!child.killed) child.kill('SIGKILL')

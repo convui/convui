@@ -17,8 +17,12 @@ import type { UseConversationOptions } from '@convui/vue'
 import {
   Button,
   Composer,
+  IconButton,
   Menu,
   Selection,
+  Skeleton,
+  StatusBadge,
+  Tooltip,
   type ButtonProps,
   type ConversationProps,
   type SelectionProps,
@@ -126,6 +130,23 @@ h(Menu, {})
 h(Selection, { label: 'x', 'onUpdate:modelValue': (value: string) => void value })
 // @ts-expect-error Selection type is checkbox | radio
 const _sel: SelectionProps = { label: 'x', type: 'toggle' }
+// F04 Primitives negative contracts.
+// @ts-expect-error IconButton requires a label (its accessible name)
+h(IconButton, { icon: 'copy' })
+// @ts-expect-error unknown icon name
+h(IconButton, { label: 'x', icon: 'rocket' })
+// @ts-expect-error IconButton sizes are sm | md | lg
+h(IconButton, { label: 'x', size: 'xl' })
+// @ts-expect-error Button iconStart takes an IconName
+h(Button, { iconStart: 'rocket' })
+// @ts-expect-error StatusBadge icon is an IconName or boolean
+h(StatusBadge, { icon: 3 })
+// @ts-expect-error Menu item icons are IconNames
+h(Menu, { items: [{ label: 'x', value: 'x', icon: 'rocket' }] })
+// @ts-expect-error Tooltip placement is top | bottom
+h(Tooltip, { text: 'x', placement: 'left' })
+// @ts-expect-error Skeleton title is a boolean
+h(Skeleton, { title: 'Heading' })
 
 // @ts-expect-error cannot pass both engine and transport
 const _opts: UseConversationOptions = {

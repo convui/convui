@@ -121,8 +121,10 @@ type DeclaredSlots = {
   ErrorState: D.ErrorStateSlots
   EmptyState: D.EmptyStateSlots
   Button: D.ButtonSlots
+  TextField: D.TextFieldSlots
   StatusBadge: D.StatusBadgeSlots
   IconButton: D.IconButtonSlots
+  Tooltip: D.TooltipSlots
   CustomBlock: D.CustomBlockSlots
 }
 
@@ -140,9 +142,11 @@ const declaredSlotNames = {
   Composer: ['send-label'],
   ErrorState: ['default', 'retry', 'actions'],
   EmptyState: ['default', 'action'],
-  Button: ['default'],
-  StatusBadge: ['default'],
+  Button: ['default', 'icon-start', 'icon-end'],
+  TextField: ['icon-start', 'icon-end'],
+  StatusBadge: ['default', 'icon'],
   IconButton: ['default'],
+  Tooltip: ['default'],
   CustomBlock: ['default'],
 } as const satisfies { [K in keyof DeclaredSlots]: readonly (keyof DeclaredSlots[K])[] }
 
@@ -150,6 +154,20 @@ export type SlotNamesContract = Assert<
   {
     [K in keyof DeclaredSlots]: Same<(typeof declaredSlotNames)[K][number], keyof DeclaredSlots[K]>
   }[keyof DeclaredSlots]
+>
+
+/** Exposed instance methods (template refs) match between SFCs and declarations. */
+type ExposedMatch<Sfc, Decl, Keys extends PropertyKey> = {
+  [K in Keys]: K extends keyof Instance<Sfc>
+    ? K extends keyof Instance<Decl>
+      ? Same<Instance<Sfc>[K], Instance<Decl>[K]>
+      : false
+    : false
+}[Keys]
+
+export type ExposedContract = Assert<
+  | ExposedMatch<typeof MenuSfc, typeof D.Menu, keyof D.MenuExposed>
+  | ExposedMatch<typeof TooltipSfc, typeof D.Tooltip, keyof D.TooltipExposed>
 >
 
 /** Declared value exports, one entry per `export declare` in public.d.ts. */
@@ -201,8 +219,10 @@ const sfcFiles: Record<keyof DeclaredSlots, string> = {
   ErrorState: 'components/ErrorState.vue',
   EmptyState: 'components/EmptyState.vue',
   Button: 'components/Button.vue',
+  TextField: 'components/TextField.vue',
   StatusBadge: 'components/StatusBadge.vue',
   IconButton: 'components/IconButton.vue',
+  Tooltip: 'components/Tooltip.vue',
   CustomBlock: 'blocks/CustomBlock.vue',
 }
 
@@ -232,9 +252,7 @@ describe('public declarations vs SFCs (F03.1 R4)', () => {
   test('components without declared slots render no <slot>', () => {
     const withoutSlots = [
       'components/StreamingIndicator.vue',
-      'components/TextField.vue',
       'components/Selection.vue',
-      'components/Tooltip.vue',
       'components/Menu.vue',
       'components/Skeleton.vue',
       'components/Icon.vue',

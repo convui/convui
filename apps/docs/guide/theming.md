@@ -26,9 +26,14 @@ Core roles (Convui Figma Foundations):
 | `--convui-foreground` | `#202a36` | `#f2f1eb` |
 | `--convui-muted` | `#52606d` | `#b7c2cd` |
 | `--convui-border` | `#d9dee0` | `#526273` |
+| `--convui-control-border` | `#7a8794` | `#7d8e9f` |
 | `--convui-accent` | `#e6d699` | `#8da5bf` |
 | `--convui-danger` | `#9b3e39` | `#f4a7a1` |
 | `--convui-danger-foreground` | `#ffffff` | `#202a36` |
+
+`--convui-border` is decorative (separators, cards, menus). `--convui-control-border` is
+the outline of interactive controls (inputs, checkbox and radio controls, outline and
+secondary buttons); its value is a proposal under maintainer review.
 
 ## Typography
 

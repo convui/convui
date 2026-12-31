@@ -73,6 +73,12 @@ Last updated: 2026-12-31
   - Primitive → semantic → component token layers (`themes/primitives.css` entrypoint)
   - Approved Ardósia semantic values, feedback surfaces, `danger-foreground`, state aliases, conversation tokens
   - Typography scale in rem, radius 24, motion tokens (spinner / skeleton / streaming) and reduced motion
-  - Design System / Foundations docs page and Playground foundations view
+  - Design System / Foundations docs page (token explorer moved to VitePress in F04 Primitives)
   - Token, contrast, multi-theme and docs-sync tests
-- [ ] F04 components — waiting for maintainer approval
+- [x] F04 — Primitives & design system documentation (pending review and visual approval)
+  - Button, IconButton, Icon, TextField, Selection, StatusBadge, Menu, Tooltip, Skeleton
+  - Icons inline with `currentColor` (no CSS filters); disabled states on tokens (no opacity)
+  - `--convui-control-border` proposal applied for evaluation (Light `#7a8794`, Dark `#7d8e9f`)
+  - One VitePress page per primitive: props playground, Light/Dark side by side, API, tokens, a11y
+  - Unit, SSR/hydration and consumer contract tests; docs examples compiled as fixtures
+- [ ] Conversation components, Generative Blocks, F05 — not started

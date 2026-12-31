@@ -53,6 +53,14 @@ export default tseslint.config(
     },
   },
   {
+    // Icon renders static, package-owned SVG strings (see prepare() in Icon.vue);
+    // no consumer or model input ever reaches v-html.
+    files: ['packages/ui/src/components/Icon.vue'],
+    rules: {
+      'vue/no-v-html': 'off',
+    },
+  },
+  {
     files: ['**/tests/**/*.{ts,tsx,vue}', '**/*.test.ts'],
     rules: {
       'vue/one-component-per-file': 'off',

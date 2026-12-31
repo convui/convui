@@ -19,7 +19,6 @@ import JsonInspector from './components/JsonInspector.vue'
 import MessageEditor from './components/MessageEditor.vue'
 import ThemeTokenEditor from './components/ThemeTokenEditor.vue'
 import ComponentCatalog from './components/ComponentCatalog.vue'
-import FoundationsView from './components/FoundationsView.vue'
 import { messageToStreamEvents } from './demo/fullDemoEvents'
 import { ScenarioTransport, type PlaygroundScenario } from './demo/ScenarioTransport'
 import {
@@ -35,10 +34,11 @@ const actionRegistry = new ActionRegistry()
 
 /** Docs URL: unified proxy `/docs/`, or override via `VITE_CONVUI_DOCS_URL` for production. */
 const docsUrl = (import.meta.env.VITE_CONVUI_DOCS_URL as string | undefined) || '/docs/'
+/** Foundations live in the VitePress catalog (F04 Primitives), not in the Playground. */
+const foundationsUrl = `${docsUrl.replace(/\/+$/, '')}/design-system/foundations`
 
 const theme = ref<ThemeName>('default')
 const catalogOpen = ref(false)
-const foundationsOpen = ref(false)
 const scenario = ref<PlaygroundScenario>('demo')
 const draft = ref('')
 const actionLog = ref<string[]>([])
@@ -361,28 +361,17 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
               type="button"
               class="playground__theme-toggle"
               :aria-pressed="catalogOpen"
-              @click="
-                () => {
-                  catalogOpen = !catalogOpen
-                  foundationsOpen = false
-                }
-              "
+              @click="catalogOpen = !catalogOpen"
             >
               {{ catalogOpen ? 'playground' : 'components' }}
             </button>
-            <button
-              type="button"
-              class="playground__theme-toggle"
-              :aria-pressed="foundationsOpen"
-              @click="
-                () => {
-                  foundationsOpen = !foundationsOpen
-                  catalogOpen = false
-                }
-              "
+            <a
+              class="playground__theme-toggle playground__nav-link"
+              :href="foundationsUrl"
+              title="Design tokens in the documentation"
             >
-              {{ foundationsOpen ? 'playground' : 'foundations' }}
-            </button>
+              foundations
+            </a>
             <span class="playground__status-pill">
               <span
                 class="playground__status-dot"
@@ -407,9 +396,7 @@ async function injectMessage(message: Message, conversation: ConversationApi) {
           </div>
         </header>
 
-        <FoundationsView v-if="foundationsOpen" />
-
-        <ComponentCatalog v-else-if="catalogOpen" :theme="theme" />
+        <ComponentCatalog v-if="catalogOpen" :theme="theme" />
 
         <div v-else class="playground__body">
           <main class="playground__main">

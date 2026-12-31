@@ -58,9 +58,10 @@ type ConvuiComponent<
   Props extends object,
   Emits extends EmitsOptions = {},
   Slots extends Record<string, unknown> = {},
+  Exposed extends object = {},
 > = DefineComponent<
   Props,
-  {},
+  Exposed,
   {},
   {},
   {},
@@ -175,14 +176,37 @@ export type ButtonProps = {
   state?: 'default' | 'focus' | 'disabled' | 'loading'
   disabled?: boolean
   type?: 'button' | 'submit' | 'reset'
+  /** Native form fields: submitted with the form when this button submits it. */
+  name?: string
+  value?: string
+  /** Id of the `<form>` this button belongs to, when it is outside the form. */
+  form?: string
   loadingLabel?: string
+  /** Popup trigger state (e.g. a Menu): rendered as `aria-expanded`. */
+  expanded?: boolean
+  /** Kind of popup this control opens: rendered as `aria-haspopup`. */
+  hasPopup?: 'menu' | 'listbox' | 'dialog' | boolean
+  /** Id of the element this control opens or controls: `aria-controls`. */
+  controls?: string
+  /** Toggle buttons only: rendered as `aria-pressed`. */
+  pressed?: boolean
+  /** Bundled icon rendered before the label (decorative). */
+  iconStart?: IconName
+  /** Bundled icon rendered after the label (decorative). */
+  iconEnd?: IconName
 }
 export type ButtonSlots = {
   /**
-   * Button label. While `state` is `loading` it stays in the layout but is hidden
-   * (`visibility: hidden`, out of the accessibility tree) so the button width does not jump.
+   * Button label. The content row (icons + label) alone decides the width. While
+   * `state` is `loading` it stays in the layout but is hidden (`visibility: hidden`,
+   * out of the accessibility tree) and the spinner + `loadingLabel` are laid over it,
+   * clipped to the same box: the width never changes, in either direction.
    */
   default?: EmptySlot
+  /** Replaces the `iconStart` icon. */
+  'icon-start'?: EmptySlot
+  /** Replaces the `iconEnd` icon. */
+  'icon-end'?: EmptySlot
 }
 export declare const Button: ConvuiComponent<ButtonProps, {}, ButtonSlots>
 
@@ -193,18 +217,53 @@ export type TextFieldProps = {
   description?: string
   error?: string
   disabled?: boolean
+  /**
+   * Forces a visual state for documentation and specimens. Real interaction
+   * states (focus, filled) come from the input itself; `error` and `disabled`
+   * here behave like the `error` / `disabled` props.
+   */
   state?: 'empty' | 'filled' | 'focus' | 'error' | 'disabled'
+  /** Native input type (text-like types only). */
+  type?: 'text' | 'email' | 'password' | 'search' | 'tel' | 'url'
+  /** Native form field name. */
+  name?: string
+  autocomplete?: string
+  required?: boolean
+  readonly?: boolean
+  /** Decorative icon before the value. */
+  iconStart?: IconName
+  /** Decorative icon after the value. */
+  iconEnd?: IconName
 }
 export type TextFieldEmits = {
   'update:modelValue': (value: string) => void
 }
-export declare const TextField: ConvuiComponent<TextFieldProps, TextFieldEmits>
+export type TextFieldSlots = {
+  /** Replaces the `iconStart` icon (decorative). */
+  'icon-start'?: EmptySlot
+  /** Replaces the `iconEnd` icon (e.g. a decorative validation mark). */
+  'icon-end'?: EmptySlot
+}
+/**
+ * Native input attributes (`name`, `type`, `autocomplete`, `required`, `id`, …) fall
+ * through to the `<input>`; `class` and `style` stay on the root.
+ */
+export declare const TextField: ConvuiComponent<TextFieldProps, TextFieldEmits, TextFieldSlots>
 
 export type StatusBadgeProps = {
   status?: 'neutral' | 'success' | 'warning' | 'danger' | 'info'
+  /**
+   * Optional decorative icon: an icon name, or `true` for the tone's default
+   * (neutral/info → info, success → check, warning/danger → alert).
+   * The text always carries the meaning; color and icon only reinforce it.
+   */
+  icon?: IconName | boolean
 }
 export type StatusBadgeSlots = {
+  /** Badge text (required for meaning: never communicate status by color alone). */
   default?: EmptySlot
+  /** Replaces the icon (decorative). */
+  icon?: EmptySlot
 }
 export declare const StatusBadge: ConvuiComponent<StatusBadgeProps, {}, StatusBadgeSlots>
 
@@ -213,50 +272,106 @@ export type SelectionProps = {
   type?: 'checkbox' | 'radio'
   label: string
   name?: string
+  /** Submitted with the form when checked (native default: `on`). */
+  value?: string
+  required?: boolean
   disabled?: boolean
 }
 export type SelectionEmits = {
   /** Emits the input's `checked` state. */
   'update:modelValue': (value: boolean) => void
 }
+/**
+ * Native input attributes (`value`, `required`, `form`, `id`, …) fall through to the
+ * `<input>`; `class` and `style` stay on the root label. The input stays controlled
+ * by `modelValue`.
+ */
 export declare const Selection: ConvuiComponent<SelectionProps, SelectionEmits>
 
 export type MenuItem = {
   label: string
   value: string
   disabled?: boolean
+  /** Decorative icon before the label. */
+  icon?: IconName
 }
 export type MenuProps = {
   items: readonly MenuItem[]
+  /** Accessible name of the menu (use `aria-labelledby` as a fall-through alternative). */
+  label?: string
 }
 export type MenuEmits = {
   /** Emits the selected item's `value`. */
   select: (value: string) => void
+  /** Escape or Tab: the host should close the menu and return focus to its trigger. */
+  close: () => void
 }
-export declare const Menu: ConvuiComponent<MenuProps, MenuEmits>
+export type MenuExposed = {
+  /** Moves focus into the menu (call after opening it). */
+  focus: (position?: 'first' | 'last') => Promise<void>
+}
+/** ARIA menu: roving focus, Arrow keys, Home/End, typeahead, Escape/Tab emit `close`. */
+export declare const Menu: ConvuiComponent<MenuProps, MenuEmits, {}, MenuExposed>
 
 export type SkeletonProps = {
-  /** Number of placeholder lines (default 3). */
+  /** Number of placeholder lines (default 3; clamped to 1–50). */
   lines?: number
+  /** Adds a shorter heading bar above the lines. */
+  title?: boolean
+  /** Accessible name of the loading region. */
+  label?: string
+  /** Opacity pulse (1800ms). Always off under `prefers-reduced-motion`. */
+  animated?: boolean
 }
 export declare const Skeleton: ConvuiComponent<SkeletonProps>
 
 export type IconButtonProps = {
   variant?: 'ghost' | 'outline' | 'solid'
+  /** 32 px (dense desktop), 40 px (default) or 48 px (touch). */
   size?: 'sm' | 'md' | 'lg'
   disabled?: boolean
+  /** Required accessible name. A Tooltip may repeat it, never replace it. */
   label: string
+  /** Bundled icon, sized to the button (16 / 20 / 24 px). The default slot wins. */
+  icon?: IconName
+  type?: 'button' | 'submit' | 'reset'
+  /** Popup trigger state (e.g. a Menu): rendered as `aria-expanded`. */
+  expanded?: boolean
+  /** Kind of popup this control opens: rendered as `aria-haspopup`. */
+  hasPopup?: 'menu' | 'listbox' | 'dialog' | boolean
+  /** Id of the element this control opens or controls: `aria-controls`. */
+  controls?: string
+  /** Toggle buttons only: rendered as `aria-pressed`. */
+  pressed?: boolean
 }
 export type IconButtonSlots = {
-  /** Icon content (the accessible name comes from `label`). */
+  /** Icon content (decorative; the accessible name comes from `label`). */
   default?: EmptySlot
 }
 export declare const IconButton: ConvuiComponent<IconButtonProps, {}, IconButtonSlots>
 
 export type TooltipProps = {
   text: string
+  /** Preferred side; flips automatically when there is no room. */
+  placement?: 'top' | 'bottom'
+  /** Delay before showing on hover, in ms (focus shows immediately). */
+  openDelay?: number
+  /** Grace period before hiding, so the pointer can move onto the tooltip. */
+  closeDelay?: number
+  disabled?: boolean
 }
-export declare const Tooltip: ConvuiComponent<TooltipProps>
+export type TooltipSlots = {
+  /**
+   * The trigger (one focusable element with its own accessible name). Without it the
+   * tooltip renders as a static bubble, e.g. for specimens.
+   */
+  default?: (props: { id: string; describedBy: string }) => VNodeChild
+}
+export type TooltipExposed = {
+  show: () => Promise<void>
+  hide: () => void
+}
+export declare const Tooltip: ConvuiComponent<TooltipProps, {}, TooltipSlots, TooltipExposed>
 
 export type IconName =
   | 'send'
@@ -279,6 +394,11 @@ export type IconName =
 export type IconProps = {
   name: IconName
   size?: 'sm' | 'md' | 'lg'
+  /**
+   * Accessible name. Omit for decorative icons (hidden from assistive
+   * technology); set it only when the icon alone carries meaning.
+   */
+  label?: string
 }
 export declare const Icon: ConvuiComponent<IconProps>
 

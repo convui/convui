@@ -381,15 +381,43 @@ describe('F04 tokens — contrast (WCAG 2.x)', () => {
     expect(hex(dark, '--convui-danger-foreground')).toBe('#202a36')
   })
 
-  test('known limitation: control borders stay at the approved border value pending review', () => {
-    // Documented in the F04 report and theming guide: the approved border is
-    // decorative (below 3:1). `--convui-control-border` is the hook for a value
-    // that the maintainer still has to approve; until then it equals the border.
+  test('control border proposal (F04 Primitives): ≥ 3:1 for control boundaries, decorative border unchanged', () => {
+    // Proposed values under maintainer review: Light #7a8794, Dark #7d8e9f.
+    expect(hex(light, '--convui-control-border')).toBe('#7a8794')
+    expect(hex(dark, '--convui-control-border')).toBe('#7d8e9f')
     for (const map of [light, dark]) {
-      expect(map.get('--convui-control-border')).toBe(map.get('--convui-border'))
+      for (const bg of ['background', 'surface']) {
+        expect(
+          contrast(hex(map, '--convui-control-border'), hex(map, `--convui-${bg}`)),
+        ).toBeGreaterThanOrEqual(UI)
+      }
+      // `--convui-border` stays the approved decorative value (below 3:1).
       expect(contrast(hex(map, '--convui-border'), hex(map, '--convui-background'))).toBeLessThan(
         UI,
       )
+    }
+    expect(hex(light, '--convui-border')).toBe('#d9dee0')
+    expect(hex(dark, '--convui-border')).toBe('#526273')
+  })
+
+  test('interactive outlines read the control border, decorative ones the border', () => {
+    const rules = parseCss(readUi('src/styles/base.css'))
+    const borderOf = (selector: string) =>
+      rules
+        .filter((rule) => rule.selectors.includes(selector) && !rule.media)
+        .map((rule) => rule.declarations.get('border') ?? rule.declarations.get('border-color'))
+        .filter(Boolean)
+        .join(' ')
+    for (const selector of [
+      '.convui-text-field__control',
+      '.convui-selection__control',
+      '.convui-icon-button--outline',
+      '.convui-button--secondary',
+    ]) {
+      expect(borderOf(selector), selector).toContain('var(--convui-control-border)')
+    }
+    for (const selector of ['.convui-menu', '.convui-selection']) {
+      expect(borderOf(selector), selector).toContain('var(--convui-border)')
     }
   })
 })

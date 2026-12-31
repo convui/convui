@@ -28,6 +28,21 @@ describe('guide Vue examples are compiled fixtures', () => {
     expect(copy).toBe(firstVueBlock(guide))
   })
 
+  test.each([
+    ['apps/docs/components/button.md', 'fixtures/docs/DocsButtonExample.vue'],
+    ['apps/docs/components/icon-button.md', 'fixtures/docs/DocsIconButtonExample.vue'],
+    ['apps/docs/components/icon.md', 'fixtures/docs/DocsIconExample.vue'],
+    ['apps/docs/components/text-field.md', 'fixtures/docs/DocsTextFieldExample.vue'],
+    ['apps/docs/components/selection.md', 'fixtures/docs/DocsSelectionExample.vue'],
+    ['apps/docs/components/status-badge.md', 'fixtures/docs/DocsStatusBadgeExample.vue'],
+    ['apps/docs/components/menu.md', 'fixtures/docs/DocsMenuExample.vue'],
+    ['apps/docs/components/tooltip.md', 'fixtures/docs/DocsTooltipExample.vue'],
+    ['apps/docs/components/skeleton.md', 'fixtures/docs/DocsSkeletonExample.vue'],
+  ])('F04 primitives: %s usage example matches %s', (page, fixture) => {
+    const copy = readFileSync(join(here, '..', fixture), 'utf8')
+    expect(copy).toBe(firstVueBlock(page))
+  })
+
   test.each(['apps/docs/guide/usage.md', 'apps/docs/guide/getting-started.md'])(
     '%s never confirms in the pending_confirmation handler',
     (guide) => {

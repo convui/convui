@@ -21,6 +21,42 @@ const base = process.env.CONVUI_DOCS_BASE || '/'
  * Playground href for the custom nav component (must NOT go through VitePress
  * `nav.link` resolution — with `base: '/docs/'`, `link: '/'` becomes `/docs/`).
  */
+/**
+ * One sidebar for the Design System and the component catalog, so Foundations and
+ * every primitive page are reachable from each other (F04 Primitives).
+ */
+const designSystemSidebar = [
+  {
+    text: 'Design System',
+    items: [
+      { text: 'Foundations', link: '/design-system/foundations' },
+      { text: 'Components overview', link: '/components/' },
+    ],
+  },
+  {
+    text: 'Primitives',
+    items: [
+      { text: 'Button', link: '/components/button' },
+      { text: 'IconButton', link: '/components/icon-button' },
+      { text: 'Icon', link: '/components/icon' },
+      { text: 'TextField', link: '/components/text-field' },
+      { text: 'Selection', link: '/components/selection' },
+      { text: 'StatusBadge', link: '/components/status-badge' },
+      { text: 'Menu', link: '/components/menu' },
+      { text: 'Tooltip', link: '/components/tooltip' },
+      { text: 'Skeleton', link: '/components/skeleton' },
+    ],
+  },
+  {
+    text: 'Conversation',
+    items: [
+      { text: 'Conversation', link: '/components/conversation' },
+      { text: 'Message', link: '/components/message' },
+      { text: 'Composer', link: '/components/composer' },
+    ],
+  },
+]
+
 const playgroundUrl =
   process.env.CONVUI_PLAYGROUND_URL ||
   (process.env.CONVUI_DOCS_BASE === '/docs/' ? '/' : 'http://localhost:5173/')
@@ -52,8 +88,12 @@ export default defineConfig({
     },
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
-      { text: 'Design System', link: '/design-system/foundations' },
-      { text: 'Components', link: '/components/' },
+      {
+        text: 'Design System',
+        link: '/design-system/foundations',
+        activeMatch: '^/design-system/',
+      },
+      { text: 'Components', link: '/components/', activeMatch: '^/components/' },
       { text: 'Architecture', link: '/guide/architecture' },
       // Custom component avoids VitePress base-joining of `/` → `/docs/`.
       { component: 'PlaygroundNavLink' },
@@ -90,28 +130,8 @@ export default defineConfig({
         },
       ],
 
-      '/design-system/': [
-        {
-          text: 'Design System',
-          items: [{ text: 'Foundations', link: '/design-system/foundations' }],
-        },
-      ],
-
-      '/components/': [
-        {
-          text: 'Components',
-          items: [
-            { text: 'Overview', link: '/components/' },
-            { text: 'Button', link: '/components/button' },
-            { text: 'IconButton', link: '/components/icon-button' },
-            { text: 'TextField', link: '/components/text-field' },
-            { text: 'StatusBadge', link: '/components/status-badge' },
-            { text: 'Composer', link: '/components/composer' },
-            { text: 'Message', link: '/components/message' },
-            { text: 'Conversation', link: '/components/conversation' },
-          ],
-        },
-      ],
+      '/design-system/': designSystemSidebar,
+      '/components/': designSystemSidebar,
     },
     socialLinks: [{ icon: 'github', link: 'https://github.com/convui/convui' }],
     footer: {
@@ -134,6 +154,8 @@ export default defineConfig({
     },
     resolve: {
       alias: {
+        // Raw theme sources for the Foundations explorer (`?raw`); must precede `@convui/ui`.
+        '@convui/ui/themes': resolve(__dirname, '../../../packages/ui/src/themes'),
         '@convui/ui/fonts.css': resolve(
           __dirname,
           '../../../packages/ui/src/assets/fonts/fonts.css',

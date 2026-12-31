@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Foundations inspector (F04).
+ * Foundations token explorer (moved from the Playground in F04 Primitives; the
+ * VitePress site is the official Convui catalog).
  *
  * Token names come from the shipped CSS files of `@convui/ui` (imported as raw
  * text), and every value is read back with `getComputedStyle` from real
@@ -127,11 +128,11 @@ const loading = ref(true)
 </script>
 
 <template>
-  <main class="foundations">
+  <div class="foundations vp-raw">
     <header class="foundations__header">
       <div>
         <p class="foundations__eyebrow">Convui / foundations</p>
-        <h2>Design tokens</h2>
+        <p class="foundations__title">Design tokens</p>
         <p class="foundations__note">
           {{ ALL.length }} tokens read from <code>@convui/ui</code> theme files; values are computed
           from live <code>.convui-theme</code> roots.
@@ -159,7 +160,7 @@ const loading = ref(true)
         :data-theme="theme"
         :aria-label="theme === 'dark' ? 'Dark theme' : 'Light theme'"
       >
-        <h3 class="foundations__theme-title">{{ theme === 'dark' ? 'Dark' : 'Light' }}</h3>
+        <p class="foundations__theme-title">{{ theme === 'dark' ? 'Dark' : 'Light' }}</p>
 
         <div class="foundations__demo">
           <p class="foundations__group-title">Motion</p>
@@ -205,16 +206,12 @@ const loading = ref(true)
         </div>
       </section>
     </div>
-  </main>
+  </div>
 </template>
 
 <style scoped>
 .foundations {
-  height: 100%;
-  min-height: 0;
-  overflow: auto;
-  box-sizing: border-box;
-  padding: 2rem;
+  margin: 1.5rem 0;
 }
 
 .foundations__header {
@@ -226,15 +223,16 @@ const loading = ref(true)
   margin-bottom: 1.5rem;
 }
 
-.foundations__header h2,
+.foundations__title,
 .foundations__eyebrow,
 .foundations__note {
   margin: 0;
 }
 
-.foundations__header h2 {
+.foundations__title {
   margin-top: 0.25rem;
-  font-size: 2rem;
+  font-size: 1.5rem;
+  font-weight: 600;
 }
 
 .foundations__eyebrow {
@@ -291,6 +289,7 @@ const loading = ref(true)
 
 .foundations__theme-title {
   margin: 0;
+  font-weight: var(--convui-font-weight-h3);
   font-size: var(--convui-font-size-h3);
   line-height: var(--convui-line-height-h3);
 }

@@ -61,6 +61,13 @@ framework-agnostic packages.
 - Do not introduce visual changes outside the approved scope.
 - Use accessible semantic HTML and keyboard interactions.
 - Respect prefers-reduced-motion.
+- The VitePress site (`apps/docs`) is the official interactive catalog of the
+  design system; do not add a separate Storybook or a token catalog in the
+  Playground.
+- **Nenhum componente do design system é considerado concluído sem sua
+  implementação, testes e documentação interativa correspondente no VitePress.**
+  (No design-system component is complete without its implementation, tests and
+  its interactive VitePress documentation page.)
 
 ## 6. Code Quality
 

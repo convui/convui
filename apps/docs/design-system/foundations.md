@@ -52,6 +52,15 @@ themeClassNames('default') // 'convui-theme convui-theme--default'
 themeClassNames('dark') // 'convui-theme convui-theme--dark'
 ```
 
+## Token explorer
+
+Every `--convui-*` token shipped by `@convui/ui`, read from the theme files and resolved
+in real Light and Dark roots side by side. Filter by name, re-read after overriding a
+token in your browser's devtools, and try the motion specimens. This explorer replaced the
+Playground's former foundations tab: the documentation is the official Convui catalog.
+
+<FoundationsExplorer />
+
 ## Palette
 
 Primitive tokens (`themes/primitives.css`). The Figma file defines the semantic roles;
@@ -69,6 +78,8 @@ the primitive names below group those approved values by hue.
 | `--convui-color-graphite-50` | `#e7e9eb` |
 | `--convui-color-graphite-100` | `#d9dee0` |
 | `--convui-color-graphite-300` | `#b7c2cd` |
+| `--convui-color-graphite-400` | `#7a8794` |
+| `--convui-color-graphite-450` | `#7d8e9f` |
 | `--convui-color-graphite-500` | `#526273` |
 | `--convui-color-graphite-600` | `#52606d` |
 | `--convui-color-graphite-700` | `#485462` |
@@ -106,16 +117,17 @@ the primitive names below group those approved values by hue.
 | `--convui-foreground` | `#202a36` | `#f2f1eb` |
 | `--convui-muted` | `#52606d` | `#b7c2cd` |
 | `--convui-border` | `#d9dee0` | `#526273` |
-| `--convui-control-border` | `#d9dee0` | `#526273` |
+| `--convui-control-border` | `#7a8794` | `#7d8e9f` |
 | `--convui-primary` | `#3c526d` | `#e6d699` |
 | `--convui-primary-foreground` | `#ffffff` | `#202a36` |
 | `--convui-accent` | `#e6d699` | `#8da5bf` |
 | `--convui-accent-foreground` | `#202a36` | `#202a36` |
 | `--convui-focus` | `#3c526d` | `#e6d699` |
 
-`--convui-border` is for decorative separators and outlines. `--convui-control-border`
-is the outline of interactive controls; it currently equals the border (see
-[Contrast](#contrast)).
+`--convui-border` is for decorative separators and outlines (cards, menus, the
+Selection row). `--convui-control-border` is the outline of interactive controls
+(TextField, checkbox and radio controls, outline IconButton, secondary Button). Its
+value is a proposal under maintainer review (see [Contrast](#contrast)).
 
 ### Feedback
 
@@ -193,8 +205,9 @@ State aliases give every component one vocabulary. They add no colors of their o
 | Invalid | `invalid-border` + `invalid-foreground` message, optional `invalid-surface` |
 
 States are explicit token colors. They do not rely on CSS filters, opacity or hardcoded
-colors. A few component styles still use opacity for disabled controls; they move to the
-tokens above when each component is reviewed (listed in the F04 report).
+colors. Since the F04 Primitives phase every primitive draws its disabled state with the
+`disabled-*` aliases (the shared `.convui-btn` and the Composer, outside this phase, still
+use opacity).
 
 ## Typography
 
@@ -311,7 +324,9 @@ Interface transitions and continuous animations have separate tokens.
 </DemoFrame>
 
 - **Button loading** turns once every 900ms, linearly. The label stays in the layout
-  (hidden), so the button keeps its width when loading starts or ends.
+  (hidden) and alone decides the width; the spinner and loading label are laid over it,
+  so the button keeps its width when loading starts or ends, even with a long loading
+  label.
 - **Skeleton** breathes in opacity only (1 → 0.6 → 1) over 1800ms, ease-in-out. It never
   moves or changes size.
 - **StreamingIndicator** runs a 1200ms cycle. Each dot starts one sixth of a cycle after
@@ -355,15 +370,18 @@ WCAG 2.x contrast ratios of the semantic pairs used by components (4.5:1 for tex
 | `focus` on `surface` | 8.02:1 | 8.44:1 |
 | `border` on `background` | 1.20:1 | 2.32:1 |
 | `border` on `surface` | 1.36:1 | 1.96:1 |
+| `control-border` on `background` | 3.24:1 | 4.32:1 |
+| `control-border` on `surface` | 3.67:1 | 3.65:1 |
 
 The destructive button in the dark theme used white text on `#f4a7a1` (1.93:1). It now
 uses `--convui-danger-foreground` (`#202a36`, 7.53:1).
 
 The approved `--convui-border` is a decorative color and stays below 3:1. Controls whose
-outline is their only boundary (inputs, outline buttons) read
-`--convui-control-border`, which currently equals the border so nothing changes visually.
-A darker control border is proposed in the F04 report and waits for approval before it
-changes.
+outline is their boundary read `--convui-control-border` instead. The F04 Primitives
+phase applies the proposed values (Light `#7a8794`, Dark `#7d8e9f`, both at least 3:1 on
+background and surface) so they can be evaluated in the components. They are not
+approved yet; reverting is one line per theme (`--convui-control-border:
+var(--convui-border)`).
 
 ## Customizing tokens
 

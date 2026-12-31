@@ -15,7 +15,8 @@
   --convui-foreground: var(--convui-color-sand-50);
   --convui-muted: var(--convui-color-graphite-300);
   --convui-border: var(--convui-color-graphite-500);
-  --convui-control-border: var(--convui-border);
+  /* Proposed control outline under review (F04 Primitives). */
+  --convui-control-border: var(--convui-color-graphite-450);
   --convui-primary: var(--convui-color-sand-300);
   --convui-primary-foreground: var(--convui-color-graphite-900);
   --convui-accent: var(--convui-color-ardosia-400);

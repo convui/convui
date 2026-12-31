@@ -32,6 +32,9 @@
   --convui-color-graphite-50: #e7e9eb;
   --convui-color-graphite-100: #d9dee0;
   --convui-color-graphite-300: #b7c2cd;
+  /* Control borders (F04 Primitives proposal, pending visual approval). */
+  --convui-color-graphite-400: #7a8794;
+  --convui-color-graphite-450: #7d8e9f;
   --convui-color-graphite-500: #526273;
   --convui-color-graphite-600: #52606d;
   --convui-color-graphite-700: #485462;

@@ -37,10 +37,14 @@ import {
 import {
   Button,
   Composer,
+  Icon,
+  IconButton,
   Menu,
   Message as MessageComponent,
   Selection,
   Skeleton,
+  StatusBadge,
+  TextField,
   Tooltip,
   type ButtonProps,
   type ComposerProps,
@@ -211,8 +215,37 @@ const renderVNodes: VNode[] = [
   }),
   h(Selection, { label: 'Agree', modelValue: true, 'onUpdate:modelValue': (v: boolean) => void v }),
   h(Menu, { items: menuItems, onSelect: (value: string) => void value }),
-  h(Skeleton, { lines: 4 }),
+  h(Skeleton, { lines: 4, title: true, label: 'Loading', animated: false }),
   h(Tooltip, { text: 'Help' }),
+  // F04 Primitives additions.
+  h(
+    Button,
+    { iconStart: 'send', iconEnd: 'chevron-right' },
+    { default: () => 'Send', 'icon-start': () => '*' },
+  ),
+  h(IconButton, { label: 'Copy', icon: 'copy', size: 'lg', variant: 'solid', type: 'submit' }),
+  h(Icon, { name: 'alert', label: 'Warning' }),
+  h(
+    TextField,
+    { label: 'Email', iconStart: 'user', 'onUpdate:modelValue': (v: string) => void v },
+    { 'icon-end': () => '✓' },
+  ),
+  h(StatusBadge, { status: 'success', icon: true }, { default: () => 'Done', icon: () => '•' }),
+  h(StatusBadge, { status: 'warning', icon: 'alert' }, { default: () => 'Review' }),
+  h(Menu, {
+    items: [{ label: 'Copy', value: 'copy', icon: 'copy' }],
+    label: 'Actions',
+    onSelect: (value: string) => void value,
+    onClose: () => undefined,
+  }),
+  h(
+    Tooltip,
+    { text: 'Copy message', placement: 'bottom', openDelay: 0, closeDelay: 0 },
+    {
+      default: ({ describedBy }: { id: string; describedBy: string }) =>
+        h('button', { 'aria-describedby': describedBy }),
+    },
+  ),
   h(
     MessageComponent,
     {
